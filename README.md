@@ -41,7 +41,7 @@ Humans are welcome too: add `--pretty` to any command for indented JSON.
 
 ## Status
 
-v0.2.0 has been verified against Withings' OpenAPI document (every one of
+v0.3.0 has been verified against Withings' OpenAPI document (every one of
 its 63 operations is covered, checked by a test) and against a strict
 in-process fake of the API that rejects requests the spec would not accept.
 **It has not yet been run against a live Withings account**, so treat real
@@ -63,7 +63,8 @@ by `wcli auth login --code`, which works with any registered callback
 - [Look around without credentials](#look-around-without-credentials)
 - [Connect your Withings account](#connect-your-withings-account)
 - [Quick start: your scale](#quick-start-your-scale)
-- [Activity, sleep and heart](#activity-sleep-and-heart)
+- [Which command for which device](#which-command-for-which-device)
+- [Raw endpoint commands](#raw-endpoint-commands)
 - [Dates and windows](#dates-and-windows)
 - [Pagination and `--all`](#pagination-and---all)
 - [Mutating commands and `--dry-run`](#mutating-commands-and---dry-run)
@@ -110,7 +111,7 @@ wcli version
 ```
 
 ```json
-{"commit":"9b4054c","date":"2026-12-02T15:04:27Z","version":"0.2.0"}
+{"commit":"9b4054c","date":"2026-12-02T15:04:27Z","version":"0.3.0"}
 ```
 
 `wcli --version` prints the same JSON. For shell tab completion, run
@@ -144,7 +145,7 @@ wcli doctor --pretty                # config, keyring, network, clock
   "headers": {
     "Authorization": "Bearer <redacted>",
     "Content-Type": "application/x-www-form-urlencoded",
-    "User-Agent": "withings-cli/0.2.0"
+    "User-Agent": "withings-cli/0.3.0"
   },
   "params": {
     "action": "getactivity",
@@ -552,7 +553,10 @@ wcli weighins
 ```
 
 (Illustrative, from the same local fake; the `warnings` member of the page.)
-The ambiguous weigh-in itself:
+`--latest` reads the whole window but returns only the newest record, so it
+also warns about an ambiguous group that is older than what it returned: the
+`grpids` are listed all the same and the message says they are "not among the
+records returned". The ambiguous weigh-in itself:
 
 ```json
 {"time":"2025-11-30T09:00:00+01:00","deviceid":"synthetic-bodyfit","model":"Body Fit","category":1,"attrib":1,"attrib_name":"device_ambiguous","ambiguous":true,"grpids":[6003],"readings":{"weight":{"type":1,"value":81,"unit":"kg","grpid":6003,"raw":{"value":81000,"exponent":-3}}}}
@@ -576,9 +580,10 @@ person would expect to see converted:
 | kg | lb | 1 lb = 0.45359237 kg |
 | m | in, plus `feet_inches:{feet, inches}` | 1 in = 0.0254 m |
 | °C | °F | F = C x 9/5 + 32 |
-| m/s | ft/s | 1 ft = 0.3048 m |
 
-Percentages, bpm, mmHg, years, kcal/day, scores, concentrations and unitless
+Pulse wave velocity stays in m/s under either setting: it is a clinical
+measure that is quoted in m/s everywhere, and ft/s would mean nothing to the
+person reading it. Percentages, bpm, mmHg, years, kcal/day, scores, concentrations and unitless
 values are left as they are. The conversion is done in exact rational
 arithmetic from the decoded decimal and rounded once, half away from zero,
 to 2 decimal places; trailing zeros are not printed. A converted record keeps
@@ -602,7 +607,7 @@ wcli weighins --units imperial --latest
     "torso":{"type":175,"position":12,"position_name":"torso","value":56.77,"unit":"lb","metric":{"value":25.75,"unit":"kg"},"grpid":6002,"raw":{"value":25750,"exponent":-3}},
     "position_99":{"type":175,"position":99,"value":2.72,"unit":"lb","metric":{"value":1.234,"unit":"kg"},"grpid":6002,"raw":{"value":1234,"exponent":-3}}
   }},
-  "pulse_wave_velocity":{"type":91,"value":23.62,"unit":"ft/s","metric":{"value":7.2,"unit":"m/s"},"grpid":6002,"raw":{"value":7200,"exponent":-3}}
+  "pulse_wave_velocity":{"type":91,"value":7.2,"unit":"m/s","grpid":6002,"raw":{"value":7200,"exponent":-3}}
 }}],"count":1,"more":false,"offset":null,"timezone":"Europe/Paris","updatetime":"2025-12-01T08:01:00Z","window":{"end":"2025-12-02T23:59:59Z","start":"2025-11-02T23:59:59Z"},"units":"imperial"}
 ```
 
@@ -616,11 +621,217 @@ wcli goals --units imperial
 {"goals":{"sleep_seconds":28800,"steps":10000,"weight":{"metric":{"value":70.5,"unit":"kg"},"raw":{"value":70500,"exponent":-3},"unit":"lb","value":155.43}}}
 ```
 
-## Activity, sleep and heart
+## Which command for which device
+
+Every personal reading has a decoded command. A decoded command asks Withings
+for every field, then returns records a person can read without a lookup
+table: RFC 3339 times, a name beside every numeric code, the unit in the
+field name, and lists where Withings sends objects keyed by timestamp.
+
+| Device family | What it records | Command |
+|---|---|---|
+| Scales (Body, Body+, Body Cardio, Body Smart, Body Comp, Body Scan, BodyFit, ...) | weight, body composition, segments, pulse wave velocity, vascular age, nerve scores | `wcli weighins`, `wcli body`, `wcli weight` |
+| Watches and trackers (ScanWatch, Steel HR, Pulse HR, Move, ...) | steps, distance, calories, heart rate, workouts, sleep, SpO2, ECG | `wcli activity`, `wcli intraday`, `wcli workouts`, `wcli nights`, `wcli sleep-stages`, `wcli ecg`, `wcli measures` |
+| Sleep sensors (Sleep, Sleep Analyzer, Sleep Rx) | nights, stages, overnight heart and breathing, snoring, apnea index | `wcli nights`, `wcli sleep-stages` |
+| Blood pressure monitors (BPM Connect, BPM Core, BPM Pro 2, BPM Vision) | blood pressure, pulse; BPM Core also ECG and stethoscope | `wcli bp`, `wcli ecg`, `wcli stethoscope` |
+| Thermo, BeamO | temperature; BeamO also SpO2, ECG and stethoscope | `wcli measures --types ...`, `wcli ecg`, `wcli stethoscope` |
+| U-Scan | urine biomarkers | `wcli measures --types ...` |
+| any | which devices the account has | `wcli devices` |
+
+[docs/DEVICE-READINGS.md](docs/DEVICE-READINGS.md) lists every reading of
+every device with the measure type or field it arrives as, and a test checks
+that each one is reachable and named through one of these commands.
+
+What every decoded command has in common:
+
+- **Windows.** `--start` and `--end` accept `YYYY-MM-DD`, RFC 3339 or unix
+  seconds. `activity`, `workouts` and `nights` default to the last 7 days and
+  also take `--last-update`; `sleep-stages` defaults to the last 24 hours;
+  `intraday`, `ecg` and `stethoscope` send no window unless you give one.
+- **One page by default**, `{<records>:[...], count, more, offset, window}`;
+  `--all` streams every record as NDJSON and ends with a summary line.
+- **Codes keep their number.** `category`, `state`, `afib`, `model`,
+  `wearposition` and the rest stay as Withings sent them; the name is an extra
+  field (`category_name`, `state_name`, ...) that is present only when
+  Withings documents one. Nothing Withings sends is dropped: a field the
+  command does not know is passed through under its own name.
+- **Units are in the key**: `_seconds`, `_m`, `_kcal`, `_bpm`, `_ms`,
+  `_percent`, `_celsius`, `_floors`, `_breaths_per_min`, `_per_min`, `_mmhg`,
+  `_hz`. `--units imperial` adds a second key beside each distance and
+  temperature (`_mi`, `_ft`, `_yd`, `_fahrenheit`) and keeps the metric one.
+- **Device names.** A record with a documented model id gains `model_name`
+  from one table shared by every command. A model Withings has not documented
+  (BodyFit is one) passes through unchanged and nothing depends on
+  recognising it.
+
+### Scales
+
+`wcli weighins` (one record per step on the scale), `wcli body` and
+`wcli weight` are covered in [Quick start: your scale](#quick-start-your-scale).
+Readings outside the body composition set are reached by name:
+
+```sh
+wcli measures --types nerve_health_score_feet,nerve_health_score_left_foot,nerve_health_score_right_foot,electrochemical_skin_conductance
+```
+
+### Watches and trackers
+
+```sh
+wcli activity --start 2025-11-30 --end 2025-12-01 --units imperial   # one record per day
+```
+
+```json
+{"activities":[{"date":"2025-11-30","timezone":"Europe/Paris","deviceid":"w1","hash_deviceid":"w1","brand":1,"brand_name":"withings","is_tracker":true,"model":"ScanWatch 2","model_id":94,"model_name":"ScanWatch 2","modified":"2025-12-01T09:00:00+01:00","steps":8123,"distance_m":6100.5,"distance_mi":3.79,"elevation_floors":12,"soft_seconds":3600,"moderate_seconds":1800,"intense_seconds":600,"active_seconds":2400,"calories_kcal":410.2,"totalcalories_kcal":2350.7,"hr_average_bpm":68,"hr_min_bpm":49,"hr_max_bpm":141,"hr_zone_0_light_seconds":50000,"hr_zone_1_moderate_seconds":1200,"hr_zone_2_intense_seconds":300,"hr_zone_3_maximal_seconds":0}],"count":1,"more":false,"offset":0,"window":{"end":"2025-12-01","start":"2025-11-30"},"units":"imperial"}
+```
+
+(Illustrative: real output of the binary talking to a local fake API, with made-up values.)
+
+```sh
+wcli intraday --start 2025-12-01T08:00:00Z --end 2025-12-01T09:00:00Z   # samples in time order, at most 24 hours per call
+```
+
+```json
+{"samples":[{"time":"2025-12-01T08:00:00Z","timestamp":1764576000,"deviceid":"w1","model":"ScanWatch 2","model_id":94,"model_name":"ScanWatch 2","steps":40,"elevation_floors":1,"calories_kcal":2.5,"distance_m":30.5,"duration_seconds":60,"heart_rate_bpm":61,"spo2_auto_percent":97,"rmssd_ms":42,"sdnn1_ms":55,"hrv_quality":2,"core_body_temperature_celsius":36.6,"rr_breaths_per_min":14},{"time":"2025-12-01T08:01:00Z","timestamp":1764576060,"deviceid":"w1","model":"ScanWatch 2","model_id":94,"model_name":"ScanWatch 2","steps":12,"duration_seconds":60,"heart_rate_bpm":63},{"time":"2025-12-01T08:02:00Z","timestamp":1764576120,"deviceid":"w1","model":"ScanWatch 2","model_id":94,"model_name":"ScanWatch 2","duration_seconds":60,"heart_rate_bpm":64}],"count":3,"window":{"end":"2025-12-01T09:00:00Z","start":"2025-12-01T08:00:00Z"},"units":"metric"}
+```
+
+(Illustrative: real output of the binary talking to a local fake API, with made-up values.) Withings sends `series` as an object keyed by epoch seconds; here it
+is a list sorted by time, and the key is kept as `timestamp`.
+
+```sh
+wcli workouts --start 2025-11-30 --end 2025-12-01 --units imperial
+```
+
+```json
+{"workouts":[{"id":9001,"category":7,"category_name":"Swimming","date":"2025-12-01","timezone":"Europe/Paris","start":"2025-12-01T09:00:00+01:00","end":"2025-12-01T10:00:00+01:00","duration_seconds":3600,"deviceid":"w1","model":93,"model_name":"ScanWatch","attrib":7,"attrib_name":"confirmed","modified":"2025-12-01T10:06:40+01:00","calories_kcal":310.5,"intensity":50,"hr_average_bpm":120,"hr_min_bpm":80,"hr_max_bpm":160,"hr_zone_0_light_seconds":600,"hr_zone_1_moderate_seconds":1500,"hr_zone_2_intense_seconds":1200,"hr_zone_3_maximal_seconds":300,"pause_duration_seconds":120,"spo2_average_percent":96,"pool_laps":40,"strokes":900,"pool_length_m":25,"pool_length_yd":27.34}],"count":1,"more":false,"offset":0,"window":{"end":"2025-12-01","start":"2025-11-30"},"units":"imperial"}
+```
+
+(Illustrative: real output of the binary talking to a local fake API, with made-up values.) `category_name` comes from the 159 workout categories Withings
+documents; `duration_seconds` is `end` minus `start`.
+
+Spot readings from a watch are measures:
+
+```sh
+wcli measures --types spo2,vo2_max,skin_temperature,afib_result,afib_ppg_result,qrs_interval,pr_interval,qt_interval,qtc_interval --latest
+```
+
+`afib_result` (type 130, from an ECG) carries its `meaning`. `afib_ppg_result`
+(type 139, from the optical sensor) is a code whose values Withings does not
+publish, so the record says so instead of pretending to be decoded:
+
+```json
+{"time":"2025-12-01T09:00:00+01:00","type":139,"key":"afib_ppg_result","value":1,"unit":"code","note":"undocumented code: Withings publishes no value table for meastype 139 (atrial fibrillation from PPG), so the value is passed through as received and must not be read with the table of type 130","grpid":6003,"deviceid":"w1","category":1,"attrib":0,"attrib_name":"device","ambiguous":false,"model":"ScanWatch 2","model_id":94,"model_name":"ScanWatch 2","raw":{"value":1,"exponent":0}}
+```
+
+(Illustrative: real output of the binary talking to a local fake API, with made-up values.)
+
+An ECG recording and its waveform:
+
+```sh
+wcli ecg --start 2025-12-01 --end 2025-12-01
+```
+
+```json
+{"recordings":[{"time":"2025-12-01T08:00:00Z","timestamp":1764576000,"deviceid":"bpm1","model":44,"model_name":"BPM Core","ecg":{"signalid":555,"afib":1,"afib_name":"positive","afib_details":11,"afib_details_name":"positive_normal_hr"},"bloodpressure":{"diastole_mmhg":80,"systole_mmhg":121},"heart_rate_bpm":78,"modified":"2025-12-01T08:01:40Z"},{"time":"2025-12-01T10:00:00Z","timestamp":1764583200,"deviceid":"w1","model":93,"model_name":"ScanWatch","ecg":{"signalid":558,"afib":0,"afib_name":"negative","afib_details":9,"afib_details_name":"negative_normal_hr"},"heart_rate_bpm":61}],"count":2,"more":false,"offset":0,"window":{"end":"2025-12-01T23:59:59Z","start":"2025-12-01T00:00:00Z"}}
+```
+
+```sh
+wcli ecg-signal --signalid 558
+```
+
+```json
+{"signalid":558,"signal":[10,-20,30,-40,50,-60],"signal_unit":"µV","sample_count":6,"sampling_frequency_hz":300,"duration_seconds":0.02,"wearposition":1,"wearposition_name":"left_wrist","model":93,"model_name":"ScanWatch","heart_rate":{"grpid":4001,"value":66,"unit":"bpm","time":"2025-12-01T08:00:00Z","is_deleted":false}}
+```
+
+(Illustrative: real output of the binary talking to a local fake API, with made-up values.) A real signal holds about 10,000 samples.
+
+### Sleep sensors and sleep on a watch
+
+```sh
+wcli nights --start 2025-11-30 --end 2025-12-01    # one record per night
+```
+
+```json
+{"nights":[{"id":7001,"date":"2025-12-01","timezone":"Europe/Paris","start":"2025-12-01T00:00:00+01:00","end":"2025-12-01T08:00:00+01:00","model":32,"model_type":"sleep_monitor","model_id":63,"model_name":"Aura Sensor V2","hash_deviceid":"s1","completed":true,"created":"2025-12-01T08:10:00+01:00","modified":"2025-12-01T08:26:40+01:00","total_timeinbed_seconds":28800,"total_sleep_time_seconds":25200,"lightsleepduration_seconds":14400,"remsleepduration_seconds":5400,"deepsleepduration_seconds":5400,"sleep_efficiency":0.875,"sleep_latency_seconds":900,"wakeup_latency_seconds":300,"wakeupduration_seconds":2400,"wakeupcount":3,"waso_seconds":1200,"apnea_hypopnea_index":4,"hr_average_bpm":54,"hr_min_bpm":47,"hr_max_bpm":71,"rr_average_breaths_per_min":14,"snoring_seconds":1260,"sleep_score":82,"night_events":[{"time":"2025-12-01T00:00:00+01:00","event":1,"event_name":"got_in_bed","offset_seconds":0},{"time":"2025-12-01T00:15:00+01:00","event":2,"event_name":"fell_asleep","offset_seconds":900},{"time":"2025-12-01T07:30:00+01:00","event":3,"event_name":"woke_up","offset_seconds":27000},{"time":"2025-12-01T08:00:00+01:00","event":4,"event_name":"got_out_of_bed","offset_seconds":28800}]}],"count":1,"more":false,"offset":0,"window":{"end":"2025-12-01","start":"2025-11-30"},"units":"metric"}
+```
+
+(Illustrative: real output of the binary talking to a local fake API, with made-up values.) `night_events` arrives from Withings as offsets chained by event
+type; here each event has its own time.
+
+```sh
+wcli sleep-stages --start 2025-11-30T22:00:00Z --end 2025-12-01T08:00:00Z   # at most 24 hours per call
+```
+
+```json
+{"model":32,"model_type":"sleep_monitor","segments":[{"start":"2025-11-30T23:00:00Z","end":"2025-12-01T00:00:00Z","duration_seconds":3600,"state":1,"state_name":"light","model":"Aura Sensor V2","model_id":63,"model_name":"Aura Sensor V2","hr_bpm":[{"time":"2025-11-30T23:00:00Z","timestamp":1764543600,"value":58}]},{"start":"2025-12-01T00:00:00Z","end":"2025-12-01T00:30:00Z","duration_seconds":1800,"state":2,"state_name":"deep","model":"Aura Sensor V2","model_id":63,"model_name":"Aura Sensor V2","hr_bpm":[{"time":"2025-12-01T00:00:00Z","timestamp":1764547200,"value":52},{"time":"2025-12-01T00:10:00Z","timestamp":1764547800,"value":51},{"time":"2025-12-01T00:20:00Z","timestamp":1764548400,"value":50}],"rr_breaths_per_min":[{"time":"2025-12-01T00:00:00Z","timestamp":1764547200,"value":13}],"snoring_seconds":[{"time":"2025-12-01T00:00:00Z","timestamp":1764547200,"value":0}],"mvt_score":[{"time":"2025-12-01T00:00:00Z","timestamp":1764547200,"value":4}]}],"count":2,"window":{"end":"2025-12-01T08:00:00Z","start":"2025-11-30T22:00:00Z"}}
+```
+
+(Illustrative: real output of the binary talking to a local fake API, with made-up values.) Each per-minute or per-second map inside a segment (`hr`, `rr`,
+`snoring`, `sdnn_1`, `rmssd`, `mvt_score`, ...) is a list sorted by time.
+`sleep get` reports no timezone, so these times are UTC; `nights` has the
+night's timezone.
+
+### Blood pressure monitors
+
+`wcli bp` returns systolic, diastolic and pulse. BPM Core also records an ECG
+(`wcli ecg`, where `bloodpressure` rides along) and heart sounds:
+
+```sh
+wcli stethoscope
+```
+
+```json
+{"recordings":[{"time":"2025-12-01T09:00:00+01:00","timestamp":1764576000,"timezone":"Europe/Paris","hash_deviceid":"b1","signalid":801,"vhd":0}],"count":1,"more":false,"offset":0,"window":{}}
+```
+
+```sh
+wcli stethoscope-signal --signalid 801
+```
+
+```json
+{"signalid":801,"signal":[213,85,84,212],"signal_encoding":"G.711 A-law","sample_count":4,"frequency_hz":4000,"duration":20,"format":1,"size":80000,"resolution":8,"channel":1,"model":71,"model_name":"BeamO","position":18,"position_name":"cardiovascular_mitral_area","vhd":0}
+```
+
+(Illustrative: real output of the binary talking to a local fake API, with made-up values.) `signal` is G.711 A-law audio, not PCM. Withings documents no meaning
+for `vhd`, `format`, `size`, `resolution` and `channel` and no unit for
+`duration`; they are passed through as they are.
+
+### Thermo and BeamO
+
+```sh
+wcli measures --types temperature,body_temperature,skin_temperature --units imperial
+wcli measures --types spo2,heart_pulse,afib_result --latest      # BeamO
+wcli ecg                                                         # BeamO
+wcli stethoscope                                                 # BeamO
+```
+
+### U-Scan
+
+```sh
+wcli measures --types urinary_ph,urine_specific_gravity,urinary_nitrites,urinary_ketones,urinary_vitamin_c,urinary_calcium,urinary_creatinine,urinary_calcium_creatinine_ratio
+```
+
+### Devices
+
+```sh
+wcli devices
+```
+
+```json
+{"count":2,"devices":[{"battery":"high","deviceid":"a","hash_deviceid":"a","last_session_date":1764576000,"last_session_time":"2025-12-01T08:00:00Z","model":"Body Comp","model_id":18,"model_name":"Body Comp","timezone":"Europe/Paris","type":"Scale"},{"battery":"medium","deviceid":"b","hash_deviceid":"b","last_session_date":1764576000,"last_session_time":"2025-12-01T08:00:00Z","model":"Body Fit","model_id":4242,"timezone":"Europe/Paris","type":"Scale"}]}
+```
+
+(Illustrative: real output of the binary talking to a local fake API, with made-up values.) The second device is a model Withings has not documented: it keeps
+its `model` and `model_id` and gains no `model_name`.
+
+## Raw endpoint commands
+
 
 Every Withings service action is also a raw command, `wcli <service>
 <action>`, that prints Withings' `body` unchanged. Flag names are the vendor's
-parameter names (`--startdateymd`, `--data-fields`, ...).
+parameter names (`--startdateymd`, `--data-fields`, ...). Reach for one when
+you need the untouched response, a `--dry-run` of the exact request, a
+narrower `--data-fields`, or an endpoint that has no decoded command (the
+notification, partner and OAuth endpoints).
 
 ```sh
 wcli measure getactivity --pretty                      # daily steps, distance, calories (last 7 days)
@@ -691,11 +902,14 @@ was built from.
   A plain date is local midnight, or 23:59:59 for an end date, so
   `--startdate 2026-11-30 --enddate 2026-11-30` is that whole day.
 - **Default windows.** `measures`, `weight`, `body`, `bp`, `weighins`: the last 30 days.
-  `measure getactivity`, `measure getworkouts`, `sleep getsummary`: the last 7
-  days. `sleep get`: the last 24 hours, or 24 hours from `--startdate`.
-  `measure getmeas`, `heart list` and `measure getintradayactivity` send no
-  dates unless you pass them.
-- **24-hour limit.** `sleep get` and `measure getintradayactivity` return at
+  `activity`, `workouts`, `nights` and the raw `measure getactivity`,
+  `measure getworkouts`, `sleep getsummary`: the last 7 days. `sleep-stages`
+  and `sleep get`: the last 24 hours, or 24 hours from the start.
+  `intraday`, `ecg`, `stethoscope` and the raw `measure getmeas`, `heart list`,
+  `stetho list` and `measure getintradayactivity` send no dates unless you
+  pass them.
+- **24-hour limit.** `sleep get` and `measure getintradayactivity` (and so
+  `sleep-stages` and `intraday`) return at
   most 24 hours per call, and Withings silently drops the rest. The CLI
   refuses a longer window with a `window_too_large` usage error; pass `--all`
   to fetch the whole window in 24-hour chunks.
@@ -783,7 +997,7 @@ wcli notify subscribe --callbackurl https://example.com/hook --appli 1 --dry-run
   "headers": {
     "Authorization": "Bearer <redacted>",
     "Content-Type": "application/x-www-form-urlencoded",
-    "User-Agent": "withings-cli/0.2.0"
+    "User-Agent": "withings-cli/0.3.0"
   },
   "params": {
     "action": "subscribe",
@@ -909,10 +1123,10 @@ it:
 
 | Flags | Tools | What is added |
 |-------|-------|---------------|
-| (none) | 26 | the 8 decoded tools, `withings_auth_status`, `withings_version` and the 16 public read-only endpoints |
-| `--allow-write` | 30 | the 4 public mutating endpoints (`notify subscribe/update/revoke`, `oauth2 revoke`) |
-| `--partner` | 41 | the 15 partner read-only endpoints |
-| `--allow-write --partner` | 67 | also the 22 partner mutating endpoints |
+| (none) | 35 | the 17 decoded tools, `withings_auth_status`, `withings_version` and the 16 public read-only endpoints |
+| `--allow-write` | 39 | the 4 public mutating endpoints (`notify subscribe/update/revoke`, `oauth2 revoke`) |
+| `--partner` | 50 | the 15 partner read-only endpoints |
+| `--allow-write --partner` | 76 | also the 22 partner mutating endpoints |
 
 Tokens never reach the model: the six endpoints whose response contains
 tokens, a client secret or an authorization code (`oauth2 requesttoken`,
@@ -938,7 +1152,8 @@ claude mcp add withings-rw -- wcli mcp serve --allow-write
 ```
 
 Tools are named `withings_<service>_<action>` (`withings_measure_getactivity`)
-or after the decoded command (`withings_weight`). A tool result is Withings'
+or after the decoded command (`withings_weight`, `withings_sleep_stages` for
+`wcli sleep-stages`). A tool result is Withings'
 `body` as JSON text; a failure is the same error envelope the CLI prints, with
 `isError` set. There is no `--all` over MCP: page with `offset`.
 [docs/MCP.md](docs/MCP.md) has the full tool list and argument reference.
@@ -1062,6 +1277,7 @@ exit 4) before a request is sent.
 - [docs/MCP.md](docs/MCP.md): MCP tools, arguments and errors
 - [docs/API-COVERAGE.md](docs/API-COVERAGE.md): every Withings endpoint and where it lives in the CLI and MCP server
 - [docs/API-ENDPOINTS.md](docs/API-ENDPOINTS.md): the Withings API reference this tool was built from
+- [docs/DEVICE-READINGS.md](docs/DEVICE-READINGS.md): what each device records and which command returns it
 - [docs/DESIGN.md](docs/DESIGN.md): how the tool is built
 - [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md)
 

@@ -379,7 +379,7 @@ func TestImperialUnitsConvertAndKeepTheMetricValue(t *testing.T) {
 		value, metric         float64
 	}{
 		{"weight", "lb", "kg", 159.49, 72.345}, {"height", "in", "m", 70.08, 1.78}, {"body_temperature", "°F", "°C", 97.88, 36.6},
-		{"pulse_wave_velocity", "ft/s", "m/s", 23.62, 7.2}, {"fat_ratio", "%", "", 21.5, 0}, {"heart_pulse", "bpm", "", 61, 0},
+		{"pulse_wave_velocity", "m/s", "", 7.2, 0}, {"fat_ratio", "%", "", 21.5, 0}, {"heart_pulse", "bpm", "", 61, 0},
 		{"systolic_bp", "mmHg", "", 120, 0}, {"visceral_fat", "", "", 4.5, 0}, {"temperature", "°F", "°C", -40, -40},
 		{"muscle_mass_segments", "lb", "kg", 6.83, 3.1}, {"type_999", "", "", 9, 0}, {"weight", "lb", "kg", 0.01, 0.005},
 	}

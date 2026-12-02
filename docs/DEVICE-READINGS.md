@@ -20,6 +20,22 @@ Retrieved 2026-12-02. Nothing here was checked against a live account: every row
 
 The withings.com product pages return HTTP 403 to non-browser clients and were not read.
 
+## Which command returns a reading
+
+| API source in the tables | Decoded command |
+|---|---|
+| `getmeas` type N | `wcli measures` (every type), `wcli weighins` / `wcli body` / `wcli weight` (scales), `wcli bp` (blood pressure) |
+| `measure getactivity` | `wcli activity` |
+| `measure getintradayactivity` | `wcli intraday` |
+| `measure getworkouts` | `wcli workouts` |
+| `sleep getsummary` | `wcli nights` |
+| `sleep get` | `wcli sleep-stages` |
+| `heart list`, `heart get` | `wcli ecg`, `wcli ecg-signal` |
+| `stetho list`, `stetho get` | `wcli stethoscope`, `wcli stethoscope-signal` |
+| `answers get` | none: partner survey answers, raw `wcli answers get` only |
+
+`TestEveryDocumentedDeviceReadingIsReachableAndNamedThroughADecodedCommand` reads `devices.json` and fails unless every reading below is reachable through its command and comes back named. Readings marked unverified here, devices without a documented model id, and the one reading without a decoded command are listed in that test with the reason. Types 158 and 159 decode as `nerve_health_score_left_foot` and `nerve_health_score_right_foot`.
+
 ## How to read the tables
 
 - **API source**: `getmeas` type N is `measure getmeas` with `meastype=N`; otherwise endpoint and field (`data_fields` name, or response path such as `ecg.signalid`).
@@ -565,6 +581,8 @@ Family: uscan. `model_id`: 102. `model`: "WPA02". 102 "WPA02" is the only model 
 ### meastype 139 value codes (question 3)
 
 Not documented. The spec says only "139 Atrial fibrillation result from PPG". The classification table in the spec is given explicitly for type **130** alone. `llms.md` lists 139 with no unit and no values. **UNVERIFIED**: do not reuse the 130 table for 139; print the raw integer.
+
+What the CLI does: a type 139 record has the key `afib_ppg_result`, `unit` `"code"`, the integer in `value`, no `meaning`, and a `note` that reads "undocumented code: Withings publishes no value table for meastype 139 (atrial fibrillation from PPG), so the value is passed through as received and must not be read with the table of type 130". The note is there so that the bare number cannot be mistaken for a decoded value.
 
 ### Newer device models (question 4)
 

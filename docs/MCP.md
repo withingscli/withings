@@ -8,7 +8,7 @@ Its tools are generated from the same endpoint registry
 `wcli <service> <action>` commands and the `wcli schema` manifest, so
 the three cannot drift apart. The tables below were generated from
 `wcli schema` and a `tools/list` call against the binary
-(built from the tree after `0.2.1`); regenerate them the same way, as shown at
+(`0.3.0`); regenerate them the same way, as shown at
 [the bottom of this file](#example-session).
 
 ```sh
@@ -59,12 +59,12 @@ client's `env` block for the server.
 
 | Flags | Tools | Contents |
 |-------|-------|----------|
-| (none) | 26 | 8 decoded tools, 2 diagnostic tools, 16 public read-only endpoints |
-| `--allow-write` | 30 | plus 4 public mutating endpoints |
-| `--partner` | 41 | plus 15 partner read-only endpoints |
-| `--allow-write --partner` | 67 | plus 22 partner mutating endpoints (they need both flags) |
+| (none) | 35 | 17 decoded tools, 2 diagnostic tools, 16 public read-only endpoints |
+| `--allow-write` | 39 | plus 4 public mutating endpoints |
+| `--partner` | 50 | plus 15 partner read-only endpoints |
+| `--allow-write --partner` | 76 | plus 22 partner mutating endpoints (they need both flags) |
 
-That is 10 fixed tools plus 57 of the 63 endpoints. The
+That is 19 fixed tools plus 57 of the 63 endpoints. The
 default is deliberately small and safe: a session cannot change anything at
 Withings unless it was started with `--allow-write`. Partner endpoints need
 a Withings partner or enterprise contract; an ordinary app is refused by them,
@@ -82,7 +82,7 @@ tool result:
 
 ## Tool list
 
-### Decoded and diagnostic tools (always present, 10)
+### Decoded and diagnostic tools (always present, 19)
 
 | Tool | CLI twin | Arguments (`*` = required) |
 |---|---|---|
@@ -94,8 +94,24 @@ tool result:
 | `withings_devices` | `wcli devices` | none |
 | `withings_goals` | `wcli goals` | `units` |
 | `withings_whoami` | `wcli whoami` | none |
+| `withings_activity` | `wcli activity` | `end`, `last_update`, `offset`, `start`, `units` |
+| `withings_intraday` | `wcli intraday` | `end`, `start`, `units` |
+| `withings_workouts` | `wcli workouts` | `end`, `last_update`, `offset`, `start`, `units` |
+| `withings_nights` | `wcli nights` | `end`, `last_update`, `offset`, `start`, `units` |
+| `withings_sleep_stages` | `wcli sleep-stages` | `end`, `start` |
+| `withings_ecg` | `wcli ecg` | `end`, `offset`, `start` |
+| `withings_ecg_signal` | `wcli ecg-signal` | `signalid`*, `with_filtered`, `with_intervals` |
+| `withings_stethoscope` | `wcli stethoscope` | `end`, `offset`, `start` |
+| `withings_stethoscope_signal` | `wcli stethoscope-signal` | `signalid`* |
 | `withings_auth_status` | `wcli auth status` | none |
 | `withings_version` | `wcli version` | none |
+
+**Prefer the decoded tools to the endpoint tools.** Each one requests every
+documented field and returns records that need no lookup table: RFC 3339
+times, the unit in the field name or beside the value, a name next to every
+numeric code (the number is always kept), and lists where Withings sends
+objects keyed by timestamp. A code or field Withings does not document is
+passed through unchanged, never dropped.
 
 `withings_measures`, `withings_weight`, `withings_body` and `withings_bp`
 return `{measures:[...], count, more, offset, timezone, updatetime, window, units, warnings?}`
@@ -107,8 +123,32 @@ measure groups of that weigh-in merged and every reading keyed by name
 `ambiguous`; when a result holds an ambiguous group it carries `warnings`,
 whose `resolve` text names the `withings_measure_confirmuser` tool and its
 `grpid` and `is_confirmed` arguments (that tool exists only in a session
-started with `--allow-write --partner`). `units` = `imperial` converts kg,
-m, °C and m/s to lb, in, °F and ft/s and keeps the metric value in `metric`. `withings_auth_status` and `withings_whoami`
+started with `--allow-write --partner`). With `latest`, the warning also
+covers an ambiguous group of the window that is older than the records
+returned. `units` = `imperial` converts kg, m and °C to lb, in and °F and
+keeps the metric value in `metric`; pulse wave velocity stays in m/s. A
+record of type 139 (`afib_ppg_result`) carries a `note` saying its code is
+undocumented, instead of a `meaning`.
+
+| Tool | Reads | Result |
+|---|---|---|
+| `withings_activity` | `measure getactivity` | `{activities:[...], count, more, offset, window, units}`, one record per day |
+| `withings_intraday` | `measure getintradayactivity` | `{samples:[...], count, window, units}`, a list sorted by time instead of an object keyed by epoch; at most 24 hours per call |
+| `withings_workouts` | `measure getworkouts` | `{workouts:[...], count, more, offset, window, units}` with `category_name`, `start`, `end`, `duration_seconds` |
+| `withings_nights` | `sleep getsummary` | `{nights:[...], count, more, offset, window, units}`, one record per night, `night_events` as a timed list |
+| `withings_sleep_stages` | `sleep get` | `{model, model_type, segments:[...], count, window}` with `state_name` and every per-sample map as a sorted list; at most 24 hours per call |
+| `withings_ecg` | `heart list` | `{recordings:[...], count, more, offset, window}` with `afib_name`, `afib_details_name`, `model_name` |
+| `withings_ecg_signal` | `heart get` | one waveform: `signal`, `signal_unit`, `sampling_frequency_hz`, `duration_seconds`, `wearposition_name` |
+| `withings_stethoscope` | `stetho list` | `{recordings:[...], count, more, offset, window}` |
+| `withings_stethoscope_signal` | `stetho get` | one recording: `signal`, `signal_encoding`, `frequency_hz`, `position_name`, `model_name` |
+
+On these, field names carry the unit (`_seconds`, `_m`, `_kcal`, `_bpm`,
+`_ms`, `_percent`, `_celsius`, ...), and `units` = `imperial` adds a
+converted key beside each distance and temperature (`_mi`, `_ft`, `_yd`,
+`_fahrenheit`) while keeping the metric one. `model_name` is resolved from
+one table of documented model ids; an undocumented model passes through
+unnamed. Each tool's description lists every Withings field and the key it
+becomes. `withings_auth_status` and `withings_whoami`
 make no network call and return no secrets.
 
 ### Endpoint tools
@@ -209,8 +249,11 @@ endpoint tool takes `dry_run`.
   `YYYY-MM-DD`, RFC 3339 or unix seconds. The server converts to what the
   endpoint wants. A plain date is local midnight, or 23:59:59 for an end.
 - **Default windows** match the CLI: 30 days for the decoded measure tools, 7
-  days for `measure_getactivity`, `measure_getworkouts` and
-  `sleep_getsummary`, 24 hours for `sleep_get`.
+  days for `withings_activity`, `withings_workouts`, `withings_nights` and the
+  endpoint tools under them (`measure_getactivity`, `measure_getworkouts`,
+  `sleep_getsummary`), 24 hours for `withings_sleep_stages` and `sleep_get`.
+  `withings_intraday`, `withings_ecg` and `withings_stethoscope` send no
+  window unless given one.
 - **`data_fields`** is a comma-separated string. When omitted, every
   documented field is requested, because Withings otherwise returns almost
   nothing for activity, workouts and sleep.
@@ -219,7 +262,8 @@ endpoint tool takes `dry_run`.
   arguments plus `offset` set to the returned `offset`.
   On the decoded measure tools, `latest: true` follows every page itself and
   returns the newest measure of each type.
-- **24-hour endpoints**: `withings_sleep_get` and
+- **24-hour endpoints**: `withings_sleep_stages`, `withings_intraday`,
+  `withings_sleep_get` and
   `withings_measure_getintradayactivity` refuse a window longer than 24 hours
   (`window_too_large`); call once per 24-hour window.
 - **`dry_run`**: every endpoint tool, read-only or mutating, takes
@@ -313,7 +357,7 @@ over stdio:
 The `initialize` result:
 
 ```json
-{"jsonrpc":"2.0","id":1,"result":{"capabilities":{"logging":{},"tools":{"listChanged":true}},"protocolVersion":"2025-06-18","serverInfo":{"name":"withings","version":"0.2.0"}}}
+{"jsonrpc":"2.0","id":1,"result":{"capabilities":{"logging":{},"tools":{"listChanged":true}},"protocolVersion":"2025-06-18","serverInfo":{"name":"withings","version":"0.3.0"}}}
 ```
 
 Among the `tools/list` results, the entry for `withings_weight`:
@@ -325,7 +369,7 @@ Among the `tools/list` results, the entry for `withings_weight`:
     "idempotentHint": false,
     "readOnlyHint": true
   },
-  "description": "Weight history, decoded to kilograms.\nReads `measure getmeas` and flattens it to one record per measure:\n{time (RFC 3339), type (id), key (e.g. \"weight\"), value (raw value x 10^exponent, already applied),\nunit, grpid, deviceid, category, attrib, attrib_name? (device, device_ambiguous, manual, manual_at_creation, bpm_auto, confirmed, guided_conditions),\nambiguous (true when the device could not tell which user it measured), model, position?, position_name? (e.g. \"left_arm\" for a body segment;\nabsent for a position code without a known name, the number is always kept), meaning?, metric?:{value,unit}, feet_inches?, raw:{value,exponent}}.\nOne call returns one page: {measures:[...], count, more, offset, timezone, updatetime, window, units, warnings?}.\nwarnings is present when the page holds an ambiguous group; it lists the grpids and says how to confirm or reject them.\nunits=imperial converts kg to lb, m to in, °C to °F and m/s to ft/s (rounded to 2 decimals) and keeps the metric value in metric.\nThe default window is the last 30 days; pass start/end or last_update to change it.\nTypes returned: weight.",
+  "description": "Weight history, decoded to kilograms.\nReads `measure getmeas` and flattens it to one record per measure:\n{time (RFC 3339), type (id), key (e.g. \"weight\"), value (raw value x 10^exponent, already applied),\nunit, grpid, deviceid, category, attrib, attrib_name? (device, device_ambiguous, manual, manual_at_creation, bpm_auto, confirmed, guided_conditions),\nambiguous (true when the device could not tell which user it measured), model, model_id?, model_name? (the product name of a documented model_id), position?, position_name? (e.g. \"left_arm\" for a body segment;\nabsent for a position code without a known name, the number is always kept), meaning?, note?, metric?:{value,unit}, feet_inches?, raw:{value,exponent}}.\nA unit of \"code\" is a classification: type 130 (atrial fibrillation from ECG) carries its meaning; type 139 (atrial fibrillation from PPG)\nhas no published value table, so its record carries a note saying the code is undocumented instead of a meaning.\nOne call returns one page: {measures:[...], count, more, offset, timezone, updatetime, window, units, warnings?}.\nwarnings is present when the page holds an ambiguous group; it lists the grpids and says how to confirm or reject them.\nWith latest it also covers an ambiguous group of the window that is older than the records returned.\nunits=imperial converts kg to lb, m to in and °C to °F (rounded to 2 decimals) and keeps the metric value in metric;\npulse wave velocity stays in m/s, the unit it is quoted in clinically.\nThe default window is the last 30 days; pass start/end or last_update to change it.\nTypes returned: weight.",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -359,7 +403,7 @@ Among the `tools/list` results, the entry for `withings_weight`:
         "type": "string"
       },
       "units": {
-        "description": "Unit system of the decoded values. Default: metric. With imperial, every converted record also carries metric:{value,unit} next to raw; percentages, bpm, mmHg and unitless values are never converted. Values: metric = kg, m, °C, m/s as Withings sends them; imperial = lb, in (with feet_inches), °F, ft/s; the metric value stays in each record.",
+        "description": "Unit system of the decoded values. Default: metric. With imperial, every converted record also carries metric:{value,unit} next to raw; percentages, bpm, mmHg, m/s (pulse wave velocity) and unitless values are never converted. Values: metric = kg, m, °C as Withings sends them; imperial = lb, in (with feet_inches), °F; the metric value stays in each record.",
         "enum": [
           "metric",
           "imperial"
@@ -385,12 +429,12 @@ measurement values are illustrative**:
 `withings_version` and `withings_auth_status` with no credentials stored:
 
 ```json
-{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"version\":\"0.2.0\",\"commit\":\"9b4054c\",\"date\":\"2026-12-02T15:04:27Z\",\"allow_write\":false,\"partner\":false}"}]}}
+{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"version\":\"0.3.0\",\"commit\":\"9b4054c\",\"date\":\"2026-12-02T15:04:27Z\",\"allow_write\":false,\"partner\":false}"}]}}
 {"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"authenticated\":false,\"method\":null,\"userid\":null,\"backend\":\"encrypted-file\",\"scopes\":[],\"expires_at\":null,\"expired\":false,\"refreshable\":false,\"demo\":false,\"env_override\":false}"}]}}
 ```
 
 A `dry_run` call on a mutating tool (server started with `--allow-write`):
 
 ```json
-{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"dry_run\":true,\"sent\":false,\"endpoint\":\"notify subscribe\",\"mutating\":true,\"auth\":\"bearer\",\"method\":\"POST\",\"url\":\"https://wbsapi.withings.net/notify\",\"headers\":{\"Authorization\":\"Bearer <redacted>\",\"Content-Type\":\"application/x-www-form-urlencoded\",\"User-Agent\":\"withings-cli/0.2.0\"},\"params\":{\"action\":\"subscribe\",\"appli\":\"1\",\"callbackurl\":\"https://example.com/hook\"}}"}]}}
+{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"dry_run\":true,\"sent\":false,\"endpoint\":\"notify subscribe\",\"mutating\":true,\"auth\":\"bearer\",\"method\":\"POST\",\"url\":\"https://wbsapi.withings.net/notify\",\"headers\":{\"Authorization\":\"Bearer <redacted>\",\"Content-Type\":\"application/x-www-form-urlencoded\",\"User-Agent\":\"withings-cli/0.3.0\"},\"params\":{\"action\":\"subscribe\",\"appli\":\"1\",\"callbackurl\":\"https://example.com/hook\"}}"}]}}
 ```

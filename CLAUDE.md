@@ -73,6 +73,13 @@ comments used to carry live in `docs/DESIGN.md` ("Rationale") and
   error message, `--dry-run` output, the schema or an MCP response.
 - The endpoint registry in `internal/withingsapi` is the single source of
   truth. CLI commands, `schema` and MCP tools are generated from it.
+- A new decoded command, device or reading must extend the device-readings
+  test: add the device and its readings to
+  `internal/withingsapi/data/devices.json` and `docs/DEVICE-READINGS.md`, and
+  make `TestEveryDocumentedDeviceReadingIsReachableAndNamedThroughADecodedCommand`
+  pass. A reading that cannot pass is listed in that test with its reason,
+  never left out. Decoded output names every coded value and keeps the
+  number; an undocumented code or model is passed through, never guessed.
 - Every commit is GPG signed. Never commit unsigned.
 - GitHub Actions are pinned to full commit SHAs. No GitHub PATs for
   automation; use the releaser GitHub App.

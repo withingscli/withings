@@ -8,7 +8,7 @@ curated registry built from it is `internal/withingsapi/data/endpoints.json`.
 [API-ENDPOINTS.md](API-ENDPOINTS.md) is the full reference with sources.
 
 The tables in this file were generated from `wcli schema` and an MCP
-`tools/list` call against the binary (built from the tree after `0.2.1`), not
+`tools/list` call against the binary (`0.3.0`), not
 typed by hand.
 
 ## Summary
@@ -137,19 +137,33 @@ deliberately never MCP tools (the "No MCP tool" column).
 
 ## Decoded commands
 
-Eight commands sit on top of the endpoints and decode their results. They are
-not vendor operations; they are listed here so the mapping is complete.
+Seventeen commands sit on top of the endpoints and decode their results. They
+are not vendor operations; they are listed here so the mapping is complete.
+Every personal read has one: measures, activity, workouts, sleep, ECG and
+stethoscope. [DEVICE-READINGS.md](DEVICE-READINGS.md) lists what each device
+records, and `TestEveryDocumentedDeviceReadingIsReachableAndNamedThroughADecodedCommand`
+fails if a reading in it cannot be reached, or comes back unnamed, through
+one of these commands.
 
 | CLI command | MCP tool | Reads | Scopes | What it adds |
 |---|---|---|---|---|
+| `wcli activity` | `withings_activity` | `measure getactivity` | user.activity | Daily activity totals (steps, distance, calories, active time, heart rate), one record per day, decoded. |
 | `wcli body` | `withings_body` | `measure getmeas` | user.metrics | Body composition from the scale (weight, fat, muscle, bone, water, ...), decoded. |
 | `wcli bp` | `withings_bp` | `measure getmeas` | user.metrics | Blood pressure (systolic, diastolic) and pulse, decoded. |
 | `wcli devices` | `withings_devices` | `user getdevice` | user.info | The user's devices (model, type, battery, last sync). |
+| `wcli ecg` | `withings_ecg` | `heart list` | user.metrics | ECG recordings with the atrial fibrillation result named, heart rate and blood pressure, decoded. |
+| `wcli ecg-signal` | `withings_ecg_signal` | `heart get` | user.metrics | One ECG waveform with its sampling rate, duration, wear position and device named. |
 | `wcli goals` | `withings_goals` | `user getgoals` | user.metrics, user.info | The user's goals: daily steps, sleep duration, target weight (decoded to kg). |
+| `wcli intraday` | `withings_intraday` | `measure getintradayactivity` | user.activity | Intraday activity samples (steps, heart rate, SpO2, HRV, ...) as a time-ordered list, decoded. |
 | `wcli measures` | `withings_measures` | `measure getmeas` | user.metrics | Measures decoded to one record per value (weight, body composition, blood pressure, ...). |
+| `wcli nights` | `withings_nights` | `sleep getsummary` | user.activity | Sleep summaries, one record per night (durations, score, heart and breathing rates, events), decoded. |
+| `wcli sleep-stages` | `withings_sleep_stages` | `sleep get` | user.activity | Sleep detail: the stages of a night in order, each with its heart rate, breathing and movement samples as lists. |
+| `wcli stethoscope` | `withings_stethoscope` | `stetho list` | user.metrics | Stethoscope recordings (BeamO, BPM Core), each with its time and signal id, decoded. |
+| `wcli stethoscope-signal` | `withings_stethoscope_signal` | `stetho get` | user.metrics | One stethoscope recording: the audio samples, their encoding and rate, the chest position and device named. |
 | `wcli weighins` | `withings_weighins` | `measure getmeas` | user.metrics | Scale weigh-ins, one record per step on the scale with every reading it produced, decoded. |
 | `wcli weight` | `withings_weight` | `measure getmeas` | user.metrics | Weight history, decoded to kilograms. |
 | `wcli whoami` | `withings_whoami` | stored credentials only | - | Who the stored credentials belong to (user id, scopes, demo flag). No network call. |
+| `wcli workouts` | `withings_workouts` | `measure getworkouts` | user.activity | Workouts with the activity named, start, end, duration and every metric, decoded. |
 
 `wcli auth login|status|refresh|logout`, `wcli doctor`,
 `wcli schema`, `wcli version` and `wcli mcp serve` are tool
@@ -169,6 +183,15 @@ and `auth logout` call `oauth2 requesttoken`, `signature getnonce` and
 - Parameter validation, date conversion, the 24-hour window rule, pagination,
   status-code mapping, retry rules and the MCP tool sets are covered by unit
   tests against a local fake server.
+- `TestEveryDocumentedDeviceReadingIsReachableAndNamedThroughADecodedCommand`
+  walks `internal/withingsapi/data/devices.json` (27 devices, 331 readings)
+  and fails unless every reading is reachable through a decoded command and
+  comes back named: a measure type needs its own key and a unit decision, a
+  per-segment reading needs a name for every position, and an endpoint field
+  must be requested by default and present, under its documented key, in the
+  command's output. Readings Withings does not confirm and the one reading
+  with no decoded command (partner survey answers) are listed in the test
+  with the reason.
 - `TestSecretReturningEndpointsAreNeverTools` fails if an endpoint marked
   `returns_secrets` is exposed over MCP under any flag combination, or if an
   endpoint whose documented response holds a token, secret or code is not
@@ -179,7 +202,7 @@ and `auth logout` call `oauth2 requesttoken`, `signature getnonce` and
 
 ## Limits of this audit
 
-- **No live account was used.** v0.2.0 is verified against the vendor OpenAPI
+- **No live account was used.** v0.3.0 is verified against the vendor OpenAPI
   document and a strict in-process fake built from the spec and the guide,
   not yet against a live Withings account. Live behaviour was probed only
   without authentication (invalid token, missing parameters) to confirm the

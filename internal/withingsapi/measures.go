@@ -45,6 +45,8 @@ var MeasureTypes = []MeasureType{
 	{148, "urine_specific_gravity", "Urine Specific Gravity", ""},
 	{151, "urinary_nitrites", "Urinary Nitrites", "µmol/L"},
 	{155, "vascular_age", "Vascular age", "years"},
+	{158, "nerve_health_score_left_foot", "Nerve Health Score left foot", "score"},
+	{159, "nerve_health_score_right_foot", "Nerve Health Score right foot", "score"},
 	{167, "nerve_health_score_feet", "Nerve Health Score Conductance 2 electrodes Feet", "score"},
 	{168, "extracellular_water", "Extracellular Water", "kg"},
 	{169, "intracellular_water", "Intracellular Water", "kg"},
@@ -76,7 +78,22 @@ var positionNames = map[int]string{
 	0: "right_wrist", 1: "left_wrist", 2: "right_arm", 3: "left_arm", 4: "right_foot", 5: "left_foot",
 	6: "between_legs", 8: "left_body", 9: "right_body", 10: "left_leg", 11: "right_leg", 12: "torso",
 	13: "left_hand", 14: "right_hand",
+	15: "cardiovascular_aortic_area", 16: "cardiovascular_pulmonic_area", 17: "cardiovascular_tricuspid_area",
+	18: "cardiovascular_mitral_area", 19: "cardiovascular_apex_area",
+	20: "pulmonary_front_upper_right_area", 21: "pulmonary_front_upper_left_area",
+	22: "pulmonary_front_bottom_right_area", 23: "pulmonary_front_bottom_left_area",
+	24: "pulmonary_back_upper_left_area", 25: "pulmonary_back_upper_right_area",
+	26: "pulmonary_back_bottom_left_area", 27: "pulmonary_back_bottom_right_area",
+	28: "wide_mode_area", 29: "between_arms", 30: "hold_right", 31: "hold_left",
 }
+
+const (
+	afibECGType = 130
+	afibPPGType = 139
+)
+
+const afibPPGNote = "undocumented code: Withings publishes no value table for meastype 139 (atrial fibrillation from PPG), " +
+	"so the value is passed through as received and must not be read with the table of type 130"
 
 const attribAmbiguous = 1
 
@@ -138,6 +155,7 @@ type Measure struct {
 	Value        json.Number  `json:"value"`
 	Unit         string       `json:"unit"`
 	Meaning      string       `json:"meaning,omitempty"`
+	Note         string       `json:"note,omitempty"`
 	GrpID        json.Number  `json:"grpid"`
 	DeviceID     any          `json:"deviceid"`
 	Category     int          `json:"category"`
@@ -145,6 +163,8 @@ type Measure struct {
 	AttribName   string       `json:"attrib_name,omitempty"`
 	Ambiguous    bool         `json:"ambiguous"`
 	Model        any          `json:"model,omitempty"`
+	ModelID      any          `json:"model_id,omitempty"`
+	ModelName    string       `json:"model_name,omitempty"`
 	Position     *int         `json:"position,omitempty"`
 	PositionName string       `json:"position_name,omitempty"`
 	Metric       *MetricValue `json:"metric,omitempty"`
@@ -162,6 +182,8 @@ type measureGroup struct {
 	DeviceID     any         `json:"deviceid"`
 	HashDeviceID any         `json:"hash_deviceid"`
 	Model        any         `json:"model"`
+	ModelID      any         `json:"model_id"`
+	ModelIDGuide any         `json:"modelid"`
 	Timezone     string      `json:"timezone"`
 	Measures     []struct {
 		Value    json.Number `json:"value"`
@@ -234,6 +256,10 @@ func flattenGroup(raw json.RawMessage, fallbackTZ string) ([]Measure, error) {
 	if device == nil {
 		device = g.HashDeviceID
 	}
+	modelID := g.ModelID
+	if modelID == nil {
+		modelID = g.ModelIDGuide
+	}
 	out := make([]Measure, 0, len(g.Measures))
 	for _, m := range g.Measures {
 		t := MeasureTypeByID(m.Type)
@@ -248,6 +274,7 @@ func flattenGroup(raw json.RawMessage, fallbackTZ string) ([]Measure, error) {
 			Category: g.Category,
 			Attrib:   g.Attrib,
 			Model:    g.Model,
+			ModelID:  modelID,
 			Position: m.Position,
 			Raw:      RawMeasure{Value: m.Value, Exponent: m.Unit},
 			date:     g.Date,
@@ -259,10 +286,14 @@ func flattenGroup(raw json.RawMessage, fallbackTZ string) ([]Measure, error) {
 		if m.Position != nil {
 			rec.PositionName = positionNames[*m.Position]
 		}
-		if m.Type == 130 {
+		rec.ModelName = ModelName(modelID)
+		switch m.Type {
+		case afibECGType:
 			if code, err := rec.Value.Int64(); err == nil {
 				rec.Meaning = afibMeanings[code]
 			}
+		case afibPPGType:
+			rec.Note = afibPPGNote
 		}
 		out = append(out, rec)
 	}

@@ -104,6 +104,13 @@ Tests run against local fake servers; they must not call Withings. Never
 commit real health data, user ids, tokens or client secrets, in fixtures,
 docs or commit messages. Use made-up values and say so.
 
+`internal/withingsapi/data/devices.json` lists what every Withings device
+records. A new device, reading or decoded command goes there and in
+`docs/DEVICE-READINGS.md` first, and
+`TestEveryDocumentedDeviceReadingIsReachableAndNamedThroughADecodedCommand`
+must pass: every reading reachable through a decoded command and named. An
+exception is written into that test with its reason.
+
 Examples in the docs are copied from the binary's real output. When a
 response is shown, it comes from the binary talking to a fake server and is
 labelled as illustrative. The tables in `docs/API-COVERAGE.md` and

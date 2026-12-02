@@ -16,8 +16,9 @@ type Warning struct {
 }
 
 type ambiguity struct {
-	seen   map[json.Number]bool
-	grpids []json.Number
+	seen    map[json.Number]bool
+	grpids  []json.Number
+	outside int
 }
 
 func (a *ambiguity) note(ms []Measure) {
@@ -33,17 +34,28 @@ func (a *ambiguity) note(ms []Measure) {
 	}
 }
 
+func (a *ambiguity) noteOutside(fetched []Measure) {
+	returned := len(a.grpids)
+	a.note(fetched)
+	a.outside = len(a.grpids) - returned
+}
+
 func (a *ambiguity) warnings(o BuildOpts) []Warning {
 	if len(a.grpids) == 0 {
 		return nil
 	}
 	ep := MustFind("measure", "confirmuser")
 	first := a.grpids[0].String()
+	message := strconv.Itoa(len(a.grpids)) + " measure group(s) here were captured by a device that could not tell which user it measured " +
+		"(attrib 1, device_ambiguous). They may belong to someone else: do not report them as this user's until they are confirmed."
+	if a.outside > 0 {
+		message += " " + strconv.Itoa(a.outside) + " of them are in the window that was read but not among the records returned, " +
+			"which are only the newest; the newest record may therefore not be the latest thing the device captured for this user."
+	}
 	return []Warning{{
-		Code: "ambiguous_attribution",
-		Message: strconv.Itoa(len(a.grpids)) + " measure group(s) here were captured by a device that could not tell which user it measured " +
-			"(attrib 1, device_ambiguous). They may belong to someone else: do not report them as this user's until they are confirmed.",
-		GrpIDs: a.grpids,
+		Code:    "ambiguous_attribution",
+		Message: message,
+		GrpIDs:  a.grpids,
 		Resolve: "for each grpid listed, run " + o.invoke(ep, [2]string{"grpid", first}, [2]string{"is_confirmed", "true"}) +
 			" if the measurement is this user's, or " + o.invoke(ep, [2]string{"grpid", first}, [2]string{"is_confirmed", "false"}) +
 			" if it is not. It writes to Withings, takes one group per call and is a partner-plan operation.",
@@ -95,6 +107,7 @@ type Reading struct {
 	Value        json.Number  `json:"value"`
 	Unit         string       `json:"unit"`
 	Meaning      string       `json:"meaning,omitempty"`
+	Note         string       `json:"note,omitempty"`
 	Metric       *MetricValue `json:"metric,omitempty"`
 	FeetInches   *FeetInches  `json:"feet_inches,omitempty"`
 	GrpID        json.Number  `json:"grpid"`
@@ -111,6 +124,8 @@ type Weighin struct {
 	Time       string         `json:"time"`
 	DeviceID   any            `json:"deviceid"`
 	Model      any            `json:"model"`
+	ModelID    any            `json:"model_id,omitempty"`
+	ModelName  string         `json:"model_name,omitempty"`
 	Category   int            `json:"category"`
 	Attrib     *int           `json:"attrib,omitempty"`
 	AttribName string         `json:"attrib_name,omitempty"`
@@ -125,7 +140,7 @@ type Weighin struct {
 func readingOf(m Measure) Reading {
 	return Reading{
 		Type: m.Type, Position: m.Position, PositionName: m.PositionName, Value: m.Value, Unit: m.Unit,
-		Meaning: m.Meaning, Metric: m.Metric, FeetInches: m.FeetInches, GrpID: m.GrpID, Raw: m.Raw,
+		Meaning: m.Meaning, Note: m.Note, Metric: m.Metric, FeetInches: m.FeetInches, GrpID: m.GrpID, Raw: m.Raw,
 	}
 }
 
@@ -181,7 +196,7 @@ func groupWeighins(ms []Measure) []Weighin {
 			i = len(out)
 			index[id] = i
 			out = append(out, Weighin{
-				Time: m.Time, DeviceID: m.DeviceID, Model: m.Model, Category: m.Category, Attrib: m.Attrib,
+				Time: m.Time, DeviceID: m.DeviceID, Model: m.Model, ModelID: m.ModelID, ModelName: m.ModelName, Category: m.Category, Attrib: m.Attrib,
 				AttribName: m.AttribName, Ambiguous: m.Ambiguous, Readings: newOrderedObject(), date: m.date,
 			})
 		}

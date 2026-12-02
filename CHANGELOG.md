@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-02
+
 ### Added
 
 - `wcli weighins` (MCP tool `withings_weighins`): one record per weigh-in
@@ -28,11 +30,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `--all` the warnings are in the summary line.
 - `--units imperial` (MCP argument `units`) on `measures`, `weight`, `body`,
   `bp`, `weighins` and `goals`: kg to lb, m to in (with `feet_inches`), °C to
-  °F, m/s to ft/s, rounded half away from zero to 2 decimals. The metric
+  °F, rounded half away from zero to 2 decimals. The metric
   value stays in `metric:{value, unit}` next to `raw`. Decoded pages report
-  the unit system in `units`.
-- The MCP server exposes 26, 30, 41 or 67 tools depending on its flags (one
-  more than before in each case: `withings_weighins`).
+  the unit system in `units`. Pulse wave velocity stays in m/s: it is a
+  clinical measure and ft/s means nothing to the person reading it.
+- Nine decoded commands, each also a read-only MCP tool in the default set,
+  so that every personal read is readable without a lookup table:
+  `wcli activity` (`measure getactivity`), `wcli intraday`
+  (`measure getintradayactivity`), `wcli workouts` (`measure getworkouts`),
+  `wcli nights` (`sleep getsummary`), `wcli sleep-stages` (`sleep get`),
+  `wcli ecg` (`heart list`), `wcli ecg-signal` (`heart get`),
+  `wcli stethoscope` (`stetho list`) and `wcli stethoscope-signal`
+  (`stetho get`). They request every data field, give times as RFC 3339 in
+  the record's timezone, put the unit in the field name (`soft_seconds`,
+  `distance_m`, `hr_average_bpm`), add a name beside every coded value
+  (`category_name`, `state_name`, `afib_name`, `afib_details_name`,
+  `wearposition_name`, `position_name`, `attrib_name`, `brand_name`,
+  `model_type`, `model_name`) while keeping the number, and pass unknown
+  codes and fields through. `--start`/`--end` take `YYYY-MM-DD`, RFC 3339 or
+  unix seconds; one page by default, `--all` for NDJSON with a summary line;
+  `--units imperial` adds miles, feet, yards and °F beside the metric values.
+  The raw `wcli <service> <action>` commands are unchanged.
+- Epoch-keyed objects come back as lists sorted by time: the intraday
+  `series` (`samples`), every per-sample series inside a sleep segment
+  (`hr_bpm`, `rr_breaths_per_min`, `snoring_seconds`, ...), and
+  `night_events` on a night.
+- `model_name` on `wcli devices`, on decoded measure records and weigh-ins
+  (which now also keep `model_id`) and on every decoded read, resolved from
+  one table of the model ids Withings documents. A model Withings has not
+  documented, BodyFit included, passes through unchanged.
+- Measure types 158 and 159 (Nerve Health Score left foot, right foot) decode
+  as `nerve_health_score_left_foot` and `nerve_health_score_right_foot`
+  instead of `type_158` and `type_159`.
+- `position_name` for the position codes 15 to 31 (the stethoscope and ECG
+  placements), completing the vendor table.
+- A record of measure type 139 (atrial fibrillation from PPG) carries a
+  `note` saying its code is undocumented; Withings publishes no value table
+  for it and none is guessed.
+- `--latest` on the measure commands and on `weighins` also warns about an
+  ambiguous group that is in the window but older than the records returned;
+  the message says such groups are "not among the records returned".
+- A test driven by `internal/withingsapi/data/devices.json` that fails
+  unless every reading of every documented device (27 devices, 331 readings)
+  is reachable through a decoded command and comes back named.
+- The MCP server exposes 35, 39, 50 or 76 tools depending on its flags (ten
+  more than in 0.2.1 in each case: `withings_weighins` and the nine tools
+  above).
 - Regression tests proving a reading at a position code without a known name
   survives the flat records, `--latest` and a merged weigh-in
   (`position_<code>`).

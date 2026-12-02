@@ -12,11 +12,11 @@ const (
 
 var unitsParam = Param{Name: "units", Type: "string",
 	Enum: []EnumValue{
-		{Value: UnitsMetric, Description: "kg, m, °C, m/s as Withings sends them"},
-		{Value: UnitsImperial, Description: "lb, in (with feet_inches), °F, ft/s; the metric value stays in each record"},
+		{Value: UnitsMetric, Description: "kg, m, °C as Withings sends them"},
+		{Value: UnitsImperial, Description: "lb, in (with feet_inches), °F; the metric value stays in each record"},
 	},
 	Description: "Unit system of the decoded values. Default: metric. With imperial, every converted record also carries " +
-		"metric:{value,unit} next to raw; percentages, bpm, mmHg and unitless values are never converted."}
+		"metric:{value,unit} next to raw; percentages, bpm, mmHg, m/s (pulse wave velocity) and unitless values are never converted."}
 
 type MetricValue struct {
 	Value json.Number `json:"value"`
@@ -42,10 +42,9 @@ func rat(s string) *big.Rat {
 const imperialPlaces = 2
 
 var imperialConversions = map[string]conversion{
-	"kg":  {"lb", new(big.Rat).Inv(rat("0.45359237")), new(big.Rat)},
-	"m":   {"in", new(big.Rat).Inv(rat("0.0254")), new(big.Rat)},
-	"°C":  {"°F", rat("9/5"), rat("32")},
-	"m/s": {"ft/s", new(big.Rat).Inv(rat("0.3048")), new(big.Rat)},
+	"kg": {"lb", new(big.Rat).Inv(rat("0.45359237")), new(big.Rat)},
+	"m":  {"in", new(big.Rat).Inv(rat("0.0254")), new(big.Rat)},
+	"°C": {"°F", rat("9/5"), rat("32")},
 }
 
 func unitsOf(value string) string {

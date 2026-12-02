@@ -189,8 +189,11 @@ func TestMeasureTypesMatchRegistry(t *testing.T) {
 	want := p.EnumStrings()
 	var got []string
 	keys := map[string]bool{}
+	namedOnlyByTheBodyScanGuide := []int{158, 159}
 	for _, mt := range MeasureTypes {
-		got = append(got, scalarString(float64(mt.ID)))
+		if !slices.Contains(namedOnlyByTheBodyScanGuide, mt.ID) {
+			got = append(got, scalarString(float64(mt.ID)))
+		}
 		if keys[mt.Key] || mt.Key == "" {
 			t.Errorf("measure type %d: empty or duplicate key %q", mt.ID, mt.Key)
 		}

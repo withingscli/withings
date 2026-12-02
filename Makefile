@@ -3,7 +3,7 @@ CMD       := ./cmd/wcli
 DIST      := dist
 
 COVERAGE_PROFILE := coverage.out
-COVERAGE_FLOOR   := 92.5
+COVERAGE_FLOOR   := 93.7
 
 VERSION   := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT    := $(shell git rev-parse --short HEAD 2>/dev/null || echo none)

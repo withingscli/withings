@@ -282,6 +282,21 @@ func (c *Client) authorizeURL(ctx context.Context, ep *Endpoint, params url.Valu
 }
 
 func (c *Client) Stream(ctx context.Context, ep *Endpoint, params url.Values, emit func(json.RawMessage) error) (int, error) {
+	return c.walk(ctx, ep, params, func(body json.RawMessage) error {
+		records, err := Records(body, ep.ListKey)
+		if err != nil {
+			return err
+		}
+		for _, r := range records {
+			if err := emit(r); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (c *Client) walk(ctx context.Context, ep *Endpoint, params url.Values, each func(body json.RawMessage) error) (int, error) {
 	pages := 0
 	for _, win := range ep.windows(params) {
 		seen := map[string]bool{win.Get("offset"): true}
@@ -295,14 +310,8 @@ func (c *Client) Stream(ctx context.Context, ep *Endpoint, params url.Values, em
 			if err != nil {
 				return pages, err
 			}
-			records, err := Records(body, ep.ListKey)
-			if err != nil {
+			if err := each(body); err != nil {
 				return pages, err
-			}
-			for _, r := range records {
-				if err := emit(r); err != nil {
-					return pages, err
-				}
 			}
 			more, next := MoreOffset(body)
 			if !ep.Paginated() || !more {

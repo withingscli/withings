@@ -45,8 +45,9 @@ with `"returns_secrets":true` always, and prefer the replacement named in the
 
 ## Which command
 
-Prefer the decoded commands. They return one record per measure with the
-arithmetic done:
+Prefer the decoded commands. They request every field, do the arithmetic,
+give times as RFC 3339, put the unit in the field name, add a name beside
+every numeric code and turn objects keyed by timestamp into sorted lists:
 
 | Need | Command |
 |---|---|
@@ -58,18 +59,30 @@ arithmetic done:
 | devices, battery, last sync | `wcli devices` |
 | step, sleep and weight goals | `wcli goals` |
 | who is logged in (no network) | `wcli whoami` |
-| daily steps, distance, calories | `wcli measure getactivity` |
-| workouts | `wcli measure getworkouts` |
-| minute-level activity or heart rate | `wcli measure getintradayactivity` |
-| nightly sleep summaries | `wcli sleep getsummary` |
-| sleep stages and overnight series | `wcli sleep get` |
-| ECG recordings, then one signal | `wcli heart list`, `wcli heart get --signalid N` |
+| daily steps, distance, calories, active time | `wcli activity` |
+| workouts (activity named, duration, metrics) | `wcli workouts` |
+| minute-level activity, heart rate, SpO2, HRV | `wcli intraday` |
+| one summary per night | `wcli nights` |
+| sleep stages and overnight series | `wcli sleep-stages` |
+| ECG recordings, then one waveform | `wcli ecg`, `wcli ecg-signal --signalid N` |
+| stethoscope recordings, then one signal | `wcli stethoscope`, `wcli stethoscope-signal --signalid N` |
+| SpO2, temperature, VO2 max, urine biomarkers, nerve scores, ... | `wcli measures --types <keys>` |
+
+**Drop to a raw `wcli <service> <action>` command only when** you need
+Withings' untouched body, a `--dry-run` of the exact request, a narrower
+`--data-fields` to shrink a response, the partner signature variant of
+`heart get` (`--signal-token`), or an endpoint with no decoded command:
+notifications (`notify ...`), `measure confirmuser`, OAuth and the partner
+services. Everything a device records has a decoded command; a test
+(`TestEveryDocumentedDeviceReadingIsReachableAndNamedThroughADecodedCommand`)
+holds that true for every reading in `docs/DEVICE-READINGS.md`.
 
 Useful flags on `measures`/`weight`/`body`/`bp`/`weighins`: `--latest` (newest
 measure of each type, or for `weighins` the newest whole weigh-in; follows
 pages itself; cannot be combined with `--all`), `--start`/`--end`,
-`--last-update`, `--all`, `--units imperial` (lb, in, °F, ft/s, rounded to 2
-decimals; the metric value stays in `metric`; also on `goals`).
+`--last-update`, `--all`, `--units imperial` (lb, in, °F, rounded to 2
+decimals; the metric value stays in `metric`; also on `goals`; pulse wave
+velocity stays in m/s).
 
 A decoded record:
 
@@ -101,6 +114,67 @@ Without `--all` the document is
 - **Unknown codes.** An unknown measure type is `type_<id>`; an unknown
   position keeps `position` and has no `position_name` (`position_<code>` in
   a weigh-in). Neither is dropped.
+- **`--latest` and older ambiguous groups.** `--latest` reads the whole window
+  and returns only the newest record(s). If an older group in that window is
+  ambiguous, `warnings` still lists its `grpid` and the message says it is
+  "not among the records returned": the newest record may then not be the
+  latest thing the scale captured for this user.
+- **Undocumented codes.** `afib_ppg_result` (type 139) has no published value
+  table. Its record has `unit: "code"`, no `meaning`, and a `note` saying the
+  code is undocumented. Report the number; do not read it with the type 130
+  table. `vhd` on stethoscope and ECG records is likewise passed through
+  unnamed.
+- **Device names.** `model_name` is added from one table when the record's
+  model id is documented. A model Withings has not documented (BodyFit, Body
+  Scan 2, Body Smart, BeamO Pro) passes through with whatever `model` and
+  `model_id` Withings sent and no `model_name`; never branch on recognising a
+  model.
+
+### The other decoded commands
+
+`activity`, `workouts`, `nights`, `ecg` and `stethoscope` return one page:
+`{<list>:[...], count, more, offset, window, units?}` with the list under
+`activities`, `workouts`, `nights`, `recordings`. `intraday`
+(`{samples:[...], count, window, units}`) and `sleep-stages`
+(`{model, model_type, segments:[...], count, window}`) are not paged; they
+cover at most 24 hours per call. All of them take `--start`/`--end`
+(`YYYY-MM-DD`, RFC 3339 or unix seconds) and `--all`; `activity`, `workouts`
+and `nights` also take `--last-update` and `--offset`.
+
+- **Units are in the key.** `soft_seconds`, `distance_m`, `calories_kcal`,
+  `hr_average_bpm`, `rmssd_ms`, `spo2_auto_percent`,
+  `core_body_temperature_celsius`, `rr_breaths_per_min`, `elevation_floors`.
+  `--units imperial` adds `distance_mi` (`distance_ft` on `intraday`,
+  `pool_length_yd`, `..._fahrenheit`) beside the metric key, which stays.
+- **Names beside codes.** `category` + `category_name` (workouts), `state` +
+  `state_name` (sleep stages: awake, light, deep, rem, manual, unspecified,
+  out_of_bed), `afib` + `afib_name` and `afib_details` + `afib_details_name`
+  (ECG), `wearposition` / `position` + `..._name`, `attrib` + `attrib_name`,
+  `brand` + `brand_name`, `model` 16/32 + `model_type` (tracker,
+  sleep_monitor) on sleep records. A code without a documented name keeps its
+  number and has no name field.
+- **Lists, not maps.** `intraday` samples and every series inside a
+  `sleep-stages` segment (`hr_bpm`, `rr_breaths_per_min`, `snoring_seconds`,
+  `sdnn_1_ms`, `rmssd_ms`, `mvt_score`, ...) are lists sorted by time; each
+  entry has `time` and `timestamp`. `night_events` on a night is a list of
+  `{time, event, event_name, offset_seconds}`.
+- **Times.** RFC 3339 in the record's own timezone where Withings gives one
+  (activity, workouts, nights, stethoscope recordings); UTC for `intraday`,
+  `sleep-stages`, `ecg` and the signals, whose responses carry no timezone.
+- **Absent means not sent.** A field Withings left out or sent as null is
+  absent. Unknown fields are kept under Withings' own name.
+
+A workout and one sleep-stage segment:
+
+```json
+{"id":9001,"category":7,"category_name":"Swimming","date":"2025-12-01","timezone":"Europe/Paris","start":"2025-12-01T09:00:00+01:00","end":"2025-12-01T10:00:00+01:00","duration_seconds":3600,"deviceid":"w1","model":93,"model_name":"ScanWatch","attrib":7,"attrib_name":"confirmed","modified":"2025-12-01T10:06:40+01:00","calories_kcal":310.5,"intensity":50,"hr_average_bpm":120,"hr_min_bpm":80,"hr_max_bpm":160,"hr_zone_0_light_seconds":600,"hr_zone_1_moderate_seconds":1500,"hr_zone_2_intense_seconds":1200,"hr_zone_3_maximal_seconds":300,"pause_duration_seconds":120,"spo2_average_percent":96,"pool_laps":40,"strokes":900,"pool_length_m":25,"pool_length_yd":27.34}
+```
+
+```json
+{"start":"2025-12-01T00:00:00Z","end":"2025-12-01T00:30:00Z","duration_seconds":1800,"state":2,"state_name":"deep","model":"Aura Sensor V2","model_id":63,"model_name":"Aura Sensor V2","hr_bpm":[{"time":"2025-12-01T00:00:00Z","timestamp":1764547200,"value":52},{"time":"2025-12-01T00:10:00Z","timestamp":1764547800,"value":51},{"time":"2025-12-01T00:20:00Z","timestamp":1764548400,"value":50}],"rr_breaths_per_min":[{"time":"2025-12-01T00:00:00Z","timestamp":1764547200,"value":13}],"snoring_seconds":[{"time":"2025-12-01T00:00:00Z","timestamp":1764547200,"value":0}],"mvt_score":[{"time":"2025-12-01T00:00:00Z","timestamp":1764547200,"value":4}]}
+```
+
+(Illustrative values; produced by the binary against a local fake server.)
 
 ## Reacting to failure
 
@@ -169,15 +243,18 @@ instead. `--version` prints the same JSON as `wcli version`.
 - A plain date is local midnight as a start and 23:59:59 as an end. One whole
   day D is `--startdate D --enddate D` (or `--start D --end D`).
 - **Default windows** when you pass no dates: 30 days for
-  `measures`/`weight`/`body`/`bp`/`weighins`; 7 days for `measure getactivity`,
-  `measure getworkouts` and `sleep getsummary`; 24 hours for `sleep get`.
-  `measure getmeas`, `heart list`, `stetho list` and
-  `measure getintradayactivity` send no window unless you give one.
+  `measures`/`weight`/`body`/`bp`/`weighins`; 7 days for `activity`,
+  `workouts`, `nights` (and raw `measure getactivity`, `measure getworkouts`,
+  `sleep getsummary`); 24 hours for `sleep-stages` (and `sleep get`).
+  `intraday`, `ecg`, `stethoscope` (and raw `measure getmeas`, `heart list`,
+  `stetho list`, `measure getintradayactivity`) send no window unless you
+  give one.
 - **A window or `lastupdate`, never both.** `--lastupdate` (`--last-update` on
   decoded commands) means "everything created or modified since". Use it for
   incremental sync: remember the largest `modified` you have seen and pass it
   next time.
-- **24-hour limit.** `sleep get` and `measure getintradayactivity` return at
+- **24-hour limit.** `sleep-stages`, `intraday` and the raw `sleep get` and
+  `measure getintradayactivity` return at
   most 24 hours per call; Withings silently drops the rest. The CLI refuses a
   longer window with `window_too_large`. Either narrow the window or pass
   `--all`, which fetches the whole window in 24-hour chunks.
@@ -199,11 +276,13 @@ instead. `--version` prints the same JSON as `wcli version`.
   tell the user their device did not measure it; say it may be plan-gated.
 - **`more` is 0/1 on `measure getmeas` and a boolean elsewhere.** Test
   truthiness.
-- **`getintradayactivity` returns `series` as an object keyed by epoch
-  string**, not an array. With `--all` each entry is streamed as one record
-  with the key added as `timestamp`.
-- **Field names differ between endpoints**: `modelid` in activity, `model_id`
-  elsewhere; `sdnn1` in intraday activity, `sdnn_1` in `sleep get`.
+- **Raw `getintradayactivity` returns `series` as an object keyed by epoch
+  string**, not an array, and raw `sleep get` does the same for every series
+  inside a segment. `wcli intraday` and `wcli sleep-stages` return sorted
+  lists instead; use them.
+- **Raw field names differ between endpoints**: `modelid` in activity,
+  `model_id` elsewhere; `sdnn1` in intraday activity, `sdnn_1` in `sleep get`.
+  The decoded commands always say `model_id`.
 - **AFib and ECG values are classification codes**, not physical quantities.
   Do not interpret them medically; report the value and the `meaning` the CLI
   attaches when it has one.
@@ -238,8 +317,8 @@ Paged responses carry `more` and `offset`.
    summary line was cut off. A failure before the first page prints the
    ordinary error envelope.
 
-`sleep get` and `measure getintradayactivity` are not paged; `--all` there
-walks the window in 24-hour chunks.
+`sleep-stages`, `intraday`, `sleep get` and `measure getintradayactivity` are
+not paged; `--all` there walks the window in 24-hour chunks.
 
 ## Mutating commands and `--dry-run`
 
@@ -258,7 +337,7 @@ credentials (`auth logout` also deletes the credential file and its key).
   ```
 
   ```json
-  {"dry_run":true,"sent":false,"endpoint":"notify subscribe","mutating":true,"auth":"bearer","method":"POST","url":"https://wbsapi.withings.net/notify","headers":{"Authorization":"Bearer <redacted>","Content-Type":"application/x-www-form-urlencoded","User-Agent":"withings-cli/0.2.0"},"params":{"action":"subscribe","appli":"1","callbackurl":"https://example.com/hook"}}
+  {"dry_run":true,"sent":false,"endpoint":"notify subscribe","mutating":true,"auth":"bearer","method":"POST","url":"https://wbsapi.withings.net/notify","headers":{"Authorization":"Bearer <redacted>","Content-Type":"application/x-www-form-urlencoded","User-Agent":"withings-cli/0.3.0"},"params":{"action":"subscribe","appli":"1","callbackurl":"https://example.com/hook"}}
   ```
 
 - Only send a mutating command when the user asked for that change.
@@ -303,8 +382,12 @@ Pass the whole URL, not the bare code, so `state` is verified.
 `wcli mcp serve` exposes the same operations as tools:
 `withings_<service>_<action>` for raw endpoints (`withings_measure_getactivity`)
 and `withings_weight`, `withings_body`, `withings_bp`, `withings_weighins`, `withings_measures`,
-`withings_devices`, `withings_goals`, `withings_whoami` for the decoded ones,
-plus `withings_auth_status` and `withings_version`.
+`withings_devices`, `withings_goals`, `withings_whoami`, `withings_activity`,
+`withings_intraday`, `withings_workouts`, `withings_nights`,
+`withings_sleep_stages`, `withings_ecg`, `withings_ecg_signal`,
+`withings_stethoscope`, `withings_stethoscope_signal` for the decoded ones,
+plus `withings_auth_status` and `withings_version`. Prefer the decoded tools
+there too.
 
 - Arguments are the CLI flags in snake_case (`data_fields`, `last_update`,
   `startdateymd`); dates take the same three formats.
@@ -312,9 +395,9 @@ plus `withings_auth_status` and `withings_version`.
   same kinds, same reactions as the table above.
 - **No `--all`:** each call returns one page; page with `offset`. For the
   24-hour endpoints call once per 24-hour window.
-- By default only public read-only tools exist (26). Mutating tools appear
-  only if the server was started with `--allow-write` (30), partner tools only
-  with `--partner` (41); both flags give 67. Calling a tool that is not
+- By default only public read-only tools exist (35). Mutating tools appear
+  only if the server was started with `--allow-write` (39), partner tools only
+  with `--partner` (50); both flags give 76. Calling a tool that is not
   exposed is a protocol error ("unknown tool"), not an envelope.
   `withings_version` reports which classes the session exposes.
 - **The six secret-returning endpoints above are never tools**, whatever the

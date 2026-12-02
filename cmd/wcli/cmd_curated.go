@@ -50,12 +50,16 @@ func newCuratedCmd(cu *withingsapi.Curated) *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			in := collectParams(cmd, cu.Params)
 			client := apiClient()
+			opts := cliOpts()
+			if cu.Streamable {
+				opts.WideWindowHint = "or pass --all to fetch the whole window in chunks"
+			}
 			if all {
 				return streamAllWithWarnings(cu.Name, func(emit func(any) error) (int, []withingsapi.Warning, error) {
-					return cu.StreamWithWarnings(cmd.Context(), client, in, cliOpts(), emit)
+					return cu.StreamWithWarnings(cmd.Context(), client, in, opts, emit)
 				})
 			}
-			doc, err := cu.Run(cmd.Context(), client, in, cliOpts())
+			doc, err := cu.Run(cmd.Context(), client, in, opts)
 			if err != nil {
 				return err
 			}

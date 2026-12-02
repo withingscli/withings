@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -21,12 +22,14 @@ type Curated struct {
 	Scopes     []string
 	Params     []Param
 	Streamable bool
+	Fields     []DecodedField
+	Records    string
 
 	run    func(ctx context.Context, c *Client, form url.Values, o BuildOpts) (any, error)
 	stream func(ctx context.Context, c *Client, form url.Values, o BuildOpts, emit func(any) error) (int, []Warning, error)
 }
 
-func (cu *Curated) ToolName() string { return "withings_" + cu.Name }
+func (cu *Curated) ToolName() string { return "withings_" + strings.ReplaceAll(cu.Name, "-", "_") }
 
 func (cu *Curated) Run(ctx context.Context, c *Client, in map[string]string, o BuildOpts) (any, error) {
 	form, err := NormalizeParams(cu.Params, in, o)
@@ -80,16 +83,20 @@ const latestMeasureDoc = "Return only the newest measure of each type within the
 const measuresLong = "Reads `measure getmeas` and flattens it to one record per measure:\n" +
 	"{time (RFC 3339), type (id), key (e.g. \"weight\"), value (raw value x 10^exponent, already applied),\n" +
 	"unit, grpid, deviceid, category, attrib, attrib_name? (device, device_ambiguous, manual, manual_at_creation, bpm_auto, confirmed, guided_conditions),\n" +
-	"ambiguous (true when the device could not tell which user it measured), model, position?, position_name? (e.g. \"left_arm\" for a body segment;\n" +
-	"absent for a position code without a known name, the number is always kept), meaning?, metric?:{value,unit}, feet_inches?, raw:{value,exponent}}.\n" +
+	"ambiguous (true when the device could not tell which user it measured), model, model_id?, model_name? (the product name of a documented model_id), position?, position_name? (e.g. \"left_arm\" for a body segment;\n" +
+	"absent for a position code without a known name, the number is always kept), meaning?, note?, metric?:{value,unit}, feet_inches?, raw:{value,exponent}}.\n" +
+	"A unit of \"code\" is a classification: type 130 (atrial fibrillation from ECG) carries its meaning; type 139 (atrial fibrillation from PPG)\n" +
+	"has no published value table, so its record carries a note saying the code is undocumented instead of a meaning.\n" +
 	"One call returns one page: {measures:[...], count, more, offset, timezone, updatetime, window, units, warnings?}.\n" +
 	"warnings is present when the page holds an ambiguous group; it lists the grpids and says how to confirm or reject them.\n" +
-	"units=imperial converts kg to lb, m to in, °C to °F and m/s to ft/s (rounded to 2 decimals) and keeps the metric value in metric.\n" +
+	"With latest it also covers an ambiguous group of the window that is older than the records returned.\n" +
+	"units=imperial converts kg to lb, m to in and °C to °F (rounded to 2 decimals) and keeps the metric value in metric;\n" +
+	"pulse wave velocity stays in m/s, the unit it is quoted in clinically.\n" +
 	"The default window is the last 30 days; pass start/end or last_update to change it."
 
 const weighinsLong = "Reads `measure getmeas` and returns one record per weigh-in instead of one per value:\n" +
-	"{time (RFC 3339), deviceid, model, category, attrib, attrib_name?, ambiguous, grpids:[...], readings:{<key>:...}, duplicates?:[...]}.\n" +
-	"A reading is {type, value, unit, meaning?, metric?, feet_inches?, grpid, raw:{value,exponent}}; a per-segment reading\n" +
+	"{time (RFC 3339), deviceid, model, model_id?, model_name?, category, attrib, attrib_name?, ambiguous, grpids:[...], readings:{<key>:...}, duplicates?:[...]}.\n" +
+	"A reading is {type, value, unit, meaning?, note?, metric?, feet_inches?, grpid, raw:{value,exponent}}; a per-segment reading\n" +
 	"(fat_free_mass_segments, fat_mass_segments, muscle_mass_segments) is {type, unit, segments:{<limb>:{position, position_name?, value, ...}}}\n" +
 	"keyed by limb (right_arm, left_arm, right_leg, left_leg, torso) or position_<code> for a code without a known name.\n" +
 	"An unknown measure type is kept as type_<id>. A second value for a reading the weigh-in already has is kept in duplicates.\n" +
@@ -98,7 +105,9 @@ const weighinsLong = "Reads `measure getmeas` and returns one record per weigh-i
 	"One call returns one page: {weighins:[...], count, more, offset, timezone, updatetime, window, units, warnings?}; when more is true\n" +
 	"the last weigh-in of the page can continue on the next one. latest returns the single newest weigh-in of the window, whole.\n" +
 	"warnings is present when a weigh-in is ambiguous; it lists the grpids and says how to confirm or reject them.\n" +
-	"units=imperial converts kg to lb, m to in, °C to °F and m/s to ft/s (rounded to 2 decimals) and keeps the metric value in metric.\n" +
+	"With latest it also covers an ambiguous weigh-in of the window that is older than the one returned.\n" +
+	"units=imperial converts kg to lb, m to in and °C to °F (rounded to 2 decimals) and keeps the metric value in metric;\n" +
+	"pulse wave velocity stays in m/s, the unit it is quoted in clinically.\n" +
 	"The default window is the last 30 days; pass start/end or last_update to change it."
 
 func typeKeys(types []int) string {
@@ -170,7 +179,7 @@ func runWeighins(ctx context.Context, c *Client, form url.Values, o BuildOpts) (
 	units := unitsOf(form.Get("units"))
 	page := &WeighinsPage{Window: window, Units: units}
 	var noted ambiguity
-	finish := func(ws []Weighin) (any, error) {
+	finish := func(ws []Weighin, fetched []Measure) (any, error) {
 		page.Weighins = ws
 		page.Count = len(ws)
 		for _, w := range ws {
@@ -178,6 +187,7 @@ func runWeighins(ctx context.Context, c *Client, form url.Values, o BuildOpts) (
 				noted.note([]Measure{{GrpID: w.GrpIDs[0], Ambiguous: true}})
 			}
 		}
+		noted.noteOutside(fetched)
 		page.Warnings = noted.warnings(o)
 		return page, nil
 	}
@@ -191,7 +201,7 @@ func runWeighins(ctx context.Context, c *Client, form url.Values, o BuildOpts) (
 		}); err != nil {
 			return nil, err
 		}
-		return finish(newestWeighin(groupWeighins(all)))
+		return finish(newestWeighin(groupWeighins(all)), all)
 	}
 
 	head, ms, err := measuresPage(ctx, c, ep, params, units)
@@ -203,7 +213,7 @@ func runWeighins(ctx context.Context, c *Client, form url.Values, o BuildOpts) (
 	if n, err := strconv.ParseInt(head.offset, 10, 64); err == nil {
 		page.Offset = n
 	}
-	return finish(groupWeighins(ms))
+	return finish(groupWeighins(ms), nil)
 }
 
 func measuresCommand(name, short string, types []int) Curated {
@@ -257,9 +267,10 @@ type MeasuresPage struct {
 	Warnings   []Warning         `json:"warnings,omitempty"`
 }
 
-func (p *MeasuresPage) finish(o BuildOpts) *MeasuresPage {
+func (p *MeasuresPage) finish(o BuildOpts, fetched []Measure) *MeasuresPage {
 	var noted ambiguity
 	noted.note(p.Measures)
+	noted.noteOutside(fetched)
 	p.Count = len(p.Measures)
 	p.Warnings = noted.warnings(o)
 	return p
@@ -345,7 +356,7 @@ func runMeasures(ctx context.Context, c *Client, form url.Values, o BuildOpts, f
 			return nil, err
 		}
 		page.Measures = append(page.Measures, latestPerType(all)...)
-		return page.finish(o), nil
+		return page.finish(o, all), nil
 	}
 
 	head, ms, err := measuresPage(ctx, c, ep, params, units)
@@ -358,7 +369,7 @@ func runMeasures(ctx context.Context, c *Client, form url.Values, o BuildOpts, f
 	if n, err := strconv.ParseInt(head.offset, 10, 64); err == nil {
 		page.Offset = n
 	}
-	return page.finish(o), nil
+	return page.finish(o, nil), nil
 }
 
 type measuresHead struct {
@@ -458,6 +469,9 @@ func runDevices(ctx context.Context, c *Client, _ url.Values, _ BuildOpts) (any,
 		out.Devices = []map[string]any{}
 	}
 	for _, d := range out.Devices {
+		if name := ModelName(d["model_id"]); name != "" {
+			d["model_name"] = name
+		}
 		if n, ok := d["last_session_date"].(json.Number); ok {
 			if secs, err := n.Int64(); err == nil && secs > 0 {
 				d["last_session_time"] = time.Unix(secs, 0).UTC().Format(time.RFC3339)
@@ -517,7 +531,9 @@ func runWhoami(context.Context, *Client, url.Values, BuildOpts) (any, error) {
 	}, nil
 }
 
-var CuratedCommands = []Curated{
+var CuratedCommands = slices.Concat(measureAndAccountCommands, decodedCommands())
+
+var measureAndAccountCommands = []Curated{
 	measuresCommand("measures", "Measures decoded to one record per value (weight, body composition, blood pressure, ...).", nil),
 	measuresCommand("weight", "Weight history, decoded to kilograms.", WeightTypes),
 	measuresCommand("body", "Body composition from the scale (weight, fat, muscle, bone, water, ...), decoded.", BodyTypes),
@@ -525,7 +541,8 @@ var CuratedCommands = []Curated{
 	weighinsCommand(),
 	{
 		Name: "devices", Short: "The user's devices (model, type, battery, last sync).",
-		Long:     "Reads `user getdevice` and prints {devices:[...], count}; each device gains last_session_time (RFC 3339).",
+		Long: "Reads `user getdevice` and prints {devices:[...], count}; each device gains last_session_time (RFC 3339) and,\n" +
+			"when its model_id is in the documented model table, model_name. A model Withings has not documented passes through unchanged.",
 		Endpoint: "user getdevice", Scopes: []string{"user.info"}, run: runDevices,
 	},
 	{

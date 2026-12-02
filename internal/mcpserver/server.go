@@ -33,6 +33,8 @@ func (o Options) Exposed(ep *withingsapi.Endpoint) bool {
 
 const dryRunArg = "dry_run"
 
+const wideWindowHint = "and call the tool once per window"
+
 func New(build BuildInfo, opts Options, newClient func() *withingsapi.Client) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "withings", Version: build.Version}, nil)
 
@@ -40,7 +42,7 @@ func New(build BuildInfo, opts Options, newClient func() *withingsapi.Client) *m
 		cu := &withingsapi.CuratedCommands[i]
 		addTool(server, cu.ToolName(), cu.Short+"\n"+cu.Long, inputSchema(cu.Params, false), true,
 			func(ctx context.Context, in map[string]string) *mcp.CallToolResult {
-				doc, err := cu.Run(ctx, newClient(), in, withingsapi.BuildOpts{})
+				doc, err := cu.Run(ctx, newClient(), in, withingsapi.BuildOpts{WideWindowHint: wideWindowHint})
 				if err != nil {
 					return errorResult(err)
 				}
@@ -57,9 +59,7 @@ func New(build BuildInfo, opts Options, newClient func() *withingsapi.Client) *m
 			func(ctx context.Context, in map[string]string) *mcp.CallToolResult {
 				dryRun := in[dryRunArg] == "true"
 				delete(in, dryRunArg)
-				params, err := ep.BuildParams(in, withingsapi.BuildOpts{
-					WideWindowHint: "and call the tool once per window",
-				})
+				params, err := ep.BuildParams(in, withingsapi.BuildOpts{WideWindowHint: wideWindowHint})
 				if err != nil {
 					return errorResult(err)
 				}

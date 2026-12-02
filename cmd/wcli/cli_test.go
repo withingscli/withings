@@ -692,3 +692,126 @@ func TestGoalsCommandTakesUnits(t *testing.T) {
 		t.Errorf("goals = %s (%v)", out, env)
 	}
 }
+
+func decodedFake(t *testing.T) *fakeAPI {
+	t.Helper()
+	isolate(t)
+	t.Setenv(cliauth.EnvToken, "tok")
+	return startFake(t, func(path string, form url.Values) string {
+		switch path + " " + form.Get("action") {
+		case "/v2/measure getactivity":
+			return `{"status":0,"body":{"activities":[{"date":"2025-12-01","timezone":"Europe/Paris","modelid":94,"steps":8123,"distance":6100.5,"soft":3600}],"more":false,"offset":0}}`
+		case "/v2/measure getintradayactivity":
+			return `{"status":0,"body":{"series":{"` + form.Get("startdate") + `":{"heart_rate":61,"model_id":94}}}}`
+		case "/v2/measure getworkouts":
+			if form.Get("offset") == "" {
+				return `{"status":0,"body":{"series":[{"id":1,"category":7,"model":93,"timezone":"Europe/Paris","startdate":1764576000,"enddate":1764579600,"data":{"distance":1500}}],"more":true,"offset":1}}`
+			}
+			return `{"status":0,"body":{"series":[{"id":2,"category":99999,"model":4242,"startdate":1764583200,"enddate":1764583800,"data":{}}],"more":false,"offset":0}}`
+		case "/v2/sleep getsummary":
+			return `{"status":0,"body":{"series":[{"id":7,"timezone":"Europe/Paris","model":32,"model_id":63,"startdate":1764543600,"enddate":1764572400,"data":{"total_sleep_time":25200,"night_events":{"1":[0]}}}],"more":false,"offset":0}}`
+		case "/v2/sleep get":
+			return `{"status":0,"body":{"model":32,"series":[{"startdate":1764547200,"enddate":1764549000,"state":2,"hr":{"1764547800":51,"1764547200":52}}]}}`
+		case "/v2/heart list":
+			return `{"status":0,"body":{"series":[{"model":44,"ecg":{"signalid":555,"afib":1,"afib_details":11},"bloodpressure":{"diastole":80,"systole":121},"heart_rate":78,"timestamp":1764576000}],"more":false,"offset":0}}`
+		case "/v2/heart get":
+			return `{"status":0,"body":{"signal":[10,-20,30],"sampling_frequency":300,"wearposition":1,"model":93}}`
+		case "/v2/stetho list":
+			return `{"status":0,"body":{"series":[{"signalid":801,"vhd":0,"timestamp":1764576000,"timezone":"Europe/Paris"}],"more":false,"offset":0}}`
+		case "/v2/stetho get":
+			return `{"status":0,"body":{"signal":[213,85],"frequency":4000,"model":71,"position":18}}`
+		}
+		return `{"status":2554,"error":"unexpected ` + path + ` ` + form.Get("action") + `"}`
+	})
+}
+
+func TestEveryDecodedCommandRunsFromTheCommandLineAndIsInTheSchema(t *testing.T) {
+	decodedFake(t)
+	cases := []struct {
+		args []string
+		want []string
+	}{
+		{[]string{"activity", "--units", "imperial"}, []string{`"activities":[{"date":"2025-12-01"`, `"model_id":94,"model_name":"ScanWatch 2"`, `"distance_m":6100.5,"distance_mi":3.79`, `"soft_seconds":3600`}},
+		{[]string{"intraday", "--start", "2025-12-01T08:00:00Z"}, []string{`"samples":[{"time":"2025-12-01T08:00:00Z","timestamp":1764576000,"model_id":94,"model_name":"ScanWatch 2","heart_rate_bpm":61}]`}},
+		{[]string{"workouts"}, []string{`"category":7,"category_name":"Swimming"`, `"start":"2025-12-01T09:00:00+01:00"`, `"duration_seconds":3600`, `"model":93,"model_name":"ScanWatch"`, `"distance_m":1500`, `"more":true,"offset":1`}},
+		{[]string{"nights"}, []string{`"model":32,"model_type":"sleep_monitor","model_id":63,"model_name":"Aura Sensor V2"`, `"total_sleep_time_seconds":25200`, `"night_events":[{"time":"2025-12-01T00:00:00+01:00","event":1,"event_name":"got_in_bed","offset_seconds":0}]`}},
+		{[]string{"sleep-stages"}, []string{`"state":2,"state_name":"deep"`, `"hr_bpm":[{"time":"2025-12-01T00:00:00Z","timestamp":1764547200,"value":52},{"time":"2025-12-01T00:10:00Z","timestamp":1764547800,"value":51}]`}},
+		{[]string{"ecg"}, []string{`"model":44,"model_name":"BPM Core"`, `"afib":1,"afib_name":"positive","afib_details":11,"afib_details_name":"positive_normal_hr"`, `"systole_mmhg":121`, `"heart_rate_bpm":78`}},
+		{[]string{"ecg-signal", "--signalid", "555", "--with-filtered"}, []string{`"signalid":555,"signal":[10,-20,30],"signal_unit":"µV","sample_count":3,"sampling_frequency_hz":300,"duration_seconds":0.01,"wearposition":1,"wearposition_name":"left_wrist"`}},
+		{[]string{"stethoscope"}, []string{`"time":"2025-12-01T09:00:00+01:00","timestamp":1764576000,"timezone":"Europe/Paris","signalid":801`}},
+		{[]string{"stethoscope-signal", "--signalid", "801"}, []string{`"signal_encoding":"G.711 A-law"`, `"frequency_hz":4000`, `"model":71,"model_name":"BeamO","position":18,"position_name":"cardiovascular_mitral_area"`}},
+	}
+	schemaOut, env, _ := run(t, "schema")
+	if env != nil {
+		t.Fatal(env)
+	}
+	schema := decodeSchema(t, schemaOut)
+	for _, tc := range cases {
+		name := tc.args[0]
+		out, env, _ := run(t, tc.args...)
+		if env != nil {
+			t.Errorf("%s: %+v", name, env)
+			continue
+		}
+		if strings.Count(out, "\n") != 1 || !json.Valid([]byte(out)) {
+			t.Errorf("%s: stdout must be one JSON document: %s", name, out)
+		}
+		for _, want := range tc.want {
+			if !strings.Contains(out, want) {
+				t.Errorf("%s: output lacks %s\n%s", name, want, out)
+			}
+		}
+		c := schemaFind(schema.Commands, name)
+		if c == nil || c.Mutating || c.Audience != "public" || c.Auth != "bearer" || c.Endpoint == nil ||
+			c.MCPTool != "withings_"+strings.ReplaceAll(name, "-", "_") || len(c.Scopes) != 1 {
+			t.Errorf("schema entry of %s = %+v", name, c)
+			continue
+		}
+		wantStdout := "json|ndjson(--all)"
+		if strings.HasSuffix(name, "-signal") {
+			wantStdout = "json"
+			if f := schemaFlagOf(c, "signalid"); f == nil || !f.Required {
+				t.Errorf("%s: --signalid must be a required flag: %+v", name, f)
+			}
+		} else if f := schemaFlagOf(c, "start"); f == nil || f.Format != "datetime" {
+			t.Errorf("%s: --start must be a date flag: %+v", name, f)
+		}
+		if c.Stdout != wantStdout {
+			t.Errorf("%s: stdout = %q, want %q", name, c.Stdout, wantStdout)
+		}
+	}
+}
+
+func TestDecodedAllStreamsDecodedRecordsAndTheSummary(t *testing.T) {
+	decodedFake(t)
+	out, env, _ := run(t, "workouts", "--all")
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if env != nil || len(lines) != 3 || !strings.Contains(lines[0], `"category_name":"Swimming"`) ||
+		!strings.Contains(lines[1], `"id":2,"category":99999,"start":"2025-12-01T10:00:00Z"`) ||
+		!strings.Contains(lines[2], `"type":"summary"`) || !strings.Contains(lines[2], `"requests":2`) {
+		t.Errorf("workouts --all = %s (%v)", out, env)
+	}
+	out, env, _ = run(t, "intraday", "--start", "2025-12-01T00:00:00Z", "--end", "2025-12-03T00:00:00Z", "--all")
+	lines = strings.Split(strings.TrimSpace(out), "\n")
+	if env != nil || len(lines) != 3 || !strings.Contains(lines[0], `"time":"2025-12-01T00:00:00Z"`) ||
+		!strings.Contains(lines[1], `"time":"2025-12-02T00:00:01Z"`) || !strings.Contains(lines[2], `"count":2`) {
+		t.Errorf("intraday --all over two days = %s (%v)", out, env)
+	}
+}
+
+func TestDecodedCommandOverADayPointsAtAllAndNamesItsOwnFlags(t *testing.T) {
+	f := decodedFake(t)
+	for _, name := range []string{"intraday", "sleep-stages"} {
+		_, env, _ := run(t, name, "--start", "2025-12-01T00:00:00Z", "--end", "2025-12-03T00:00:00Z")
+		if env == nil || env.Reason != "window_too_large" || !strings.Contains(env.Hint, "--all") || !strings.Contains(env.Hint, "--start") ||
+			strings.Contains(env.Hint+env.Message, "startdate") {
+			t.Errorf("%s over two days = %+v", name, env)
+		}
+	}
+	if f.hits() != 0 {
+		t.Errorf("a refused window must send nothing; %d requests were sent", f.hits())
+	}
+	if _, env, _ := run(t, "ecg-signal"); env == nil || env.Reason != "missing_required" || !strings.Contains(env.Message, "--signalid") {
+		t.Errorf("ecg-signal without --signalid = %+v", env)
+	}
+}

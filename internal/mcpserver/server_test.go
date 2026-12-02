@@ -86,6 +86,8 @@ func envelopeOf(t *testing.T, text string) *envelope.Error {
 var fixedTools = []string{
 	"withings_measures", "withings_weight", "withings_body", "withings_bp", "withings_weighins", "withings_devices",
 	"withings_goals", "withings_whoami", "withings_auth_status", "withings_version",
+	"withings_activity", "withings_intraday", "withings_workouts", "withings_nights", "withings_sleep_stages",
+	"withings_ecg", "withings_ecg_signal", "withings_stethoscope", "withings_stethoscope_signal",
 }
 
 func TestToolListPerFlagCombination(t *testing.T) {
@@ -93,10 +95,10 @@ func TestToolListPerFlagCombination(t *testing.T) {
 		opts Options
 		want int
 	}{
-		{Options{}, 26},
-		{Options{AllowWrite: true}, 30},
-		{Options{Partner: true}, 41},
-		{Options{AllowWrite: true, Partner: true}, 67},
+		{Options{}, 35},
+		{Options{AllowWrite: true}, 39},
+		{Options{Partner: true}, 50},
+		{Options{AllowWrite: true, Partner: true}, 76},
 	}
 	for _, tc := range cases {
 		t.Run(fmt.Sprintf("write=%t,partner=%t", tc.opts.AllowWrite, tc.opts.Partner), func(t *testing.T) {
@@ -469,6 +471,68 @@ func TestWeighinsToolWarnsAboutAmbiguityInToolTerms(t *testing.T) {
 	for _, name := range []string{"withings_measures", "withings_weight", "withings_body", "withings_bp", "withings_goals"} {
 		if p := listTools(t, cs)[name].InputSchema.(map[string]any)["properties"].(map[string]any); p["units"] == nil {
 			t.Errorf("%s has no units argument", name)
+		}
+	}
+}
+
+func TestDecodedToolsAreReadOnlyDefaultsThatAnswerInToolTerms(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		switch r.PostForm.Get("action") {
+		case "getintradayactivity":
+			fmt.Fprint(w, `{"status":0,"body":{"series":{"1764576060":{"heart_rate":64},"1764576000":{"heart_rate":61,"model_id":94}}}}`)
+		case "getworkouts":
+			fmt.Fprint(w, `{"status":0,"body":{"series":[{"id":1,"category":7,"model":93,"startdate":1764576000,"enddate":1764579600,"data":{"distance":1609.344}}],"more":false,"offset":0}}`)
+		default:
+			fmt.Fprint(w, `{"status":0,"body":{"signal":[1,2],"sampling_frequency":2,"wearposition":1,"model":93}}`)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv(withingsapi.EnvAPIBase, srv.URL)
+	t.Setenv(cliauth.EnvToken, "tok")
+	cs := session(t, Options{})
+	tools := listTools(t, cs)
+	for _, name := range fixedTools[10:] {
+		tool := tools[name]
+		if tool == nil || !tool.Annotations.ReadOnlyHint || strings.Contains(name, "-") {
+			t.Fatalf("%s must be a read-only tool of the default set: %+v", name, tool)
+		}
+		if _, declaresDryRun := tool.InputSchema.(map[string]any)["properties"].(map[string]any)[dryRunArg]; declaresDryRun {
+			t.Errorf("%s: a decoded tool takes no dry_run", name)
+		}
+	}
+	if required := fmt.Sprint(tools["withings_ecg_signal"].InputSchema.(map[string]any)["required"]); required != "[signalid]" {
+		t.Errorf("withings_ecg_signal required = %s", required)
+	}
+	if props := tools["withings_workouts"].InputSchema.(map[string]any)["properties"].(map[string]any); props["units"] == nil || props["start"] == nil ||
+		props["last_update"] == nil || props["offset"] == nil {
+		t.Errorf("withings_workouts arguments = %v", props)
+	}
+
+	text, isErr := call(t, cs, "withings_intraday", nil)
+	if isErr || !strings.Contains(text, `"samples":[{"time":"2025-12-01T08:00:00Z","timestamp":1764576000,"model_id":94,"model_name":"ScanWatch 2","heart_rate_bpm":61},`) {
+		t.Errorf("withings_intraday: isError=%t %s", isErr, text)
+	}
+	text, isErr = call(t, cs, "withings_workouts", map[string]any{"units": "imperial"})
+	if isErr || !strings.Contains(text, `"category_name":"Swimming"`) || !strings.Contains(text, `"model_name":"ScanWatch"`) ||
+		!strings.Contains(text, `"distance_m":1609.344,"distance_mi":1`) || !strings.Contains(text, `"duration_seconds":3600`) {
+		t.Errorf("withings_workouts: isError=%t %s", isErr, text)
+	}
+	text, isErr = call(t, cs, "withings_ecg_signal", map[string]any{"signalid": 9007199254740993})
+	if isErr || !strings.Contains(text, `"signalid":9007199254740993`) || !strings.Contains(text, `"wearposition_name":"left_wrist"`) ||
+		!strings.Contains(text, `"duration_seconds":1`) {
+		t.Errorf("withings_ecg_signal: isError=%t %s", isErr, text)
+	}
+	text, isErr = call(t, cs, "withings_ecg_signal", nil)
+	if env := envelopeOf(t, text); !isErr || env.Reason != "missing_required" || strings.Contains(text, "--") {
+		t.Errorf("withings_ecg_signal without a signal id: isError=%t %s", isErr, text)
+	}
+	for _, name := range []string{"withings_intraday", "withings_sleep_stages"} {
+		text, isErr = call(t, cs, name, map[string]any{"start": "2025-12-01T00:00:00Z", "end": "2025-12-03T00:00:00Z"})
+		env := envelopeOf(t, text)
+		if !isErr || env.Reason != "window_too_large" || !strings.Contains(env.Hint, "call the tool once per window") ||
+			strings.Contains(text, "--") || strings.Contains(text, "startdate") {
+			t.Errorf("%s over two days: isError=%t %s", name, isErr, text)
 		}
 	}
 }
