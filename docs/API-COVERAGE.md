@@ -8,7 +8,7 @@ curated registry built from it is `internal/withingsapi/data/endpoints.json`.
 [API-ENDPOINTS.md](API-ENDPOINTS.md) is the full reference with sources.
 
 The tables in this file were generated from `wcli schema` and an MCP
-`tools/list` call against the binary (`0.1.0`), not typed by hand.
+`tools/list` call against the binary (`0.2.0`), not typed by hand.
 
 ## Summary
 
@@ -177,7 +177,7 @@ and `auth logout` call `oauth2 requesttoken`, `signature getnonce` and
 
 ## Limits of this audit
 
-- **No live account was used.** v0.1.0 is verified against the vendor OpenAPI
+- **No live account was used.** v0.2.0 is verified against the vendor OpenAPI
   document and a strict in-process fake built from the spec and the guide,
   not yet against a live Withings account. Live behaviour was probed only
   without authentication (invalid token, missing parameters) to confirm the

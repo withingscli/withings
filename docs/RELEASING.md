@@ -82,8 +82,8 @@ When Apple credentials exist, the place for signing and notarization is a `hooks
 It publishes the GitHub release and pushes the cask using your own `gh` login for both tokens, so that login needs push access to `withingscli/withings` and `withingscli/homebrew-withings`.
 
 ```sh
-git tag -s v0.1.0 -m "v0.1.0"
-git push origin main v0.1.0
+git tag -s v0.2.0 -m "v0.2.0"
+git push origin main v0.2.0
 make release-local
 ```
 

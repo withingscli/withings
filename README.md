@@ -41,7 +41,7 @@ Humans are welcome too: add `--pretty` to any command for indented JSON.
 
 ## Status
 
-v0.1.0 has been verified against Withings' OpenAPI document (every one of
+v0.2.0 has been verified against Withings' OpenAPI document (every one of
 its 63 operations is covered, checked by a test) and against a strict
 in-process fake of the API that rejects requests the spec would not accept.
 **It has not yet been run against a live Withings account**, so treat real
@@ -110,7 +110,7 @@ wcli version
 ```
 
 ```json
-{"commit":"70fa108","date":"2026-12-01T00:00:00Z","version":"0.1.0"}
+{"commit":"9b4054c","date":"2026-12-02T15:04:27Z","version":"0.2.0"}
 ```
 
 `wcli --version` prints the same JSON. For shell tab completion, run
@@ -144,7 +144,7 @@ wcli doctor --pretty                # config, keyring, network, clock
   "headers": {
     "Authorization": "Bearer <redacted>",
     "Content-Type": "application/x-www-form-urlencoded",
-    "User-Agent": "withings-cli/0.1.0"
+    "User-Agent": "withings-cli/0.2.0"
   },
   "params": {
     "action": "getactivity",
@@ -597,7 +597,7 @@ wcli notify subscribe --callbackurl https://example.com/hook --appli 1 --dry-run
   "headers": {
     "Authorization": "Bearer <redacted>",
     "Content-Type": "application/x-www-form-urlencoded",
-    "User-Agent": "withings-cli/0.1.0"
+    "User-Agent": "withings-cli/0.2.0"
   },
   "params": {
     "action": "subscribe",

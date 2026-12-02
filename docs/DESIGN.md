@@ -290,7 +290,7 @@ An access token is refreshed 60 seconds before it expires, so a token that is st
 
 ## Verification status
 
-v0.1.0 is verified against the vendor OpenAPI document (`TestRegistryCoversVendorSpec`) and a strict in-process fake Withings that rejects requests the spec would not accept (`TestEndToEndLifecycle`). It has not yet been run against a live Withings account. Whether Withings accepts an `http://localhost` Callback URL for a given app is unconfirmed; the headless `auth login --print-url` / `--code` flow works with whatever callback URL the app has registered and is the fallback.
+v0.2.0 is verified against the vendor OpenAPI document (`TestRegistryCoversVendorSpec`) and a strict in-process fake Withings that rejects requests the spec would not accept (`TestEndToEndLifecycle`). It has not yet been run against a live Withings account. Whether Withings accepts an `http://localhost` Callback URL for a given app is unconfirmed; the headless `auth login --print-url` / `--code` flow works with whatever callback URL the app has registered and is the fallback.
 
 ## Package layout
 
