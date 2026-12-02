@@ -1,9 +1,9 @@
 # Contributing to withings
 
-Thanks for your interest in improving `withings`. This document covers the dev
+Thanks for your interest in improving `wcli`. This document covers the dev
 workflow, PR expectations and the commit convention.
 
-`withings` is an unofficial, community-built tool. It is not affiliated with
+`wcli` is an unofficial, community-built tool. It is not affiliated with
 or endorsed by Withings.
 
 ## Prerequisites
@@ -23,7 +23,7 @@ make build
 make test
 ```
 
-The binary lands at `./withings`.
+The binary lands at `./wcli`.
 
 ## Before you open a PR
 
@@ -61,8 +61,8 @@ A PR should:
 Read [docs/DESIGN.md](docs/DESIGN.md) first. The short version:
 
 - `internal/withingsapi/data/endpoints.json` is the single source of truth:
-  one entry per Withings operation. The `withings <service> <action>`
-  commands, the `withings schema` manifest and the MCP tools are all generated
+  one entry per Withings operation. The `wcli <service> <action>`
+  commands, the `wcli schema` manifest and the MCP tools are all generated
   from it. To add or change an endpoint, edit the registry, not three places.
 - An endpoint whose response contains a token, a client secret or an
   authorization code must carry `"returns_secrets": "<what it returns>"` in
@@ -85,12 +85,12 @@ These are the public interface. Changing them is a breaking change:
   `{"type":"summary"}` line, or an error envelope. Human text goes to stderr.
   This includes `--help` (text on stderr, a JSON pointer on stdout),
   `--version`, panics and interrupts. The single exception is the hidden
-  `withings completion <shell>`, which prints a shell script.
+  `wcli completion <shell>`, which prints a shell script.
 - JSON is never HTML-escaped: use `output.JSON`/`output.PrettyJSON`, or an
   encoder with `SetEscapeHTML(false)`, not bare `json.Marshal`, for anything
   that reaches stdout or an MCP result.
 - The error envelope fields and the `kind` to exit-code mapping.
-- The `withings schema` shape, command paths and flag names.
+- The `wcli schema` shape, command paths and flag names.
 - MCP tool names and argument names.
 
 Never print a token, refresh token or client secret, and keep `--dry-run`
@@ -107,7 +107,7 @@ docs or commit messages. Use made-up values and say so.
 Examples in the docs are copied from the binary's real output. When a
 response is shown, it comes from the binary talking to a fake server and is
 labelled as illustrative. The tables in `docs/API-COVERAGE.md` and
-`docs/MCP.md` are generated from `withings schema` and an MCP `tools/list`
+`docs/MCP.md` are generated from `wcli schema` and an MCP `tools/list`
 call for each flag combination; regenerate them rather than editing rows by
 hand. A fake server only needs `WITHINGS_API_BASE=http://127.0.0.1:<port>`
 and `WITHINGS_TOKEN=anything` (`WITHINGS_AUTHORIZE_URL` overrides the consent
@@ -135,7 +135,7 @@ footer. Add user-visible changes to `CHANGELOG.md` under `[Unreleased]`.
 ## Proposing a change
 
 - **Bug**: open an issue with the command you ran, the JSON it printed and the
-  output of `withings version`. Remove tokens and personal data first.
+  output of `wcli version`. Remove tokens and personal data first.
 - **Feature**: open an issue describing the use case before writing code, so
   the design can be agreed. For a small addition (a flag, a schema field) a PR
   is fine.
@@ -198,7 +198,7 @@ Version numbers follow [Semantic Versioning](https://semver.org/):
 - `MINOR`: new backward-compatible commands, flags or tools
 - `PATCH`: bugfixes and internal refactors
 
-Before 1.0 the public contract is the `withings schema` output and the
+Before 1.0 the public contract is the `wcli schema` output and the
 exit-code table; breaking changes to those bump `MINOR`.
 
 ## Reporting security issues

@@ -66,7 +66,7 @@ func StoredAccessToken(ctx context.Context, store Store) (Token, error) {
 	if creds.RefreshToken == "" && !creds.Expiry.IsZero() && !time.Now().Before(creds.Expiry) {
 		return Token{}, envelope.New(envelope.KindAuth, "token_expired",
 			"the stored access token has expired and there is no refresh token to renew it",
-			"run 'withings auth login' to re-authorize")
+			"run 'wcli auth login' to re-authorize")
 	}
 	return Token{
 		AccessToken: creds.AccessToken,

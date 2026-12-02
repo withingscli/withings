@@ -49,13 +49,13 @@ func (stdoutWriter) Write(p []byte) (int, error) { return stdout.Write(p) }
 func newRootCmd() *cobra.Command {
 	cliauth.UserAgent = "withings-cli/" + version
 	root := &cobra.Command{
-		Use:   "withings",
+		Use:   "wcli",
 		Short: "Agent-first CLI and MCP server for the Withings API",
-		Long: "withings is a CLI for the Withings API designed to be driven by a language model:\n" +
+		Long: "wcli is a CLI for the Withings API designed to be driven by a language model:\n" +
 			"JSON on stdout, typed error envelopes, a stable exit-code enum, and a schema\n" +
-			"manifest (`withings schema`).\n\n" +
+			"manifest (`wcli schema`).\n\n" +
 			"Decoded commands for everyday data: measures, weight, body, bp, devices, goals, whoami.\n" +
-			"Every Withings service action is also available raw as `withings <service> <action>`.",
+			"Every Withings service action is also available raw as `wcli <service> <action>`.",
 		Version:           version,
 		SilenceUsage:      true,
 		SilenceErrors:     true,
@@ -136,7 +136,7 @@ func helpAsJSON(cmd *cobra.Command, _ []string) {
 	}
 	fmt.Fprintln(os.Stderr, output.Sanitize(strings.TrimSpace(text)+"\n\n"+cmd.UsageString()))
 
-	schema := "withings schema"
+	schema := "wcli schema"
 	if path := strings.TrimPrefix(cmd.CommandPath(), cmd.Root().Name()); path != "" {
 		schema += path
 	}
@@ -162,13 +162,13 @@ func helpAsJSON(cmd *cobra.Command, _ []string) {
 func newHelpCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:         "help [command...]",
-		Short:       "Help for a command (text on stderr; agents should read 'withings schema' instead)",
+		Short:       "Help for a command (text on stderr; agents should read 'wcli schema' instead)",
 		Annotations: map[string]string{annStdout: "json", annExitCodes: "0,3"},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			target := findCommand(cmd.Root(), args)
 			if target == nil {
 				return envelope.New(envelope.KindUsage, "unknown_command",
-					"no such command: "+strings.Join(args, " "), "run 'withings schema --summary' to list every command")
+					"no such command: "+strings.Join(args, " "), "run 'wcli schema --summary' to list every command")
 			}
 			target.HelpFunc()(target, nil)
 			return nil
@@ -205,7 +205,7 @@ func printResult(v any) error {
 func runWelcome(cmd *cobra.Command, args []string) error {
 	authed, method := storedAuthSummary()
 	welcome := map[string]any{
-		"tool":          "withings",
+		"tool":          "wcli",
 		"version":       version,
 		"authenticated": authed,
 		"next_steps":    welcomeNextSteps(authed),
@@ -217,11 +217,11 @@ func runWelcome(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	if !authed {
-		output.Progressf(os.Stderr, "Welcome to withings. Connect your Withings account:")
-		output.Progressf(os.Stderr, "  withings auth login          # OAuth2 browser flow with your own developer app")
-		output.Progressf(os.Stderr, "  withings auth login --demo   # the same flow as Withings' demo user (dummy data)")
-		output.Progressf(os.Stderr, "Then: withings weight --latest --pretty")
-		output.Progressf(os.Stderr, "Agents: load `withings schema` once and drive every command from it.")
+		output.Progressf(os.Stderr, "Welcome to wcli. Connect your Withings account:")
+		output.Progressf(os.Stderr, "  wcli auth login          # OAuth2 browser flow with your own developer app")
+		output.Progressf(os.Stderr, "  wcli auth login --demo   # the same flow as Withings' demo user (dummy data)")
+		output.Progressf(os.Stderr, "Then: wcli weight --latest --pretty")
+		output.Progressf(os.Stderr, "Agents: load `wcli schema` once and drive every command from it.")
 	}
 	return nil
 }
@@ -229,16 +229,16 @@ func runWelcome(cmd *cobra.Command, args []string) error {
 func welcomeNextSteps(authed bool) []string {
 	if authed {
 		return []string{
-			"withings weight --latest",
-			"withings body --start 2026-11-01",
-			"withings doctor",
-			"withings schema",
+			"wcli weight --latest",
+			"wcli body --start 2026-11-01",
+			"wcli doctor",
+			"wcli schema",
 		}
 	}
 	return []string{
-		"withings auth login",
-		"withings auth login --demo",
-		"withings doctor",
-		"withings schema",
+		"wcli auth login",
+		"wcli auth login --demo",
+		"wcli doctor",
+		"wcli schema",
 	}
 }

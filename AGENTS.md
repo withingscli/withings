@@ -1,7 +1,7 @@
-# AGENTS.md: operating manual for driving `withings`
+# AGENTS.md: operating manual for driving `wcli`
 
-You are an LLM (or an agent runtime acting for one) calling the `withings`
-CLI, or its MCP twin (`withings mcp serve`). This is the terse contract;
+You are an LLM (or an agent runtime acting for one) calling the `wcli`
+CLI, or its MCP twin (`wcli mcp serve`). This is the terse contract;
 `README.md` has the prose and examples.
 
 ## The contract
@@ -16,7 +16,7 @@ CLI, or its MCP twin (`withings mcp serve`). This is the terse contract;
   need it to know whether a call worked.
 - **The exit code and `.error.kind` always agree.** 0 is success.
 - **Secrets are not your business.** Credentials sit in the OS keyring. Do not
-  ask the user for tokens and do not print them. `withings auth status` tells
+  ask the user for tokens and do not print them. `wcli auth status` tells
   you whether you are logged in without revealing anything. Never run a
   command whose schema entry says `"returns_secrets": true` (see
   [Mutating commands](#mutating-commands-and---dry-run)).
@@ -24,13 +24,13 @@ CLI, or its MCP twin (`withings mcp serve`). This is the terse contract;
 ## Start of session
 
 ```sh
-withings schema --summary     # 1. compact index of every command (path, short, audience, mutating, stdout)
-withings schema weight        # 2. full detail for the commands you will use
-withings schema measure getactivity
-withings auth status          # 3. logged in? which scopes?
+wcli schema --summary     # 1. compact index of every command (path, short, audience, mutating, stdout)
+wcli schema weight        # 2. full detail for the commands you will use
+wcli schema measure getactivity
+wcli auth status          # 3. logged in? which scopes?
 ```
 
-Do not load the full `withings schema` (about 180 KB) unless you need all of
+Do not load the full `wcli schema` (about 180 KB) unless you need all of
 it, and do not scrape `--help`. A scoped entry gives each flag's `name`,
 `type`, `format`, `default`, `required`, `enum`, `enum_descriptions`, plus the
 command's `stdout`, `exit_codes`, `audience`, `mutating`, `deprecated`,
@@ -50,19 +50,19 @@ arithmetic done:
 
 | Need | Command |
 |---|---|
-| weight | `withings weight` |
-| body composition (fat, muscle, bone, water, ...) | `withings body` |
-| blood pressure and pulse | `withings bp` |
-| any measure type(s) | `withings measures --types weight,fat_ratio` |
-| devices, battery, last sync | `withings devices` |
-| step, sleep and weight goals | `withings goals` |
-| who is logged in (no network) | `withings whoami` |
-| daily steps, distance, calories | `withings measure getactivity` |
-| workouts | `withings measure getworkouts` |
-| minute-level activity or heart rate | `withings measure getintradayactivity` |
-| nightly sleep summaries | `withings sleep getsummary` |
-| sleep stages and overnight series | `withings sleep get` |
-| ECG recordings, then one signal | `withings heart list`, `withings heart get --signalid N` |
+| weight | `wcli weight` |
+| body composition (fat, muscle, bone, water, ...) | `wcli body` |
+| blood pressure and pulse | `wcli bp` |
+| any measure type(s) | `wcli measures --types weight,fat_ratio` |
+| devices, battery, last sync | `wcli devices` |
+| step, sleep and weight goals | `wcli goals` |
+| who is logged in (no network) | `wcli whoami` |
+| daily steps, distance, calories | `wcli measure getactivity` |
+| workouts | `wcli measure getworkouts` |
+| minute-level activity or heart rate | `wcli measure getintradayactivity` |
+| nightly sleep summaries | `wcli sleep getsummary` |
+| sleep stages and overnight series | `wcli sleep get` |
+| ECG recordings, then one signal | `wcli heart list`, `wcli heart get --signalid N` |
 
 Useful flags on `measures`/`weight`/`body`/`bp`: `--latest` (newest measure of
 each type; follows pages itself; cannot be combined with `--all`),
@@ -83,7 +83,7 @@ Without `--all` the document is
 Every non-zero exit prints exactly one JSON object on stdout:
 
 ```json
-{"error":{"kind":"auth","code":2,"reason":"no_credentials","message":"no Withings credentials are configured","hint":"run 'withings auth login', or set WITHINGS_TOKEN to an access token"}}
+{"error":{"kind":"auth","code":2,"reason":"no_credentials","message":"no Withings credentials are configured","hint":"run 'wcli auth login', or set WITHINGS_TOKEN to an access token"}}
 ```
 
 `status` is present when Withings itself refused the call (its status
@@ -94,13 +94,13 @@ the valid values.
 |------|------|---------------|--------------------|
 | 0 | `ok` | success | proceed |
 | 1 | `internal` | a bug in the CLI | report it verbatim; do not retry blindly |
-| 2 | `auth` | missing, invalid or expired credentials (Withings status 100-102, 200, 401) | ask the user to run `withings auth login`; **do not loop**. The CLI already tried one refresh |
-| 3 | `usage` | a bad flag, value or date, caught client-side or reported by Withings as invalid params | fix the invocation; the hint lists valid values; check `withings schema <command>` |
-| 4 | `config` | config directory or keyring problem | run `withings doctor` and act on its hints |
+| 2 | `auth` | missing, invalid or expired credentials (Withings status 100-102, 200, 401) | ask the user to run `wcli auth login`; **do not loop**. The CLI already tried one refresh |
+| 3 | `usage` | a bad flag, value or date, caught client-side or reported by Withings as invalid params | fix the invocation; the hint lists valid values; check `wcli schema <command>` |
+| 4 | `config` | config directory or keyring problem | run `wcli doctor` and act on its hints |
 | 5 | `api` | Withings failed or refused for another reason (not implemented, bad state, generic error) | inspect `.error.reason` and `.error.status`; usually not fixed by retrying unchanged |
 | 6 | `network` | timeout, DNS or connection failure, Withings status 522, or the command was interrupted (Ctrl-C/SIGTERM: reason `canceled`) | retry with backoff; consider `--timeout`. Do not retry a `canceled` one unprompted |
 | 7 | `ratelimit` | Withings status 601; 120 requests/minute per application on the free plan | wait 60 seconds, then retry with backoff. There is no `Retry-After` |
-| 8 | `forbidden` | missing OAuth scope, API plan or partner contract (Withings status 214, 277, 2553, 2555) | do not retry; tell the user. A missing scope needs a new login: give them the `withings auth login --scopes ...` command from the hint verbatim. It lists the scopes already granted plus the missing one, because `--scopes` replaces the grant |
+| 8 | `forbidden` | missing OAuth scope, API plan or partner contract (Withings status 214, 277, 2553, 2555) | do not retry; tell the user. A missing scope needs a new login: give them the `wcli auth login --scopes ...` command from the hint verbatim. It lists the scopes already granted plus the missing one, because `--scopes` replaces the grant |
 
 Reasons you will meet most:
 
@@ -127,12 +127,12 @@ Reasons you will meet most:
 | `bad_endpoint_override` | config | `WITHINGS_API_BASE` or `WITHINGS_AUTHORIZE_URL` is not https (http is accepted for localhost only) |
 
 Unknown commands and flags come back in the same envelope (exit 3), so you
-never parse cobra's own error text. `--help`, `-h` and `withings help
+never parse cobra's own error text. `--help`, `-h` and `wcli help
 [command]` print the help text on stderr and a small JSON pointer on stdout
 (`{"command","short","usage","subcommands"?,"schema"}`, where `schema` is the
-`withings schema ...` call for the same command); use that schema call
-instead. `--version` prints the same JSON as `withings version`.
-`withings doctor` always exits 0: read its `"ok"` field and per-check hints.
+`wcli schema ...` call for the same command); use that schema call
+instead. `--version` prints the same JSON as `wcli version`.
+`wcli doctor` always exits 0: read its `"ok"` field and per-check hints.
 
 ## Dates: read this before querying
 
@@ -230,7 +230,7 @@ credentials (`auth logout` also deletes the credential file and its key).
   needs no credentials:
 
   ```sh
-  withings notify subscribe --callbackurl https://example.com/hook --appli 1 --dry-run
+  wcli notify subscribe --callbackurl https://example.com/hook --appli 1 --dry-run
   ```
 
   ```json
@@ -239,10 +239,10 @@ credentials (`auth logout` also deletes the credential file and its key).
 
 - Only send a mutating command when the user asked for that change.
 - Mutating calls are never retried by the CLI. After a network error, check
-  the state (`withings notify list`) before sending again.
+  the state (`wcli notify list`) before sending again.
 - `--dry-run` exists on every raw `<service> <action>` command, not on the
   decoded ones (they are read-only).
-- `withings auth logout` revokes the grant at Withings and removes that
+- `wcli auth logout` revokes the grant at Withings and removes that
   user's notification subscriptions. Do not run it unprompted.
 - **Six raw commands print credentials on stdout** and are marked
   `"returns_secrets": true` in the schema and `[prints secrets]` in their
@@ -250,7 +250,7 @@ credentials (`auth logout` also deletes the credential file and its key).
   tokens), `oauth2 createclient` (a client secret), and
   `oauth2 recoverauthorizationcode`, `user activate` and
   `dropshipment createuserorder` (an authorization code). Do not run them:
-  their output would land in your context. `withings auth login` is the
+  their output would land in your context. `wcli auth login` is the
   managed path and prints no token. `--dry-run` on them is safe. They have no
   MCP tool.
 
@@ -261,7 +261,7 @@ app from <https://developer.withings.com>. If you cannot open a browser for
 them, use the two-step flow:
 
 ```sh
-withings auth login --print-url     # needs WITHINGS_CLIENT_ID; prints {"authorize_url": ...}
+wcli auth login --print-url     # needs WITHINGS_CLIENT_ID; prints {"authorize_url": ...}
 ```
 
 Have the user open `authorize_url`, approve, and give you the URL their
@@ -269,14 +269,14 @@ browser was redirected to. The code in it is valid for **30 seconds**, so
 immediately run:
 
 ```sh
-withings auth login --code '<the full redirected URL>'   # needs WITHINGS_CLIENT_SECRET
+wcli auth login --code '<the full redirected URL>'   # needs WITHINGS_CLIENT_SECRET
 ```
 
 Pass the whole URL, not the bare code, so `state` is verified.
 
 ## MCP alternative
 
-`withings mcp serve` exposes the same operations as tools:
+`wcli mcp serve` exposes the same operations as tools:
 `withings_<service>_<action>` for raw endpoints (`withings_measure_getactivity`)
 and `withings_weight`, `withings_body`, `withings_bp`, `withings_measures`,
 `withings_devices`, `withings_goals`, `withings_whoami` for the decoded ones,
@@ -300,7 +300,7 @@ plus `withings_auth_status` and `withings_version`.
   take no `dry_run`. Schemas are strict: an argument a tool does not declare
   is an `unknown_param` usage error whose hint lists the valid ones.
 - There is no schema tool: each tool's description and input schema carry the
-  same text as `withings schema`.
+  same text as `wcli schema`.
 
 See `docs/MCP.md` for the full tool list.
 
@@ -313,5 +313,5 @@ login and signed endpoints), `WITHINGS_CONFIG_DIR` (same as `--config`) and
 `WITHINGS_AUTHORIZE_URL` are endpoint overrides for testing against a local
 fake server: they must be `https://` (plain `http://` only for localhost),
 otherwise every command fails with a `config` error (exit 4). Do not set them
-when talking to the real Withings. `withings schema --summary` lists them all
+when talking to the real Withings. `wcli schema --summary` lists them all
 under `env`.

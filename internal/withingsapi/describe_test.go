@@ -225,3 +225,23 @@ func TestWhoamiReportsTheStoredIdentityWithoutCallingWithings(t *testing.T) {
 		t.Error("FindCurated found a command that does not exist")
 	}
 }
+
+func TestRegistryTextNamesTheBinaryAsWcli(t *testing.T) {
+	sawManagedPath := false
+	for i := range Endpoints {
+		ep := &Endpoints[i]
+		for _, text := range []string{ep.Short, ep.Doc()} {
+			if strings.Contains(text, "'withings ") {
+				t.Errorf("%s: text still tells the user to run the old binary: %s", ep.Name(), text)
+			}
+			sawManagedPath = sawManagedPath || strings.Contains(text, "'wcli auth")
+		}
+	}
+	if !sawManagedPath {
+		t.Error("no secret-returning endpoint points at 'wcli auth' as the managed path")
+	}
+	_, err := MustFind("notify", "subscribe").BuildParams(map[string]string{"callbackurl": "https://example.com/hook"}, BuildOpts{})
+	if env := envelope.From(err); !strings.Contains(env.Hint, "'wcli schema notify subscribe'") {
+		t.Errorf("missing_required hint = %q", env.Hint)
+	}
+}

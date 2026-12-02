@@ -7,13 +7,13 @@ checked in at `internal/withingsapi/testdata/withings-openapi.yaml`; the
 curated registry built from it is `internal/withingsapi/data/endpoints.json`.
 [API-ENDPOINTS.md](API-ENDPOINTS.md) is the full reference with sources.
 
-The tables in this file were generated from `withings schema` and an MCP
+The tables in this file were generated from `wcli schema` and an MCP
 `tools/list` call against the binary (`0.1.0`), not typed by hand.
 
 ## Summary
 
 The CLI implements **all 63 vendor operations**: the 62 RPC actions plus the
-browser authorization URL. Each one is a `withings <service> <action>`
+browser authorization URL. Each one is a `wcli <service> <action>`
 command. 57 of them are also a `withings_<service>_<action>` MCP tool; the
 other 6 return tokens, a client secret or an authorization code and are
 deliberately never MCP tools (the "No MCP tool" column).
@@ -50,11 +50,11 @@ deliberately never MCP tools (the "No MCP tool" column).
   `oauth2 getdemoaccess`), a client secret (`oauth2 createclient`) or an
   authorization code (`oauth2 recoverauthorizationcode`, `user activate`,
   `dropshipment createuserorder`). A tool result goes into a model's context,
-  so `withings mcp serve` never exposes them, under any flags. The registry
-  marks them `returns_secrets`; `withings schema` shows
+  so `wcli mcp serve` never exposes them, under any flags. The registry
+  marks them `returns_secrets`; `wcli schema` shows
   `"returns_secrets": true` and their help carries a warning. They remain
   available as CLI commands.
-- **Served with** is the `withings mcp serve` flag set that exposes the tool:
+- **Served with** is the `wcli mcp serve` flag set that exposes the tool:
   none for public read-only tools, `--allow-write` for mutating ones,
   `--partner` for partner ones, both for partner mutating ones, "never" for
   the six above. On the CLI every command is always available.
@@ -67,72 +67,72 @@ deliberately never MCP tools (the "No MCP tool" column).
 
 | # | Vendor operation | Service | Action | CLI command | MCP tool | Served with | Audience | Mutating | Auth | Scopes | Paging |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | Authorization URL | `oauth2` | `authorize2` | `withings oauth2 authorize2` | `withings_oauth2_authorize2` | default | public | no | none | - | - |
-| 2 | OAuth 2.0 - Create OAuth2.0 application | `oauth2` | `createclient` | `withings oauth2 createclient` | none: returns secrets | never | partner | yes | signed | - | - |
-| 3 | OAuth 2.0 - Get access to demo account | `oauth2` | `getdemoaccess` | `withings oauth2 getdemoaccess` | none: returns secrets | never | public | no | signed | - | - |
-| 4 | OAuth 2.0 - Get user list | `oauth2` | `listusers` | `withings oauth2 listusers` | `withings_oauth2_listusers` | `--partner` | partner | no | signed | - | `more`/`offset` |
-| 5 | OAuth 2.0 - Retrieve a new authorization code | `oauth2` | `recoverauthorizationcode` | `withings oauth2 recoverauthorizationcode` | none: returns secrets | never | partner | yes | signed | - | - |
-| 6 | OAuth 2.0 - Request Access and Refresh Tokens | `oauth2` | `requesttoken` | `withings oauth2 requesttoken` | none: returns secrets | never | public | yes | signed | - | - |
-| 7 | OAuth 2.0 - Revoke user access | `oauth2` | `revoke` | `withings oauth2 revoke` | `withings_oauth2_revoke` | `--allow-write` | public | yes | signed | - | - |
-| 8 | Signature v2 - Getnonce | `signature` | `getnonce` | `withings signature getnonce` | `withings_signature_getnonce` | default | public | no | signed | - | - |
-| 9 | Measure - Getmeas | `measure` | `getmeas` | `withings measure getmeas` | `withings_measure_getmeas` | default | public | no | bearer | user.metrics | `more`/`offset` |
-| 10 | Measure v2 - Confirmuser | `measure` | `confirmuser` | `withings measure confirmuser` | `withings_measure_confirmuser` | `--allow-write` + `--partner` | partner | yes | bearer | user.metrics | - |
-| 11 | Measure v2 - Getactivity | `measure` | `getactivity` | `withings measure getactivity` | `withings_measure_getactivity` | default | public | no | bearer | user.activity | `more`/`offset` |
-| 12 | Measure v2 - Getintradayactivity | `measure` | `getintradayactivity` | `withings measure getintradayactivity` | `withings_measure_getintradayactivity` | default | public | no | bearer | user.activity | - |
-| 13 | Measure v2 - Getworkouts | `measure` | `getworkouts` | `withings measure getworkouts` | `withings_measure_getworkouts` | default | public | no | bearer | user.activity | `more`/`offset` |
-| 14 | Heart v2 - Get | `heart` | `get` | `withings heart get` | `withings_heart_get` | default | public | no | bearer | user.metrics | - |
-| 15 | Heart v2 - List | `heart` | `list` | `withings heart list` | `withings_heart_list` | default | public | no | bearer | user.metrics | `more`/`offset` |
-| 16 | Stetho v2 - Get | `stetho` | `get` | `withings stetho get` | `withings_stetho_get` | default | public | no | bearer | user.metrics | - |
-| 17 | Stetho v2 - List | `stetho` | `list` | `withings stetho list` | `withings_stetho_list` | default | public | no | bearer | user.metrics | `more`/`offset` |
-| 18 | Sleep v2 - Get | `sleep` | `get` | `withings sleep get` | `withings_sleep_get` | default | public | no | bearer | user.activity | - |
-| 19 | Sleep v2 - Getsummary | `sleep` | `getsummary` | `withings sleep getsummary` | `withings_sleep_getsummary` | default | public | no | bearer | user.activity | `more`/`offset` |
-| 20 | User v2 - Activate | `user` | `activate` | `withings user activate` | none: returns secrets | never | partner | yes | signed | - | - |
-| 21 | User v2 - Addtorpm | `user` | `addtorpm` | `withings user addtorpm` | `withings_user_addtorpm` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
-| 22 | User v2 - Get | `user` | `get` | `withings user get` | `withings_user_get` | `--partner` | partner | no | signed | - | - |
-| 23 | User v2 - Getdevice | `user` | `getdevice` | `withings user getdevice` | `withings_user_getdevice` | default | public | no | bearer | user.info | - |
-| 24 | User v2 - Getgoals | `user` | `getgoals` | `withings user getgoals` | `withings_user_getgoals` | default | public | no | bearer | user.metrics, user.info (any) | - |
-| 25 | User v2 - Link | `user` | `link` | `withings user link` | `withings_user_link` | `--allow-write` + `--partner` | partner | yes | bearer | user.info | - |
-| 26 | User v2 - Unlink | `user` | `unlink` | `withings user unlink` | `withings_user_unlink` | `--allow-write` + `--partner` | partner | yes | bearer | user.info | - |
-| 27 | Notify - Get | `notify` | `get` | `withings notify get` | `withings_notify_get` | default | public | no | bearer | user.activity, user.metrics (any) | - |
-| 28 | Notify - List | `notify` | `list` | `withings notify list` | `withings_notify_list` | default | public | no | bearer | user.activity, user.metrics, user.info, user.sleepevents (any) | - |
-| 29 | Notify - Revoke | `notify` | `revoke` | `withings notify revoke` | `withings_notify_revoke` | `--allow-write` | public | yes | bearer | user.activity, user.metrics (any) | - |
-| 30 | Notify - Subscribe | `notify` | `subscribe` | `withings notify subscribe` | `withings_notify_subscribe` | `--allow-write` | public | yes | bearer | user.activity, user.metrics, user.info, user.sleepevents (any) | - |
-| 31 | Notify - Update | `notify` | `update` | `withings notify update` | `withings_notify_update` | `--allow-write` | public | yes | bearer | user.activity, user.metrics (any) | - |
-| 32 | Rawdata v2 - Activate | `rawdata` | `activate` | `withings rawdata activate` | `withings_rawdata_activate` | `--allow-write` + `--partner` | partner | yes | bearer | - | - |
-| 33 | Rawdata v2 - Deactivate | `rawdata` | `deactivate` | `withings rawdata deactivate` | `withings_rawdata_deactivate` | `--allow-write` + `--partner` | partner | yes | bearer | - | - |
-| 34 | Rawdata v2 - Get | `rawdata` | `get` | `withings rawdata get` | `withings_rawdata_get` | `--partner` | partner | no | bearer | - | `more`/`offset` |
-| 35 | Device v2 - Disablefeature | `device` | `disablefeature` | `withings device disablefeature` | `withings_device_disablefeature` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
-| 36 | Device v2 - Enablefeature | `device` | `enablefeature` | `withings device enablefeature` | `withings_device_enablefeature` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
-| 37 | Device v2 - Endpartnerprogram | `device` | `endpartnerprogram` | `withings device endpartnerprogram` | `withings_device_endpartnerprogram` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
-| 38 | Device v2 - Getfeatures | `device` | `getfeatures` | `withings device getfeatures` | `withings_device_getfeatures` | `--partner` | partner | no | signed | - | - |
-| 39 | Dropshipment v2 - Createorder | `dropshipment` | `createorder` | `withings dropshipment createorder` | `withings_dropshipment_createorder` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
-| 40 | Dropshipment v2 - Createuserorder | `dropshipment` | `createuserorder` | `withings dropshipment createuserorder` | none: returns secrets | never | partner | yes | signed | - | - |
-| 41 | Dropshipment v2 - Delete | `dropshipment` | `delete` | `withings dropshipment delete` | `withings_dropshipment_delete` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
-| 42 | Dropshipment v2 - Getorderstatus (deprecated) | `dropshipment` | `getorderstatus` | `withings dropshipment getorderstatus` | `withings_dropshipment_getorderstatus` | `--partner` | partner | no | signed | - | - |
-| 43 | Dropshipment v2 - Update | `dropshipment` | `update` | `withings dropshipment update` | `withings_dropshipment_update` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
-| 44 | Order v2 - Getdetail | `order` | `getdetail` | `withings order getdetail` | `withings_order_getdetail` | `--partner` | partner | no | signed | - | - |
-| 45 | Survey v2 - Activate | `survey` | `activate` | `withings survey activate` | `withings_survey_activate` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
-| 46 | Survey v2 - Deactivate | `survey` | `deactivate` | `withings survey deactivate` | `withings_survey_deactivate` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
-| 47 | Survey v2 - Get | `survey` | `get` | `withings survey get` | `withings_survey_get` | `--partner` | partner | no | signed | - | - |
-| 48 | Survey v2 - List | `survey` | `list` | `withings survey list` | `withings_survey_list` | `--partner` | partner | no | signed | - | `more`/`offset` |
-| 49 | Survey v2 - Listusers | `survey` | `listusers` | `withings survey listusers` | `withings_survey_listusers` | `--partner` | partner | no | signed | - | - |
-| 50 | Answers v2 - Get | `answers` | `get` | `withings answers get` | `withings_answers_get` | `--partner` | partner | no | signed | - | - |
-| 51 | Nudge v2 - Create | `nudge` | `create` | `withings nudge create` | `withings_nudge_create` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
-| 52 | Nudge v2 - Delete | `nudge` | `delete` | `withings nudge delete` | `withings_nudge_delete` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
-| 53 | Nudge v2 - Get | `nudge` | `get` | `withings nudge get` | `withings_nudge_get` | `--partner` | partner | no | signed | - | - |
-| 54 | Nudge v2 - List | `nudge` | `list` | `withings nudge list` | `withings_nudge_list` | `--partner` | partner | no | signed | - | `more`/`offset` |
-| 55 | Nudge v2 - Update | `nudge` | `update` | `withings nudge update` | `withings_nudge_update` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
-| 56 | Nudgecampaign v2 - Addusers | `nudgecampaign` | `addusers` | `withings nudgecampaign addusers` | `withings_nudgecampaign_addusers` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
-| 57 | Nudgecampaign v2 - Create | `nudgecampaign` | `create` | `withings nudgecampaign create` | `withings_nudgecampaign_create` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
-| 58 | Nudgecampaign v2 - Delete | `nudgecampaign` | `delete` | `withings nudgecampaign delete` | `withings_nudgecampaign_delete` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
-| 59 | Nudgecampaign v2 - Get | `nudgecampaign` | `get` | `withings nudgecampaign get` | `withings_nudgecampaign_get` | `--partner` | partner | no | signed | - | - |
-| 60 | Nudgecampaign v2 - List | `nudgecampaign` | `list` | `withings nudgecampaign list` | `withings_nudgecampaign_list` | `--partner` | partner | no | signed | - | `more`/`offset` |
-| 61 | Nudgecampaign v2 - Listusers | `nudgecampaign` | `listusers` | `withings nudgecampaign listusers` | `withings_nudgecampaign_listusers` | `--partner` | partner | no | signed | - | `more`/`offset` |
-| 62 | Nudgecampaign v2 - Removeusers | `nudgecampaign` | `removeusers` | `withings nudgecampaign removeusers` | `withings_nudgecampaign_removeusers` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
-| 63 | Nudgecampaign v2 - Update | `nudgecampaign` | `update` | `withings nudgecampaign update` | `withings_nudgecampaign_update` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 1 | Authorization URL | `oauth2` | `authorize2` | `wcli oauth2 authorize2` | `withings_oauth2_authorize2` | default | public | no | none | - | - |
+| 2 | OAuth 2.0 - Create OAuth2.0 application | `oauth2` | `createclient` | `wcli oauth2 createclient` | none: returns secrets | never | partner | yes | signed | - | - |
+| 3 | OAuth 2.0 - Get access to demo account | `oauth2` | `getdemoaccess` | `wcli oauth2 getdemoaccess` | none: returns secrets | never | public | no | signed | - | - |
+| 4 | OAuth 2.0 - Get user list | `oauth2` | `listusers` | `wcli oauth2 listusers` | `withings_oauth2_listusers` | `--partner` | partner | no | signed | - | `more`/`offset` |
+| 5 | OAuth 2.0 - Retrieve a new authorization code | `oauth2` | `recoverauthorizationcode` | `wcli oauth2 recoverauthorizationcode` | none: returns secrets | never | partner | yes | signed | - | - |
+| 6 | OAuth 2.0 - Request Access and Refresh Tokens | `oauth2` | `requesttoken` | `wcli oauth2 requesttoken` | none: returns secrets | never | public | yes | signed | - | - |
+| 7 | OAuth 2.0 - Revoke user access | `oauth2` | `revoke` | `wcli oauth2 revoke` | `withings_oauth2_revoke` | `--allow-write` | public | yes | signed | - | - |
+| 8 | Signature v2 - Getnonce | `signature` | `getnonce` | `wcli signature getnonce` | `withings_signature_getnonce` | default | public | no | signed | - | - |
+| 9 | Measure - Getmeas | `measure` | `getmeas` | `wcli measure getmeas` | `withings_measure_getmeas` | default | public | no | bearer | user.metrics | `more`/`offset` |
+| 10 | Measure v2 - Confirmuser | `measure` | `confirmuser` | `wcli measure confirmuser` | `withings_measure_confirmuser` | `--allow-write` + `--partner` | partner | yes | bearer | user.metrics | - |
+| 11 | Measure v2 - Getactivity | `measure` | `getactivity` | `wcli measure getactivity` | `withings_measure_getactivity` | default | public | no | bearer | user.activity | `more`/`offset` |
+| 12 | Measure v2 - Getintradayactivity | `measure` | `getintradayactivity` | `wcli measure getintradayactivity` | `withings_measure_getintradayactivity` | default | public | no | bearer | user.activity | - |
+| 13 | Measure v2 - Getworkouts | `measure` | `getworkouts` | `wcli measure getworkouts` | `withings_measure_getworkouts` | default | public | no | bearer | user.activity | `more`/`offset` |
+| 14 | Heart v2 - Get | `heart` | `get` | `wcli heart get` | `withings_heart_get` | default | public | no | bearer | user.metrics | - |
+| 15 | Heart v2 - List | `heart` | `list` | `wcli heart list` | `withings_heart_list` | default | public | no | bearer | user.metrics | `more`/`offset` |
+| 16 | Stetho v2 - Get | `stetho` | `get` | `wcli stetho get` | `withings_stetho_get` | default | public | no | bearer | user.metrics | - |
+| 17 | Stetho v2 - List | `stetho` | `list` | `wcli stetho list` | `withings_stetho_list` | default | public | no | bearer | user.metrics | `more`/`offset` |
+| 18 | Sleep v2 - Get | `sleep` | `get` | `wcli sleep get` | `withings_sleep_get` | default | public | no | bearer | user.activity | - |
+| 19 | Sleep v2 - Getsummary | `sleep` | `getsummary` | `wcli sleep getsummary` | `withings_sleep_getsummary` | default | public | no | bearer | user.activity | `more`/`offset` |
+| 20 | User v2 - Activate | `user` | `activate` | `wcli user activate` | none: returns secrets | never | partner | yes | signed | - | - |
+| 21 | User v2 - Addtorpm | `user` | `addtorpm` | `wcli user addtorpm` | `withings_user_addtorpm` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 22 | User v2 - Get | `user` | `get` | `wcli user get` | `withings_user_get` | `--partner` | partner | no | signed | - | - |
+| 23 | User v2 - Getdevice | `user` | `getdevice` | `wcli user getdevice` | `withings_user_getdevice` | default | public | no | bearer | user.info | - |
+| 24 | User v2 - Getgoals | `user` | `getgoals` | `wcli user getgoals` | `withings_user_getgoals` | default | public | no | bearer | user.metrics, user.info (any) | - |
+| 25 | User v2 - Link | `user` | `link` | `wcli user link` | `withings_user_link` | `--allow-write` + `--partner` | partner | yes | bearer | user.info | - |
+| 26 | User v2 - Unlink | `user` | `unlink` | `wcli user unlink` | `withings_user_unlink` | `--allow-write` + `--partner` | partner | yes | bearer | user.info | - |
+| 27 | Notify - Get | `notify` | `get` | `wcli notify get` | `withings_notify_get` | default | public | no | bearer | user.activity, user.metrics (any) | - |
+| 28 | Notify - List | `notify` | `list` | `wcli notify list` | `withings_notify_list` | default | public | no | bearer | user.activity, user.metrics, user.info, user.sleepevents (any) | - |
+| 29 | Notify - Revoke | `notify` | `revoke` | `wcli notify revoke` | `withings_notify_revoke` | `--allow-write` | public | yes | bearer | user.activity, user.metrics (any) | - |
+| 30 | Notify - Subscribe | `notify` | `subscribe` | `wcli notify subscribe` | `withings_notify_subscribe` | `--allow-write` | public | yes | bearer | user.activity, user.metrics, user.info, user.sleepevents (any) | - |
+| 31 | Notify - Update | `notify` | `update` | `wcli notify update` | `withings_notify_update` | `--allow-write` | public | yes | bearer | user.activity, user.metrics (any) | - |
+| 32 | Rawdata v2 - Activate | `rawdata` | `activate` | `wcli rawdata activate` | `withings_rawdata_activate` | `--allow-write` + `--partner` | partner | yes | bearer | - | - |
+| 33 | Rawdata v2 - Deactivate | `rawdata` | `deactivate` | `wcli rawdata deactivate` | `withings_rawdata_deactivate` | `--allow-write` + `--partner` | partner | yes | bearer | - | - |
+| 34 | Rawdata v2 - Get | `rawdata` | `get` | `wcli rawdata get` | `withings_rawdata_get` | `--partner` | partner | no | bearer | - | `more`/`offset` |
+| 35 | Device v2 - Disablefeature | `device` | `disablefeature` | `wcli device disablefeature` | `withings_device_disablefeature` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 36 | Device v2 - Enablefeature | `device` | `enablefeature` | `wcli device enablefeature` | `withings_device_enablefeature` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 37 | Device v2 - Endpartnerprogram | `device` | `endpartnerprogram` | `wcli device endpartnerprogram` | `withings_device_endpartnerprogram` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 38 | Device v2 - Getfeatures | `device` | `getfeatures` | `wcli device getfeatures` | `withings_device_getfeatures` | `--partner` | partner | no | signed | - | - |
+| 39 | Dropshipment v2 - Createorder | `dropshipment` | `createorder` | `wcli dropshipment createorder` | `withings_dropshipment_createorder` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 40 | Dropshipment v2 - Createuserorder | `dropshipment` | `createuserorder` | `wcli dropshipment createuserorder` | none: returns secrets | never | partner | yes | signed | - | - |
+| 41 | Dropshipment v2 - Delete | `dropshipment` | `delete` | `wcli dropshipment delete` | `withings_dropshipment_delete` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 42 | Dropshipment v2 - Getorderstatus (deprecated) | `dropshipment` | `getorderstatus` | `wcli dropshipment getorderstatus` | `withings_dropshipment_getorderstatus` | `--partner` | partner | no | signed | - | - |
+| 43 | Dropshipment v2 - Update | `dropshipment` | `update` | `wcli dropshipment update` | `withings_dropshipment_update` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 44 | Order v2 - Getdetail | `order` | `getdetail` | `wcli order getdetail` | `withings_order_getdetail` | `--partner` | partner | no | signed | - | - |
+| 45 | Survey v2 - Activate | `survey` | `activate` | `wcli survey activate` | `withings_survey_activate` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 46 | Survey v2 - Deactivate | `survey` | `deactivate` | `wcli survey deactivate` | `withings_survey_deactivate` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 47 | Survey v2 - Get | `survey` | `get` | `wcli survey get` | `withings_survey_get` | `--partner` | partner | no | signed | - | - |
+| 48 | Survey v2 - List | `survey` | `list` | `wcli survey list` | `withings_survey_list` | `--partner` | partner | no | signed | - | `more`/`offset` |
+| 49 | Survey v2 - Listusers | `survey` | `listusers` | `wcli survey listusers` | `withings_survey_listusers` | `--partner` | partner | no | signed | - | - |
+| 50 | Answers v2 - Get | `answers` | `get` | `wcli answers get` | `withings_answers_get` | `--partner` | partner | no | signed | - | - |
+| 51 | Nudge v2 - Create | `nudge` | `create` | `wcli nudge create` | `withings_nudge_create` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 52 | Nudge v2 - Delete | `nudge` | `delete` | `wcli nudge delete` | `withings_nudge_delete` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 53 | Nudge v2 - Get | `nudge` | `get` | `wcli nudge get` | `withings_nudge_get` | `--partner` | partner | no | signed | - | - |
+| 54 | Nudge v2 - List | `nudge` | `list` | `wcli nudge list` | `withings_nudge_list` | `--partner` | partner | no | signed | - | `more`/`offset` |
+| 55 | Nudge v2 - Update | `nudge` | `update` | `wcli nudge update` | `withings_nudge_update` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 56 | Nudgecampaign v2 - Addusers | `nudgecampaign` | `addusers` | `wcli nudgecampaign addusers` | `withings_nudgecampaign_addusers` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 57 | Nudgecampaign v2 - Create | `nudgecampaign` | `create` | `wcli nudgecampaign create` | `withings_nudgecampaign_create` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 58 | Nudgecampaign v2 - Delete | `nudgecampaign` | `delete` | `wcli nudgecampaign delete` | `withings_nudgecampaign_delete` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 59 | Nudgecampaign v2 - Get | `nudgecampaign` | `get` | `wcli nudgecampaign get` | `withings_nudgecampaign_get` | `--partner` | partner | no | signed | - | - |
+| 60 | Nudgecampaign v2 - List | `nudgecampaign` | `list` | `wcli nudgecampaign list` | `withings_nudgecampaign_list` | `--partner` | partner | no | signed | - | `more`/`offset` |
+| 61 | Nudgecampaign v2 - Listusers | `nudgecampaign` | `listusers` | `wcli nudgecampaign listusers` | `withings_nudgecampaign_listusers` | `--partner` | partner | no | signed | - | `more`/`offset` |
+| 62 | Nudgecampaign v2 - Removeusers | `nudgecampaign` | `removeusers` | `wcli nudgecampaign removeusers` | `withings_nudgecampaign_removeusers` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 63 | Nudgecampaign v2 - Update | `nudgecampaign` | `update` | `wcli nudgecampaign update` | `withings_nudgecampaign_update` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
 
 `dropshipment getorderstatus` is deprecated by Withings in favour of
-`order getdetail`; `withings schema` reports it with `"deprecated": true`.
+`order getdetail`; `wcli schema` reports it with `"deprecated": true`.
 
 ## Decoded commands
 
@@ -141,16 +141,16 @@ not vendor operations; they are listed here so the mapping is complete.
 
 | CLI command | MCP tool | Reads | Scopes | What it adds |
 |---|---|---|---|---|
-| `withings body` | `withings_body` | `measure getmeas` | user.metrics | Body composition from the scale (weight, fat, muscle, bone, water, ...), decoded. |
-| `withings bp` | `withings_bp` | `measure getmeas` | user.metrics | Blood pressure (systolic, diastolic) and pulse, decoded. |
-| `withings devices` | `withings_devices` | `user getdevice` | user.info | The user's devices (model, type, battery, last sync). |
-| `withings goals` | `withings_goals` | `user getgoals` | user.metrics, user.info | The user's goals: daily steps, sleep duration, target weight (decoded to kg). |
-| `withings measures` | `withings_measures` | `measure getmeas` | user.metrics | Measures decoded to one record per value (weight, body composition, blood pressure, ...). |
-| `withings weight` | `withings_weight` | `measure getmeas` | user.metrics | Weight history, decoded to kilograms. |
-| `withings whoami` | `withings_whoami` | stored credentials only | - | Who the stored credentials belong to (user id, scopes, demo flag). No network call. |
+| `wcli body` | `withings_body` | `measure getmeas` | user.metrics | Body composition from the scale (weight, fat, muscle, bone, water, ...), decoded. |
+| `wcli bp` | `withings_bp` | `measure getmeas` | user.metrics | Blood pressure (systolic, diastolic) and pulse, decoded. |
+| `wcli devices` | `withings_devices` | `user getdevice` | user.info | The user's devices (model, type, battery, last sync). |
+| `wcli goals` | `withings_goals` | `user getgoals` | user.metrics, user.info | The user's goals: daily steps, sleep duration, target weight (decoded to kg). |
+| `wcli measures` | `withings_measures` | `measure getmeas` | user.metrics | Measures decoded to one record per value (weight, body composition, blood pressure, ...). |
+| `wcli weight` | `withings_weight` | `measure getmeas` | user.metrics | Weight history, decoded to kilograms. |
+| `wcli whoami` | `withings_whoami` | stored credentials only | - | Who the stored credentials belong to (user id, scopes, demo flag). No network call. |
 
-`withings auth login|status|refresh|logout`, `withings doctor`,
-`withings schema`, `withings version` and `withings mcp serve` are tool
+`wcli auth login|status|refresh|logout`, `wcli doctor`,
+`wcli schema`, `wcli version` and `wcli mcp serve` are tool
 commands with no vendor endpoint of their own. `auth login`, `auth refresh`
 and `auth logout` call `oauth2 requesttoken`, `signature getnonce` and
 `oauth2 revoke` internally. Over MCP, `withings_auth_status` and
@@ -185,7 +185,7 @@ and `auth logout` call `oauth2 requesttoken`, `signature getnonce` and
 - **The loopback callback is unconfirmed.** Whether Withings accepts
   `http://localhost:8989/callback` as the Callback URL of a given app has not
   been confirmed against the developer dashboard. The headless
-  `withings auth login --print-url` / `--code` flow works with any callback
+  `wcli auth login --print-url` / `--code` flow works with any callback
   URL the app has registered and is the fallback.
 - **Partner endpoints are untested against Withings.** They are built from the
   spec; no partner contract was available.

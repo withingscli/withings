@@ -399,16 +399,16 @@ func TestEndToEndLifecycle(t *testing.T) {
 		t.Helper()
 		out, code := cli(args...)
 		if code != 0 {
-			t.Fatalf("withings %s: exit %d\n%s", strings.Join(args, " "), code, out)
+			t.Fatalf("wcli %s: exit %d\n%s", strings.Join(args, " "), code, out)
 		}
 		if strings.Count(out, "\n") != 1 {
-			t.Fatalf("withings %s: stdout is not exactly one line:\n%s", strings.Join(args, " "), out)
+			t.Fatalf("wcli %s: stdout is not exactly one line:\n%s", strings.Join(args, " "), out)
 		}
 		var m map[string]any
 		dec := json.NewDecoder(strings.NewReader(out))
 		dec.UseNumber()
 		if err := dec.Decode(&m); err != nil {
-			t.Fatalf("withings %s: stdout is not a JSON object: %v\n%s", strings.Join(args, " "), err, out)
+			t.Fatalf("wcli %s: stdout is not a JSON object: %v\n%s", strings.Join(args, " "), err, out)
 		}
 		return m
 	}

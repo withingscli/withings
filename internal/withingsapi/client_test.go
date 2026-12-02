@@ -313,7 +313,7 @@ func TestStatusHints(t *testing.T) {
 		t.Errorf("a public endpoint must not get the partner hint; hint = %q", public.Hint)
 	}
 	scope := StatusError(MustFind("measure", "getmeas"), AuthBearer, 214, "")
-	if !strings.Contains(scope.Hint, "'withings auth login --scopes user.info,user.metrics,user.activity'") {
+	if !strings.Contains(scope.Hint, "'wcli auth login --scopes user.info,user.metrics,user.activity'") {
 		t.Errorf("logged out, the hint should give the full default set; hint = %q", scope.Hint)
 	}
 	t.Setenv(cliauth.EnvConfigDir, t.TempDir())
@@ -323,7 +323,7 @@ func TestStatusHints(t *testing.T) {
 		t.Fatal(err)
 	}
 	scope = StatusError(MustFind("measure", "getmeas"), AuthBearer, 214, "")
-	if !strings.Contains(scope.Hint, "'withings auth login --scopes user.info,user.activity,user.sleepevents,user.metrics'") {
+	if !strings.Contains(scope.Hint, "'wcli auth login --scopes user.info,user.activity,user.sleepevents,user.metrics'") {
 		t.Errorf("the hint must carry the granted scopes plus the missing one; hint = %q", scope.Hint)
 	}
 	anyOf := StatusError(MustFind("user", "getgoals"), AuthBearer, 214, "")
@@ -334,7 +334,7 @@ func TestStatusHints(t *testing.T) {
 	if !strings.Contains(rate.Hint, "wait 60 seconds") || strings.Contains(rate.Hint, "partner") {
 		t.Errorf("rate limit hint = %q", rate.Hint)
 	}
-	if auth := StatusError(MustFind("measure", "getmeas"), AuthBearer, 401, ""); !strings.Contains(auth.Hint, "withings auth login") {
+	if auth := StatusError(MustFind("measure", "getmeas"), AuthBearer, 401, ""); !strings.Contains(auth.Hint, "wcli auth login") {
 		t.Errorf("auth hint = %q", auth.Hint)
 	}
 }
@@ -464,7 +464,7 @@ func TestRejectedTokenIsRefreshedOnce(t *testing.T) {
 func TestMissingCredentialsAreReportedLazily(t *testing.T) {
 	f := newFake(t, func(call) string { return ok(`{}`) })
 	c := f.client()
-	noToken := envelope.New(envelope.KindAuth, "no_credentials", "none", "run 'withings auth login'")
+	noToken := envelope.New(envelope.KindAuth, "no_credentials", "none", "run 'wcli auth login'")
 	c.Token = func(context.Context) (string, error) { return "", noToken }
 	if _, err := c.Call(context.Background(), MustFind("measure", "getmeas"), nil); err != noToken {
 		t.Errorf("err = %v, want the token provider's envelope", err)

@@ -599,7 +599,7 @@
   "notes": "Two interchangeable ways to authenticate the client: (a) client_id+client_secret, or (b) client_id+nonce+signature (no client_secret on the wire). grant_type=authorization_code needs code+redirect_uri; grant_type=refresh_token needs refresh_token. Every successful refresh returns a NEW refresh_token that must replace the stored one. Persist body.userid: it is the only stable user key and is required by oauth2 revoke. userid is typed integer in the spec but shown as a string in the vendor llms.md example: decode tolerantly.",
   "mutating": true,
   "returns_secrets": "access and refresh tokens",
-  "short": "Exchange an authorization code or refresh token for tokens (prints them; 'withings auth' is the managed way)"
+  "short": "Exchange an authorization code or refresh token for tokens (prints them; 'wcli auth' is the managed way)"
  },
  {
   "id": "oauth2-revoke",

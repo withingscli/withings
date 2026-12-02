@@ -228,8 +228,8 @@ func TestNDJSONSummaryReflectsEmitError(t *testing.T) {
 
 func TestProgressfSanitizesAndWritesLine(t *testing.T) {
 	var buf bytes.Buffer
-	Progressf(&buf, "hint: %s\x1b[31m!!!\x1b[0m", "run 'withings doctor'")
-	want := "hint: run 'withings doctor'!!!\n"
+	Progressf(&buf, "hint: %s\x1b[31m!!!\x1b[0m", "run 'wcli doctor'")
+	want := "hint: run 'wcli doctor'!!!\n"
 	if got := buf.String(); got != want {
 		t.Errorf("Progressf output = %q, want %q", got, want)
 	}

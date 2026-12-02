@@ -71,7 +71,7 @@ func (ep *Endpoint) BuildParams(in map[string]string, o BuildOpts) (url.Values, 
 	}
 	if len(missing) > 0 {
 		return nil, usageErr("missing_required",
-			"pass "+o.labels(missing)+"; 'withings schema "+ep.Name()+"' describes every parameter",
+			"pass "+o.labels(missing)+"; 'wcli schema "+ep.Name()+"' describes every parameter",
 			"%s: missing required parameter(s): %s", ep.Name(), o.labels(missing))
 	}
 

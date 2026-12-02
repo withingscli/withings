@@ -199,7 +199,7 @@ func TestWrappedNonZeroStatusIsAnError(t *testing.T) {
 		t.Errorf("APIError = %+v", apiErr)
 	}
 	env := wantEnvelope(t, err, envelope.KindAuth, "code_exchange_failed")
-	if !strings.Contains(env.Hint, "'withings auth login'") {
+	if !strings.Contains(env.Hint, "'wcli auth login'") {
 		t.Errorf("hint %q does not name the next command", env.Hint)
 	}
 }
@@ -306,8 +306,8 @@ func TestExpiredRefreshTokenIsAnAuthErrorWithLoginHint(t *testing.T) {
 	if env.Kind != envelope.KindAuth || env.Code != envelope.ExitAuth || env.Reason != "refresh_token_rejected" {
 		t.Errorf("envelope = %+v, want auth/refresh_token_rejected", env)
 	}
-	if !strings.Contains(env.Hint, "'withings auth login'") {
-		t.Errorf("hint %q must name 'withings auth login'", env.Hint)
+	if !strings.Contains(env.Hint, "'wcli auth login'") {
+		t.Errorf("hint %q must name 'wcli auth login'", env.Hint)
 	}
 	if got, _ := store.Load(); got.RefreshToken != "old-refresh" || got.AccessToken != "old-access" {
 		t.Error("a rejected refresh must leave the stored credentials untouched")
@@ -392,7 +392,7 @@ func TestAccessTokenSources(t *testing.T) {
 	newFakeWithings(t)
 	_, err := AccessToken(context.Background())
 	env := wantEnvelope(t, err, envelope.KindAuth, "no_credentials")
-	if !strings.Contains(env.Hint, "'withings auth login'") {
+	if !strings.Contains(env.Hint, "'wcli auth login'") {
 		t.Errorf("hint = %q", env.Hint)
 	}
 

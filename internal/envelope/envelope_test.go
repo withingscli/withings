@@ -35,7 +35,7 @@ func TestExitCode(t *testing.T) {
 }
 
 func TestNew(t *testing.T) {
-	e := New(KindAuth, "token_invalid", "the token is bad", "run 'withings auth login'")
+	e := New(KindAuth, "token_invalid", "the token is bad", "run 'wcli auth login'")
 	if e.Kind != KindAuth {
 		t.Errorf("Kind = %q, want %q", e.Kind, KindAuth)
 	}
@@ -48,8 +48,8 @@ func TestNew(t *testing.T) {
 	if e.Message != "the token is bad" {
 		t.Errorf("Message = %q, want %q", e.Message, "the token is bad")
 	}
-	if e.Hint != "run 'withings auth login'" {
-		t.Errorf("Hint = %q, want %q", e.Hint, "run 'withings auth login'")
+	if e.Hint != "run 'wcli auth login'" {
+		t.Errorf("Hint = %q, want %q", e.Hint, "run 'wcli auth login'")
 	}
 }
 
@@ -156,7 +156,7 @@ func TestErrorWriteOmitsEmptyHint(t *testing.T) {
 }
 
 func TestErrorWriteDoesNotEscapeHTML(t *testing.T) {
-	e := New(KindUsage, "x", "a&b", "run: withings auth login --code '<url>?code=1&state=2'")
+	e := New(KindUsage, "x", "a&b", "run: wcli auth login --code '<url>?code=1&state=2'")
 	var buf bytes.Buffer
 	e.Write(&buf)
 	out := buf.String()

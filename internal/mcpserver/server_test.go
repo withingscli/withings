@@ -330,7 +330,7 @@ func TestToolPanicIsAnErrorResult(t *testing.T) {
 	t.Cleanup(func() { _ = cs.Close() })
 
 	text, isError := call(t, cs, "withings_devices", nil)
-	if env := envelopeOf(t, text); !isError || env.Kind != envelope.KindInternal || env.Reason != "panic" {
+	if env := envelopeOf(t, text); !isError || env.Kind != envelope.KindInternal || env.Reason != "panic" || !strings.Contains(env.Hint, "bug in wcli") {
 		t.Errorf("result = %s (isError=%t)", text, isError)
 	}
 	if text, isError = call(t, cs, "withings_version", nil); isError || !strings.Contains(text, `"version":"t"`) {
@@ -402,6 +402,19 @@ func TestDeclaredArgumentsAreTheOnlyOnesAccepted(t *testing.T) {
 		if tool.InputSchema.(map[string]any)["additionalProperties"] != false {
 			t.Errorf("%s: additionalProperties must be false", name)
 		}
+	}
+}
+
+func TestToolDescriptionsNameTheBinaryAsWcli(t *testing.T) {
+	tools := listTools(t, session(t, Options{AllowWrite: true, Partner: true}))
+	oldInvocation := regexp.MustCompile(`'withings [a-z]|withings build|bug in withings`)
+	for name, tool := range tools {
+		if m := oldInvocation.FindString(tool.Description); m != "" {
+			t.Errorf("%s: description still names the old binary (%q): %s", name, m, tool.Description)
+		}
+	}
+	if d := tools["withings_version"].Description; !strings.Contains(d, "wcli build") {
+		t.Errorf("withings_version description does not name the wcli build: %s", d)
 	}
 }
 

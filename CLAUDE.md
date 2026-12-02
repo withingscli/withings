@@ -1,7 +1,7 @@
 # withings
 
 Agent-first Go CLI and MCP server for the Withings Health Data API. Binary
-`withings`, module `github.com/withingscli/withings`.
+`wcli`, module `github.com/withingscli/withings`.
 
 This file is the rulebook for any agent or person changing this repo.
 `AGENTS.md` is something else: the manual for an agent *driving* the built
@@ -24,7 +24,7 @@ changes.
   including the registry coverage test against
   `internal/withingsapi/testdata/withings-openapi.yaml`.
 - Tests never touch the network or a real keyring. Use `httptest`, the strict
-  fake in `cmd/withings/e2e_test.go`, `WITHINGS_API_BASE`,
+  fake in `cmd/wcli/e2e_test.go`, `WITHINGS_API_BASE`,
   `WITHINGS_AUTHORIZE_URL` and `WITHINGS_KEYRING_BACKEND=file`.
 - Test names state the behaviour in plain words
   (`TestRefreshPersistsRotatedTokenBeforeUse`), because names are where the

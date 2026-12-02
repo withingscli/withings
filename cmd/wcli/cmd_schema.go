@@ -87,9 +87,9 @@ type schemaRoot struct {
 var exitCodeDocs = []schemaExitCodeDoc{
 	{envelope.ExitOK, string(envelope.KindOK), "success", "continue"},
 	{envelope.ExitInternal, string(envelope.KindInternal), "internal error (bug)", "surface to caller"},
-	{envelope.ExitAuth, string(envelope.KindAuth), "missing/invalid/expired credentials (Withings status 100-102, 200, 401)", "run 'withings auth login'; do not loop"},
-	{envelope.ExitUsage, string(envelope.KindUsage), "bad flags, values or dates, caught client-side or reported by Withings as invalid params", "fix the invocation via 'withings schema'"},
-	{envelope.ExitConfig, string(envelope.KindConfig), "config or keyring problem", "run 'withings doctor'"},
+	{envelope.ExitAuth, string(envelope.KindAuth), "missing/invalid/expired credentials (Withings status 100-102, 200, 401)", "run 'wcli auth login'; do not loop"},
+	{envelope.ExitUsage, string(envelope.KindUsage), "bad flags, values or dates, caught client-side or reported by Withings as invalid params", "fix the invocation via 'wcli schema'"},
+	{envelope.ExitConfig, string(envelope.KindConfig), "config or keyring problem", "run 'wcli doctor'"},
 	{envelope.ExitAPI, string(envelope.KindAPI), "Withings failed or refused the request for another reason (not implemented, bad state, generic error)", "inspect .error.reason and .error.status"},
 	{envelope.ExitNetwork, string(envelope.KindNetwork), "network failure or timeout reaching Withings (including status 522)", "retry with backoff"},
 	{envelope.ExitRateLimit, string(envelope.KindRateLimit), "rate limited (Withings status 601; 120 requests/minute per app on the free plan)", "wait 60 seconds, then retry with backoff"},
@@ -138,7 +138,7 @@ func newSchemaCmd() *cobra.Command {
 		Long: "Prints every command with its flags (name, type, default, enum, required,\n" +
 			"description), stdout shape, audience, whether it mutates, required OAuth scopes\n" +
 			"and exit codes, reflected off the live command tree. Pass a command path to\n" +
-			"scope it: `withings schema measure getmeas`.\n\n" +
+			"scope it: `wcli schema measure getmeas`.\n\n" +
 			"The full manifest is large (every Withings endpoint). --summary prints a compact\n" +
 			"index instead (path, short, audience, mutating, stdout per command); follow it\n" +
 			"with a scoped call for the commands you need.",
@@ -153,7 +153,7 @@ func newSchemaCmd() *cobra.Command {
 				target := findCommand(root, args)
 				if target == nil {
 					return envelope.New(envelope.KindUsage, "unknown_command",
-						"no such command: "+strings.Join(args, " "), "run 'withings schema' for the full manifest")
+						"no such command: "+strings.Join(args, " "), "run 'wcli schema' for the full manifest")
 				}
 				if summary {
 					return printResult(map[string]any{"commands": schemaIndex([]schemaCommand{describeCommand(target)})})
@@ -162,16 +162,16 @@ func newSchemaCmd() *cobra.Command {
 			}
 			if summary {
 				return printResult(map[string]any{
-					"tool": "withings", "version": version,
+					"tool": "wcli", "version": version,
 					"commands":       schemaIndex(describeChildren(root)),
 					"global_flags":   describeFlagSet(root.PersistentFlags()),
 					"exit_code_docs": exitCodeDocs,
 					"env":            envDocs,
-					"note":           "run 'withings schema <path>' for a command's flags, scopes and exit codes",
+					"note":           "run 'wcli schema <path>' for a command's flags, scopes and exit codes",
 				})
 			}
 			return printResult(schemaRoot{
-				Tool:         "withings",
+				Tool:         "wcli",
 				Version:      version,
 				Commands:     describeChildren(root),
 				GlobalFlags:  describeFlagSet(root.PersistentFlags()),

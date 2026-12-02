@@ -34,7 +34,7 @@ func newDoctorCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "doctor",
 		Short: "Run onboarding diagnostics (config, keyring, network, clock, token) as JSON",
-		Long: "doctor checks everything needed to use withings and reports each result as a\n" +
+		Long: "doctor checks everything needed to use wcli and reports each result as a\n" +
 			"JSON object: config directory, credential backend, stored credentials,\n" +
 			"connectivity to " + withingsAPIHost + ", clock skew, and whether Withings accepts\n" +
 			"the token (refreshing it first if it is due). It always exits 0 — read\n" +
@@ -140,10 +140,10 @@ func checkCredentialsPresent(creds cliauth.Credentials, credErr error, envToken 
 		}
 	case credErr != nil && !errors.Is(credErr, cliauth.ErrNotFound):
 		c.Detail = "stored credentials could not be read: " + credErr.Error()
-		c.Hint = "run 'withings auth logout --no-revoke' to clear the unreadable store, then 'withings auth login'"
+		c.Hint = "run 'wcli auth logout --no-revoke' to clear the unreadable store, then 'wcli auth login'"
 	default:
 		c.Detail = "no stored credentials and no " + cliauth.EnvToken + " set"
-		c.Hint = "run 'withings auth login'"
+		c.Hint = "run 'wcli auth login'"
 	}
 	return c
 }
@@ -166,7 +166,7 @@ func checkNetwork(ctx context.Context) (doctorCheck, time.Time, time.Time) {
 	resp, err := client.Do(req)
 	if err != nil {
 		c.Detail = "cannot reach " + host + ": " + err.Error()
-		c.Hint = "check your internet connection, DNS, or proxy settings, then run 'withings doctor' again"
+		c.Hint = "check your internet connection, DNS, or proxy settings, then run 'wcli doctor' again"
 		return c, time.Time{}, time.Time{}
 	}
 	defer resp.Body.Close()
@@ -197,7 +197,7 @@ func checkClockSkew(serverDate, measuredAt time.Time) doctorCheck {
 		direction = "behind"
 	}
 	c.Detail = fmt.Sprintf("local clock is %s %s Withings' server time", abs, direction)
-	c.Hint = "enable automatic time sync (NTP) on this machine, then run 'withings doctor' again; " +
+	c.Hint = "enable automatic time sync (NTP) on this machine, then run 'wcli doctor' again; " +
 		"a skewed clock makes token expiry tracking and signed requests fail"
 	return c
 }
@@ -216,7 +216,7 @@ func checkTokenValid(ctx context.Context, token string) doctorCheck {
 	status, err := withingsStatus(ctx, cliauth.APIBase()+"/v2/user", url.Values{"action": {"getdevice"}}, token)
 	if err != nil {
 		c.Detail = "could not reach Withings to validate the token: " + err.Error()
-		c.Hint = "check network connectivity, then run 'withings doctor' again"
+		c.Hint = "check network connectivity, then run 'wcli doctor' again"
 		return c
 	}
 	fromEnv := os.Getenv(cliauth.EnvToken) != ""
@@ -227,16 +227,16 @@ func checkTokenValid(ctx context.Context, token string) doctorCheck {
 	case status == 401 || status == 200 || (status >= 100 && status <= 102):
 		c.Detail = fmt.Sprintf("Withings rejected the token (status %d: authentication failed)", status)
 		if fromEnv {
-			c.Hint = cliauth.EnvToken + " holds an invalid or expired token; unset it and run 'withings auth login'"
+			c.Hint = cliauth.EnvToken + " holds an invalid or expired token; unset it and run 'wcli auth login'"
 		} else {
-			c.Hint = "run 'withings auth login' to re-authorize"
+			c.Hint = "run 'wcli auth login' to re-authorize"
 		}
 	case status == 601:
 		c.Detail = "Withings rate-limited the validation request (status 601)"
-		c.Hint = "wait a minute, then run 'withings doctor' again"
+		c.Hint = "wait a minute, then run 'wcli doctor' again"
 	default:
 		c.Detail = fmt.Sprintf("Withings answered status %d to a user.info request; the token may lack the user.info scope", status)
-		c.Hint = "check granted scopes with 'withings auth status'; to change them run 'withings auth login --scopes " +
+		c.Hint = "check granted scopes with 'wcli auth status'; to change them run 'wcli auth login --scopes " +
 			strings.Join(cliauth.ScopesWith([]string{"user.info"}, false), ",") + "' (--scopes replaces the grant)"
 	}
 	return c
@@ -252,7 +252,7 @@ func checkTokenExpiry(creds cliauth.Credentials) doctorCheck {
 		if canRefresh {
 			c.Detail += "; auto-refresh available"
 		} else {
-			c.Hint = "no refresh token stored; run 'withings auth login' when it expires"
+			c.Hint = "no refresh token stored; run 'wcli auth login' when it expires"
 		}
 		return c
 	}
@@ -262,7 +262,7 @@ func checkTokenExpiry(creds cliauth.Credentials) doctorCheck {
 		return c
 	}
 	c.Detail = fmt.Sprintf("access token expired at %s and no refresh token is stored", expiresAt)
-	c.Hint = "run 'withings auth login' to re-authorize"
+	c.Hint = "run 'wcli auth login' to re-authorize"
 	return c
 }
 
@@ -270,7 +270,7 @@ func checkVersion() doctorCheck {
 	return doctorCheck{
 		Name:   "version",
 		OK:     true,
-		Detail: fmt.Sprintf("withings %s (commit %s, built %s)", version, commit, date),
+		Detail: fmt.Sprintf("wcli %s (commit %s, built %s)", version, commit, date),
 	}
 }
 

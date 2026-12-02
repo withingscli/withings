@@ -62,7 +62,7 @@ func reportPanic(r any) int {
 
 func panicEnvelope(r any) *envelope.Error {
 	return envelope.New(envelope.KindInternal, "panic", fmt.Sprintf("internal error: %v", r),
-		"this is a bug in withings; report it with the command you ran (never include tokens)")
+		"this is a bug in wcli; report it with the command you ran (never include tokens)")
 }
 
 type stderrOnlyError struct{ env *envelope.Error }
@@ -85,7 +85,7 @@ func classifyCobraError(err error) error {
 	} {
 		if strings.HasPrefix(msg, prefix) {
 			return envelope.New(envelope.KindUsage, "bad_invocation", msg,
-				"run 'withings schema' for the full command manifest")
+				"run 'wcli schema' for the full command manifest")
 		}
 	}
 	return err

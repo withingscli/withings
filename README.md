@@ -2,9 +2,12 @@
 
 An agent-first CLI and MCP server for the
 [Withings Health Data API](https://developer.withings.com/api-reference), in
-Go. Binary name: `withings`. Website: <https://withingscli.com>.
+Go. Binary name: `wcli`. Website: <https://withingscli.com>.
 
-> **Unofficial project.** `withings` is an independent, community-built tool.
+The command is called `wcli`, short for Withings CLI, because it is quick to
+type; the project, the repository and the Go module keep the name `withings`.
+
+> **Unofficial project.** `wcli` is an independent, community-built tool.
 > It is not affiliated with, endorsed by, or sponsored by Withings. "Withings"
 > and its product names are trademarks of their owner; this project uses them
 > only to describe interoperability with the Withings API. It is not a medical
@@ -15,9 +18,9 @@ terminal:
 
 - **stdout carries JSON, always**: a single document, an NDJSON stream ending
   in a summary line, or a typed error envelope. Never prose.
-- **Self-describing.** `withings schema` is a manifest of every command, flag,
+- **Self-describing.** `wcli schema` is a manifest of every command, flag,
   enum, OAuth scope and exit code, reflected off the live command tree. An
-  agent loads `withings schema --summary` once instead of scraping `--help`.
+  agent loads `wcli schema --summary` once instead of scraping `--help`.
 - **Typed failures.** Every error is
   `{"error":{"kind","code","reason","message","hint","status"?}}` with an exit
   code mapped 1:1 to `kind`, so an agent branches on `.error.kind` instead of
@@ -30,7 +33,7 @@ terminal:
   [Dates and windows](#dates-and-windows)).
 - **Secrets stay out of band.** Tokens and the client secret live in the OS
   keyring, or an encrypted file where there is none. `--dry-run` redacts them.
-- **MCP built in.** `withings mcp serve` exposes the same operations as MCP
+- **MCP built in.** `wcli mcp serve` exposes the same operations as MCP
   tools. One endpoint registry drives the CLI, the schema manifest and the MCP
   tool list, so the three cannot drift apart.
 
@@ -49,8 +52,8 @@ One thing in particular is unconfirmed: whether Withings accepts an
 `http://localhost` Callback URL for a given app. The default login relies on
 `http://localhost:8989/callback`. If the developer dashboard refuses it, or
 the redirect never reaches the CLI, register the callback URL Withings does
-accept and use the headless flow, `withings auth login --print-url` followed
-by `withings auth login --code`, which works with any registered callback
+accept and use the headless flow, `wcli auth login --print-url` followed
+by `wcli auth login --code`, which works with any registered callback
 (see [Headless and remote machines](#headless-and-remote-machines)).
 
 ## Contents
@@ -74,24 +77,24 @@ by `withings auth login --code`, which works with any registered callback
 
 ## Install
 
-**Homebrew (macOS and Linux).** `withings` is a cask in the
+**Homebrew (macOS and Linux).** `wcli` is a cask in the
 `withingscli/homebrew-withings` tap:
 
 ```sh
-brew install withingscli/withings/withings
+brew install withingscli/withings/wcli
 ```
 
 **GitHub releases.** Download the archive for your platform from
 <https://github.com/withingscli/withings/releases>
-(`withings_<version>_<os>_<arch>.tar.gz`; `.zip` on Windows; macOS, Linux and
-Windows on amd64, plus arm64 for macOS and Linux) and put `withings` on your
+(`wcli_<version>_<os>_<arch>.tar.gz`; `.zip` on Windows; macOS, Linux and
+Windows on amd64, plus arm64 for macOS and Linux) and put `wcli` on your
 `PATH`. [SECURITY.md](SECURITY.md) shows how to verify the checksums and the
 cosign signature.
 
 **Go.**
 
 ```sh
-go install github.com/withingscli/withings/cmd/withings@latest
+go install github.com/withingscli/withings/cmd/wcli@latest
 ```
 
 **From source.**
@@ -103,15 +106,15 @@ git clone https://github.com/withingscli/withings && cd withings && make build
 Check it worked:
 
 ```sh
-withings version
+wcli version
 ```
 
 ```json
 {"commit":"70fa108","date":"2026-12-01T00:00:00Z","version":"0.1.0"}
 ```
 
-`withings --version` prints the same JSON. For shell tab completion, run
-`withings completion bash|zsh|fish|powershell` and follow your shell's
+`wcli --version` prints the same JSON. For shell tab completion, run
+`wcli completion bash|zsh|fish|powershell` and follow your shell's
 instructions; that hidden command prints a shell script and is the only one
 whose stdout is not JSON.
 
@@ -121,10 +124,10 @@ Withings has no public sandbox, but everything that does not need your data
 works before you log in:
 
 ```sh
-withings schema --summary --pretty      # every command, one line each
-withings measure getactivity --help     # one command's flags and notes: text on stderr, a JSON pointer on stdout
-withings measure getactivity --dry-run --pretty   # the exact request, not sent
-withings doctor --pretty                # config, keyring, network, clock
+wcli schema --summary --pretty      # every command, one line each
+wcli measure getactivity --help     # one command's flags and notes: text on stderr, a JSON pointer on stdout
+wcli measure getactivity --dry-run --pretty   # the exact request, not sent
+wcli doctor --pretty                # config, keyring, network, clock
 ```
 
 `--dry-run` prints the request the CLI would send and sends nothing:
@@ -155,17 +158,17 @@ withings doctor --pretty                # config, keyring, network, clock
 A data command without credentials fails cleanly with exit code 2:
 
 ```sh
-withings weight
+wcli weight
 ```
 
 ```json
-{"error":{"kind":"auth","code":2,"reason":"no_credentials","message":"no Withings credentials are configured","hint":"run 'withings auth login', or set WITHINGS_TOKEN to an access token"}}
+{"error":{"kind":"auth","code":2,"reason":"no_credentials","message":"no Withings credentials are configured","hint":"run 'wcli auth login', or set WITHINGS_TOKEN to an access token"}}
 ```
 
 ## Connect your Withings account
 
 Withings has no personal access tokens and no public OAuth client: you
-register your own free developer app once, and `withings` logs in with that
+register your own free developer app once, and `wcli` logs in with that
 app's client ID and secret.
 
 ### Step 1: create a developer app
@@ -198,7 +201,7 @@ with one.
 ### Step 2: log in
 
 ```sh
-withings auth login
+wcli auth login
 ```
 
 It asks for the client ID and the client secret (hidden as you paste it),
@@ -214,14 +217,14 @@ process list.
 ```sh
 export WITHINGS_CLIENT_ID=...       # from the developer dashboard
 export WITHINGS_CLIENT_SECRET=...
-withings auth login
+wcli auth login
 ```
 
 The default scopes are `user.info,user.metrics,user.activity`. Add
 `user.sleepevents` with `--scopes` if you want bed-in/bed-out notifications:
 
 ```sh
-withings auth login --scopes user.info,user.metrics,user.activity,user.sleepevents
+wcli auth login --scopes user.info,user.metrics,user.activity,user.sleepevents
 ```
 
 ### Headless and remote machines
@@ -230,14 +233,14 @@ The authorization code in the redirect is valid for **30 seconds**, so the
 hand-off has to be quick. Two ways to log in where no browser can reach the
 CLI's listener:
 
-- **Paste.** Run `withings auth login --no-browser` in a terminal. It prints
+- **Paste.** Run `wcli auth login --no-browser` in a terminal. It prints
   the URL to open; after you approve, your browser lands on
   `http://localhost:8989/callback?code=...&state=...` (the page may fail to
   load, only the URL matters). Paste that URL into the waiting prompt.
 - **Two steps, for agents and scripts.**
 
   ```sh
-  withings auth login --print-url
+  wcli auth login --print-url
   ```
 
   prints the authorize URL as JSON and remembers the `state` for an hour:
@@ -247,7 +250,7 @@ CLI's listener:
     "authorize_url": "https://account.withings.com/oauth2_user/authorize2?client_id=cid&redirect_uri=http%3A%2F%2Flocalhost%3A8989%2Fcallback&response_type=code&scope=user.info%2Cuser.metrics%2Cuser.activity&state=-fjcxvd-yFm2cMf374qbAYbhSU9kx9gmtILM6-TE780",
     "code_valid_seconds": 30,
     "demo": false,
-    "next": "have the user open authorize_url and approve; their browser is redirected to redirect_uri?code=...&state=... (the page may fail to load — only the URL matters). Within 30 seconds run: withings auth login --code '<that full redirected URL>' (client secret via WITHINGS_CLIENT_SECRET)",
+    "next": "have the user open authorize_url and approve; their browser is redirected to redirect_uri?code=...&state=... (the page may fail to load — only the URL matters). Within 30 seconds run: wcli auth login --code '<that full redirected URL>' (client secret via WITHINGS_CLIENT_SECRET)",
     "redirect_uri": "http://localhost:8989/callback",
     "scopes": [
       "user.info",
@@ -261,7 +264,7 @@ CLI's listener:
   placeholders from that run.) Open the URL, approve, then within 30 seconds:
 
   ```sh
-  withings auth login --code 'http://localhost:8989/callback?code=...&state=...'
+  wcli auth login --code 'http://localhost:8989/callback?code=...&state=...'
   ```
 
   Pass the whole redirected URL rather than the bare code so the `state` is
@@ -279,28 +282,28 @@ Withings offers a demo account with dummy data. You still need a developer
 app, but no devices:
 
 ```sh
-withings auth login --demo
+wcli auth login --demo
 ```
 
 This adds `mode=demo` to the authorize URL: the consent page opens already
 signed in as the demo user. `auth status` and `whoami` then report
-`"demo": true`. (`withings oauth2 getdemoaccess --scope-oauth2 user.metrics`
+`"demo": true`. (`wcli oauth2 getdemoaccess --scope-oauth2 user.metrics`
 is the raw signed endpoint for the same thing; it prints the tokens on stdout
 instead of storing them, so keep it away from logs and agents.)
 
 ### Check it
 
 ```sh
-withings doctor --pretty   # every check should say "ok": true
-withings auth status       # how you are logged in; never prints a token
-withings whoami            # user id, scopes, demo flag
+wcli doctor --pretty   # every check should say "ok": true
+wcli auth status       # how you are logged in; never prints a token
+wcli whoami            # user id, scopes, demo flag
 ```
 
 `doctor` always exits 0; read `"ok"` and the per-check `hint`. Its checks are
 `config_dir`, `credential_backend`, `credentials_present`, `network`,
 `clock_skew`, `token_valid`, `token_expiry` and `version`.
 
-`withings auth logout` revokes the grant at Withings (which also removes the
+`wcli auth logout` revokes the grant at Withings (which also removes the
 app's notification subscriptions for you) and deletes the stored credentials
 (the keyring entry, or `credentials.enc` together with its `credentials.key`);
 `--no-revoke` only deletes the local copy.
@@ -317,11 +320,11 @@ Read the `hint` in the error. The common ones:
 | `reason` | What it means | Fix |
 |---|---|---|
 | `missing_client_id`, `missing_client_secret` | No app credentials and no terminal to prompt on | Set `WITHINGS_CLIENT_ID` and `WITHINGS_CLIENT_SECRET` |
-| `code_exchange_failed` | Withings refused the code: it is older than 30 seconds, was already used, the client ID/secret is wrong, or the redirect URI differs from the app's Callback URL | Fix the cause and run `withings auth login` again |
-| `state_mismatch` | The pasted redirect belongs to a different login attempt | Run `withings auth login` again and use the redirect from that attempt |
+| `code_exchange_failed` | Withings refused the code: it is older than 30 seconds, was already used, the client ID/secret is wrong, or the redirect URI differs from the app's Callback URL | Fix the cause and run `wcli auth login` again |
+| `state_mismatch` | The pasted redirect belongs to a different login attempt | Run `wcli auth login` again and use the redirect from that attempt |
 | `authorization_timeout` | Nobody approved in the browser within `--login-timeout` (300 seconds) | Log in again, or use `--print-url` then `--code` |
-| `invalid_token` | Withings rejected the access token | `withings auth login` |
-| `not_refreshable` | The stored token came from `--token-stdin` and has no refresh token | `withings auth login` |
+| `invalid_token` | Withings rejected the access token | `wcli auth login` |
+| `not_refreshable` | The stored token came from `--token-stdin` and has no refresh token | `wcli auth login` |
 
 ## Quick start: your scale
 
@@ -329,13 +332,13 @@ The decoded commands read `measure getmeas` and do the arithmetic for you.
 Each measure becomes one record with `value` already scaled and a `unit`.
 
 ```sh
-withings weight --latest            # the newest weigh-in
-withings weight --pretty            # the last 30 days
-withings body --latest --pretty     # weight, fat, muscle, bone, water, ...
-withings bp --pretty                # systolic, diastolic, pulse
-withings measures --types weight,fat_ratio --start 2026-11-01 --end 2026-11-30
-withings devices --pretty           # model, battery, last sync
-withings goals --pretty             # steps, sleep and weight goals
+wcli weight --latest            # the newest weigh-in
+wcli weight --pretty            # the last 30 days
+wcli body --latest --pretty     # weight, fat, muscle, bone, water, ...
+wcli bp --pretty                # systolic, diastolic, pulse
+wcli measures --types weight,fat_ratio --start 2026-11-01 --end 2026-11-30
+wcli devices --pretty           # model, battery, last sync
+wcli goals --pretty             # steps, sleep and weight goals
 ```
 
 > The example output in this README was produced by the real binary talking to
@@ -344,7 +347,7 @@ withings goals --pretty             # steps, sleep and weight goals
 > illustrative**, not captured from a Withings account.
 
 ```sh
-withings weight --latest
+wcli weight --latest
 ```
 
 ```json
@@ -355,7 +358,7 @@ withings weight --latest
 and exponent, and `window` is the time range that was queried.
 
 ```sh
-withings body --latest --pretty
+wcli body --latest --pretty
 ```
 
 ```json
@@ -410,13 +413,13 @@ withings body --latest --pretty
 
 | Command | Returns | Flags |
 |---|---|---|
-| `withings measures` | every measure type, or the ones in `--types` (keys such as `weight,fat_ratio` or numeric ids) | `--types`, `--start`, `--end`, `--last-update`, `--latest`, `--category`, `--offset`, `--all` |
-| `withings weight` | `weight` | same, without `--types` |
-| `withings body` | `weight`, `fat_free_mass`, `fat_ratio`, `fat_mass_weight`, `muscle_mass`, `hydration`, `bone_mass`, `visceral_fat`, `basal_metabolic_rate`, `metabolic_age`, `extracellular_water`, `intracellular_water` | same |
-| `withings bp` | `diastolic_bp`, `systolic_bp`, `heart_pulse` | same |
-| `withings devices` | `{devices:[...], count}`; each device gains `last_session_time` | none |
-| `withings goals` | `{goals:{steps, sleep_seconds, weight:{value, unit, raw}}}` | none |
-| `withings whoami` | user id, scopes, demo flag, from the stored credentials; no network call | none |
+| `wcli measures` | every measure type, or the ones in `--types` (keys such as `weight,fat_ratio` or numeric ids) | `--types`, `--start`, `--end`, `--last-update`, `--latest`, `--category`, `--offset`, `--all` |
+| `wcli weight` | `weight` | same, without `--types` |
+| `wcli body` | `weight`, `fat_free_mass`, `fat_ratio`, `fat_mass_weight`, `muscle_mass`, `hydration`, `bone_mass`, `visceral_fat`, `basal_metabolic_rate`, `metabolic_age`, `extracellular_water`, `intracellular_water` | same |
+| `wcli bp` | `diastolic_bp`, `systolic_bp`, `heart_pulse` | same |
+| `wcli devices` | `{devices:[...], count}`; each device gains `last_session_time` | none |
+| `wcli goals` | `{goals:{steps, sleep_seconds, weight:{value, unit, raw}}}` | none |
+| `wcli whoami` | user id, scopes, demo flag, from the stored credentials; no network call | none |
 
 `--latest` returns only the newest measure of each type in the window and
 follows every page itself. `--last-update` returns everything created or
@@ -429,23 +432,23 @@ birthdate), so `whoami` reports the user id only.
 
 ## Activity, sleep and heart
 
-Every Withings service action is also a raw command, `withings <service>
+Every Withings service action is also a raw command, `wcli <service>
 <action>`, that prints Withings' `body` unchanged. Flag names are the vendor's
 parameter names (`--startdateymd`, `--data-fields`, ...).
 
 ```sh
-withings measure getactivity --pretty                      # daily steps, distance, calories (last 7 days)
-withings measure getworkouts --pretty                      # workout summaries (last 7 days)
-withings measure getintradayactivity --startdate 2026-11-30 --enddate 2026-11-30   # one day, minute level
-withings sleep getsummary --pretty                         # one summary per night (last 7 days)
-withings sleep get --startdate 2026-11-30T22:00:00Z        # sleep stages, 24 hours from the start
-withings heart list --pretty                               # ECG recordings with AFib classification
-withings heart get --signalid 12345                        # one ECG signal (id from heart list)
-withings measure getmeas --meastypes 1,6 --startdate 2026-11-01 --enddate 2026-11-30   # raw value/unit groups
+wcli measure getactivity --pretty                      # daily steps, distance, calories (last 7 days)
+wcli measure getworkouts --pretty                      # workout summaries (last 7 days)
+wcli measure getintradayactivity --startdate 2026-11-30 --enddate 2026-11-30   # one day, minute level
+wcli sleep getsummary --pretty                         # one summary per night (last 7 days)
+wcli sleep get --startdate 2026-11-30T22:00:00Z        # sleep stages, 24 hours from the start
+wcli heart list --pretty                               # ECG recordings with AFib classification
+wcli heart get --signalid 12345                        # one ECG signal (id from heart list)
+wcli measure getmeas --meastypes 1,6 --startdate 2026-11-01 --enddate 2026-11-30   # raw value/unit groups
 ```
 
 ```sh
-withings measure getactivity --pretty
+wcli measure getactivity --pretty
 ```
 
 ```json
@@ -487,7 +490,7 @@ withings measure getactivity --pretty
 (Illustrative values, as above.)
 
 Running a service with no action lists its actions as JSON, for example
-`withings measure`. The services are `measure`, `sleep`, `heart`, `stetho`,
+`wcli measure`. The services are `measure`, `sleep`, `heart`, `stetho`,
 `user`, `notify`, `oauth2` and `signature`, plus the
 [partner-only](#partner-only-endpoints) ones. [docs/API-COVERAGE.md](docs/API-COVERAGE.md)
 maps all 63 endpoints to their command and MCP tool, and
@@ -528,15 +531,15 @@ truthy.
 to the returned `offset`.
 
 ```sh
-withings weight --start 2026-11-01
-withings weight --start 2026-11-01 --offset 2
+wcli weight --start 2026-11-01
+wcli weight --start 2026-11-01 --offset 2
 ```
 
 **`--all`:** follow every page and stream NDJSON, one record per line, ending
 with exactly one summary line.
 
 ```sh
-withings bp --all
+wcli bp --all
 ```
 
 ```json
@@ -549,7 +552,7 @@ withings bp --all
 (Illustrative values.) The summary line is how a consumer tells "pagination
 finished" from "the process died mid-stream". On raw commands `--all` streams
 the records of the endpoint's list (`measuregrps`, `activities`, `series`,
-...). `--all` exists on every command whose `stdout` in `withings schema` is
+...). `--all` exists on every command whose `stdout` in `wcli schema` is
 `json|ndjson(--all)`. `requests` is the number of API calls made, including
 one that failed.
 
@@ -570,7 +573,7 @@ interrupted command prints the `network`/`canceled` envelope and exits 6.
 ## Mutating commands and `--dry-run`
 
 Commands that change state at Withings are marked `[mutating]` in their help
-and `"mutating": true` in `withings schema`. For an ordinary app those are
+and `"mutating": true` in `wcli schema`. For an ordinary app those are
 `notify subscribe`, `notify update`, `notify revoke`, `oauth2 revoke` and
 `oauth2 requesttoken`. They are sent once and never retried.
 
@@ -579,7 +582,7 @@ flags, prints the exact request with secrets redacted and sends nothing. Run
 it before any mutating command:
 
 ```sh
-withings notify subscribe --callbackurl https://example.com/hook --appli 1 --dry-run --pretty
+wcli notify subscribe --callbackurl https://example.com/hook --appli 1 --dry-run --pretty
 ```
 
 ```json
@@ -635,15 +638,15 @@ When Withings itself refused the call, `status` carries its status number:
 |------|------|---------|------------|
 | 0 | `ok` | success | continue |
 | 1 | `internal` | internal error (bug) | report it |
-| 2 | `auth` | missing/invalid/expired credentials (Withings status 100-102, 200, 401) | run `withings auth login`; do not loop |
-| 3 | `usage` | bad flags, values or dates, caught client-side or reported by Withings as invalid params | fix the invocation via `withings schema` |
-| 4 | `config` | config or keyring problem | run `withings doctor` |
+| 2 | `auth` | missing/invalid/expired credentials (Withings status 100-102, 200, 401) | run `wcli auth login`; do not loop |
+| 3 | `usage` | bad flags, values or dates, caught client-side or reported by Withings as invalid params | fix the invocation via `wcli schema` |
+| 4 | `config` | config or keyring problem | run `wcli doctor` |
 | 5 | `api` | Withings failed or refused the request for another reason (not implemented, bad state, generic error) | inspect `.error.reason` and `.error.status` |
 | 6 | `network` | network failure or timeout reaching Withings (including status 522) | retry with backoff |
 | 7 | `ratelimit` | rate limited (Withings status 601; 120 requests/minute per app on the free plan) | wait 60 seconds, then retry with backoff |
 | 8 | `forbidden` | not entitled: missing OAuth scope, API plan, or partner contract (Withings status 214, 277, 2553, 2555) | do not retry; re-authorize with the needed scopes or tell the user |
 
-The same table is in `withings schema` under `exit_code_docs`. Read-only calls
+The same table is in `wcli schema` under `exit_code_docs`. Read-only calls
 are retried up to three times on transport errors and status 522 before the
 error is reported; a stored token that Withings rejects is refreshed once and
 the call repeated.
@@ -654,10 +657,10 @@ the call repeated.
 The short version:
 
 ```sh
-withings schema --summary          # compact index: path, short, audience, mutating, stdout
-withings schema weight             # one command in full
-withings schema measure getactivity
-withings schema                    # everything (about 180 KB)
+wcli schema --summary          # compact index: path, short, audience, mutating, stdout
+wcli schema weight             # one command in full
+wcli schema measure getactivity
+wcli schema                    # everything (about 180 KB)
 ```
 
 A scoped schema entry lists each flag with its type, default, `required`,
@@ -671,31 +674,31 @@ Global flags: `--pretty`, `--timeout` (seconds, default 30, 0 for none; a
 negative value is a usage error), `--config` (config directory) and `--token`
 (access token override; prefer `WITHINGS_TOKEN`).
 
-`--help`, `-h` and `withings help [command]` keep the stdout contract: the
+`--help`, `-h` and `wcli help [command]` keep the stdout contract: the
 help text goes to stderr and stdout gets one JSON document pointing at the
 schema entry for the same command.
 
 ```sh
-withings measure getactivity --help 2>/dev/null
+wcli measure getactivity --help 2>/dev/null
 ```
 
 ```json
-{"command":"withings measure getactivity","help":"the help text was printed to stderr; the machine-readable description of this command is the schema","schema":"withings schema measure getactivity","short":"Daily activity aggregates (steps, distance, calories, heart-rate zones)","usage":"withings measure getactivity [flags]"}
+{"command":"wcli measure getactivity","help":"the help text was printed to stderr; the machine-readable description of this command is the schema","schema":"wcli schema measure getactivity","short":"Daily activity aggregates (steps, distance, calories, heart-rate zones)","usage":"wcli measure getactivity [flags]"}
 ```
 
 JSON output is never HTML-escaped, so URLs such as the one from
-`withings auth login --print-url` contain a literal `&`.
+`wcli auth login --print-url` contain a literal `&`.
 
 ## MCP
 
-`withings mcp serve` runs a Model Context Protocol server on stdio, built with
+`wcli mcp serve` runs a Model Context Protocol server on stdio, built with
 the official [Go MCP SDK](https://github.com/modelcontextprotocol/go-sdk). It
-uses the credentials stored by `withings auth login`, so log in first.
+uses the credentials stored by `wcli auth login`, so log in first.
 
 Claude Code:
 
 ```sh
-claude mcp add withings -- withings mcp serve
+claude mcp add withings -- wcli mcp serve
 ```
 
 Claude Desktop (`claude_desktop_config.json`):
@@ -704,14 +707,14 @@ Claude Desktop (`claude_desktop_config.json`):
 {
   "mcpServers": {
     "withings": {
-      "command": "withings",
+      "command": "wcli",
       "args": ["mcp", "serve"]
     }
   }
 }
 ```
 
-Any other stdio MCP client: run the command `withings` with the arguments
+Any other stdio MCP client: run the command `wcli` with the arguments
 `mcp serve`. stdout belongs to the protocol; progress goes to stderr. If the
 client does not inherit your `PATH`, give the absolute path of the binary.
 
@@ -734,14 +737,14 @@ Every endpoint tool takes `dry_run`, and a tool rejects any argument its
 schema does not declare.
 
 ```sh
-claude mcp add withings-rw -- withings mcp serve --allow-write
+claude mcp add withings-rw -- wcli mcp serve --allow-write
 ```
 
 ```json
 {
   "mcpServers": {
     "withings": {
-      "command": "withings",
+      "command": "wcli",
       "args": ["mcp", "serve", "--allow-write", "--partner"]
     }
   }
@@ -773,7 +776,7 @@ does the signing with the credentials stored by `auth login` or
 `WITHINGS_CLIENT_ID`/`WITHINGS_CLIENT_SECRET`. Contracted US-cloud partners
 can point the CLI at their host with `WITHINGS_API_BASE`.
 
-In `withings schema` they carry `"audience": "partner"`. Over MCP they are
+In `wcli schema` they carry `"audience": "partner"`. Over MCP they are
 hidden unless the server runs with `--partner`.
 
 ## Plans, limits and missing data
@@ -797,7 +800,7 @@ These are Withings' rules, summarized from
   composition, extra/intracellular water, nerve health scores and basal
   metabolic rate need Withings' Advanced Biomarkers plan. On the free plan
   those measure types are simply **absent** from the response, with no error.
-  So `withings body` may return fewer types than it lists, and an empty
+  So `wcli body` may return fewer types than it lists, and an empty
   result does not mean your device never measured it.
 - **Token lifetime.** Access tokens last 3 hours; the CLI refreshes them and
   stores the rotated refresh token each time.
@@ -833,8 +836,8 @@ These are Withings' rules, summarized from
   `oauth2 recoverauthorizationcode`, `user activate` and
   `dropshipment createuserorder` an authorization code, because that is what
   those endpoints answer. Their help says so (`[prints secrets]` and a
-  warning), `withings schema` marks them `"returns_secrets": true`, and
-  `--dry-run` on them prints nothing secret. Use `withings auth login` instead
+  warning), `wcli schema` marks them `"returns_secrets": true`, and
+  `--dry-run` on them prints nothing secret. Use `wcli auth login` instead
   unless you want exactly that output.
 - **Tokens never reach a model's context over MCP.** Those six endpoints are
   not MCP tools under any flag combination, `--allow-write --partner`

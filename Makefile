@@ -1,5 +1,5 @@
-BINARY    := withings
-CMD       := ./cmd/withings
+BINARY    := wcli
+CMD       := ./cmd/wcli
 DIST      := dist
 
 COVERAGE_PROFILE := coverage.out
@@ -15,7 +15,7 @@ LDFLAGS   := -X main.version=$(VERSION) -X main.commit=$(COMMIT) -X main.date=$(
 all: build
 
 .PHONY: build
-build: ## Build ./withings with version info, trimming local build paths from the binary.
+build: ## Build ./wcli with version info, trimming local build paths from the binary.
 	go build -trimpath -ldflags "$(LDFLAGS)" -o $(BINARY) $(CMD)
 
 .PHONY: test

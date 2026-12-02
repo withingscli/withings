@@ -301,3 +301,21 @@ func TestRefreshWithoutARefreshTokenSendsNothing(t *testing.T) {
 		t.Fatalf("err = %v after %d request(s), want ErrNoRefreshToken and no request", err, f.tokens.Load())
 	}
 }
+
+func TestLoginPromptAndCallbackPageNameTheBinaryAsWcli(t *testing.T) {
+	var prompt strings.Builder
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	_, _ = Login(ctx, LoginOptions{
+		ClientID: "cid", ClientSecret: "cs", RedirectURI: "https://example.com/callback",
+		Paste: strings.NewReader(""), Stderr: &prompt,
+	})
+	if !strings.Contains(prompt.String(), "to authorize wcli:") {
+		t.Errorf("login prompt does not name wcli: %q", prompt.String())
+	}
+	page := httptest.NewRecorder()
+	writeCallbackPage(page, http.StatusOK, "Authorization complete.")
+	if !strings.Contains(page.Body.String(), "<title>wcli</title>") {
+		t.Errorf("callback page title does not name wcli: %s", page.Body.String())
+	}
+}

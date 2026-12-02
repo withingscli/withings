@@ -22,7 +22,7 @@ func newMCPCmd() *cobra.Command {
 		Args:        cobra.NoArgs,
 		Annotations: map[string]string{annStdout: "json", annExitCodes: "0,3"},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return printResult(map[string]any{"commands": []string{"withings mcp serve"}})
+			return printResult(map[string]any{"commands": []string{"wcli mcp serve"}})
 		},
 	}
 	mcpCmd.AddCommand(newMCPServeCmd())
@@ -62,7 +62,7 @@ func newMCPServeCmd() *cobra.Command {
 }
 
 func runMCPServe(cmd *cobra.Command, opts mcpserver.Options) error {
-	output.Progressf(os.Stderr, "withings MCP server on stdio (allow-write=%t, partner=%t)", opts.AllowWrite, opts.Partner)
+	output.Progressf(os.Stderr, "wcli MCP server on stdio (allow-write=%t, partner=%t)", opts.AllowWrite, opts.Partner)
 	stdoutOwned.Store(true)
 	server := mcpserver.New(mcpserver.BuildInfo{Version: version, Commit: commit, Date: date}, opts, apiClient)
 	err := server.Run(cmd.Context(), &mcp.StdioTransport{})
@@ -70,7 +70,7 @@ func runMCPServe(cmd *cobra.Command, opts mcpserver.Options) error {
 		return nil
 	}
 	return &stderrOnlyError{env: envelope.New(envelope.KindInternal, "mcp_serve", err.Error(),
-		"restart 'withings mcp serve'; run 'withings doctor' if it persists")}
+		"restart 'wcli mcp serve'; run 'wcli doctor' if it persists")}
 }
 
 func isCleanShutdown(err error) bool {

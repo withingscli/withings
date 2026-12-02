@@ -45,7 +45,7 @@ func newServiceCmds() []*cobra.Command {
 			}
 			group.AddCommand(newEndpointCmd(ep))
 			actions = append(actions, map[string]any{
-				"command": "withings " + ep.Name(), "short": ep.Short,
+				"command": "wcli " + ep.Name(), "short": ep.Short,
 				"audience": ep.Audience, "mutating": ep.Mutating,
 			})
 			if !ep.Partner() {
@@ -176,7 +176,7 @@ func addParamFlags(cmd *cobra.Command, params []withingsapi.Param) {
 			case n <= maxEnumInHelp:
 				help += " Valid: " + strings.Join(p.EnumStrings(), ", ") + "."
 			default:
-				help += " See 'withings schema' for the " + itoa(n) + " documented values."
+				help += " See 'wcli schema' for the " + itoa(n) + " documented values."
 			}
 		}
 		if p.Default != nil && kind != withingsapi.KindBool {

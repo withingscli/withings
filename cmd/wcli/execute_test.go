@@ -66,15 +66,15 @@ func TestWelcomeSuggestsLoginWhenLoggedOutAndDataCommandsWhenLoggedIn(t *testing
 	out, env, _ := run(t)
 	loggedOut := oneJSONLine(t, "welcome", out)
 	if env != nil || loggedOut["authenticated"] != false || loggedOut["auth_method"] != nil ||
-		!strings.Contains(out, `"withings auth login"`) {
+		!strings.Contains(out, `"wcli auth login"`) {
 		t.Errorf("logged out welcome = %s (%v)", out, env)
 	}
 
 	saveCredentials(t, validOAuthCredentials())
 	out, _, _ = run(t)
 	stored := oneJSONLine(t, "welcome", out)
-	if stored["authenticated"] != true || stored["auth_method"] != "oauth" || !strings.Contains(out, `"withings weight --latest"`) ||
-		strings.Contains(out, `"withings auth login"`) {
+	if stored["authenticated"] != true || stored["auth_method"] != "oauth" || !strings.Contains(out, `"wcli weight --latest"`) ||
+		strings.Contains(out, `"wcli auth login"`) {
 		t.Errorf("logged in welcome = %s", out)
 	}
 

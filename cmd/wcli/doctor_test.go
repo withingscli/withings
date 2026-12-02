@@ -95,7 +95,7 @@ func TestDoctorLoggedOutAndOfflineReportsBothAndSkipsTheTokenChecks(t *testing.T
 	if c := report.Checks["credential_backend"]; !c.OK || !strings.Contains(c.Detail, "forced by "+cliauth.EnvKeyringBackend) || !strings.Contains(c.Hint, "obfuscation-at-rest") {
 		t.Errorf("credential_backend = %+v", c)
 	}
-	if c := report.Checks["credentials_present"]; c.OK || c.Hint != "run 'withings auth login'" {
+	if c := report.Checks["credentials_present"]; c.OK || c.Hint != "run 'wcli auth login'" {
 		t.Errorf("credentials_present = %+v", c)
 	}
 	if c := report.Checks["network"]; c.OK || !strings.Contains(c.Detail, "cannot reach 127.0.0.1:1") || c.Hint == "" {
@@ -164,11 +164,11 @@ func TestDoctorExplainsEachWayWithingsCanAnswerTheTokenCheck(t *testing.T) {
 		wantDetail string
 		wantHint   string
 	}{
-		{"rejected stored token", `{"status":401}`, "", "rejected the token (status 401", "run 'withings auth login' to re-authorize"},
+		{"rejected stored token", `{"status":401}`, "", "rejected the token (status 401", "run 'wcli auth login' to re-authorize"},
 		{"rejected env token", `{"status":401}`, "env-token", "rejected the token (status 401", cliauth.EnvToken + " holds an invalid or expired token"},
-		{"session family", `{"status":101}`, "", "rejected the token (status 101", "withings auth login"},
+		{"session family", `{"status":101}`, "", "rejected the token (status 101", "wcli auth login"},
 		{"rate limited", `{"status":601}`, "", "rate-limited the validation request", "wait a minute"},
-		{"missing scope", `{"status":293}`, "", "may lack the user.info scope", "withings auth login --scopes user.info,user.metrics"},
+		{"missing scope", `{"status":293}`, "", "may lack the user.info scope", "wcli auth login --scopes user.info,user.metrics"},
 		{"not the wrapper", `<html>`, "", "could not reach Withings to validate the token", "check network connectivity"},
 	}
 	for _, tc := range cases {
@@ -194,7 +194,7 @@ func TestDoctorReportsARefreshWithingsRejectsWithTheLoginHint(t *testing.T) {
 	fake.tokenAnswer = `{"status":401,"error":"invalid refresh_token"}`
 	report := runDoctorCommand(t)
 	c := report.Checks["token_valid"]
-	if c.OK || !strings.Contains(c.Detail, "could not obtain a usable access token (refresh_token_rejected)") || !strings.Contains(c.Hint, "withings auth login") {
+	if c.OK || !strings.Contains(c.Detail, "could not obtain a usable access token (refresh_token_rejected)") || !strings.Contains(c.Hint, "wcli auth login") {
 		t.Errorf("token_valid = %+v", c)
 	}
 	if fake.userCalls != 0 || report.has("token_expiry") {
@@ -305,7 +305,7 @@ func TestTokenExpiryCheckSeparatesRefreshableFromDeadTokens(t *testing.T) {
 		{"valid and refreshable", cliauth.Credentials{Expiry: future, RefreshToken: "r"}, true, "auto-refresh available", ""},
 		{"valid raw token", cliauth.Credentials{Expiry: future}, true, "access token valid until", "no refresh token stored"},
 		{"expired but refreshable", cliauth.Credentials{Expiry: past, RefreshToken: "r"}, true, "will auto-refresh on the next call", ""},
-		{"expired raw token", cliauth.Credentials{Expiry: past}, false, "no refresh token is stored", "withings auth login"},
+		{"expired raw token", cliauth.Credentials{Expiry: past}, false, "no refresh token is stored", "wcli auth login"},
 	}
 	for _, tc := range cases {
 		c := checkTokenExpiry(tc.creds)

@@ -1,15 +1,15 @@
 version: 2
 
-project_name: withings
+project_name: wcli
 
 before:
   hooks:
     - go mod tidy
 
 builds:
-  - id: withings
-    main: ./cmd/withings
-    binary: withings
+  - id: wcli
+    main: ./cmd/wcli
+    binary: wcli
     env:
       - CGO_ENABLED=0
     flags:
@@ -72,9 +72,9 @@ signs:
     output: true
 
 homebrew_casks:
-  - name: withings
+  - name: wcli
     binaries:
-      - withings
+      - wcli
     directory: Casks
     homepage: https://withingscli.com/
     description: Agent-first CLI and MCP server for the Withings API
@@ -83,7 +83,7 @@ homebrew_casks:
       post:
         install_steps: |
           on_macos do
-            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/withings"]
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/wcli"]
           end
     repository:
       owner: withingscli

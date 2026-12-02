@@ -143,7 +143,7 @@ func TestBareAuthCommandIsAUsageErrorListingTheSubcommands(t *testing.T) {
 	_, env, _ := run(t, "auth")
 	wantUsage(t, env, "missing_subcommand")
 	for _, sub := range []string{"login", "status", "refresh", "logout"} {
-		if !strings.Contains(env.Hint, "withings auth "+sub) {
+		if !strings.Contains(env.Hint, "wcli auth "+sub) {
 			t.Errorf("hint does not name %q: %s", sub, env.Hint)
 		}
 	}

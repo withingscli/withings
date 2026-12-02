@@ -252,7 +252,7 @@ func (ep *Endpoint) Doc() string {
 		fmt.Fprintf(&b, "\nWARNING: the response contains %s, printed on stdout as received. Keep the output out of logs "+
 			"and out of a model's context; this endpoint is never exposed as an MCP tool.", ep.ReturnsSecrets)
 		if !ep.Partner() {
-			b.WriteString(" 'withings auth login' is the managed path: it stores tokens in the keyring and prints none.")
+			b.WriteString(" 'wcli auth login' is the managed path: it stores tokens in the keyring and prints none.")
 		}
 	}
 	if ep.Mutating {

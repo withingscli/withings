@@ -1,5 +1,5 @@
-/withings
-/withings.exe
+/wcli
+/wcli.exe
 /dist/
 *.test
 coverage.out

@@ -9,7 +9,7 @@ vulnerability reporting instead:
 <https://github.com/withingscli/withings/security/advisories/new>
 
 Please include a description of the issue and its impact, steps to reproduce,
-and the output of `withings version`. Never include real access tokens,
+and the output of `wcli version`. Never include real access tokens,
 refresh tokens or client secrets in a report.
 
 ## Verifying a release

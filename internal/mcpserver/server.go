@@ -84,7 +84,7 @@ func New(build BuildInfo, opts Options, newClient func() *withingsapi.Client) *m
 		})
 
 	addTool(server, "withings_version",
-		"Report the withings build serving this MCP session (version, commit, build date) and which tool classes it exposes.",
+		"Report the wcli build serving this MCP session (version, commit, build date) and which tool classes it exposes.",
 		inputSchema(nil, false), true,
 		func(context.Context, map[string]string) *mcp.CallToolResult {
 			return jsonResult(struct {
@@ -110,7 +110,7 @@ func addTool(s *mcp.Server, name, desc string, schema map[string]any, readOnly b
 		defer func() {
 			if r := recover(); r != nil {
 				res, err = errorResult(envelope.New(envelope.KindInternal, "panic",
-					fmt.Sprintf("internal error in %s: %v", name, r), "this is a bug in withings; report it")), nil
+					fmt.Sprintf("internal error in %s: %v", name, r), "this is a bug in wcli; report it")), nil
 			}
 		}()
 		in := map[string]string{}

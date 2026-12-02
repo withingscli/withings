@@ -86,35 +86,35 @@ func TestEveryEndpointHasACommand(t *testing.T) {
 		ep := &withingsapi.Endpoints[i]
 		cmd := findCommand(root, []string{ep.Service, ep.Action})
 		if cmd == nil {
-			t.Errorf("no command `withings %s`", ep.Name())
+			t.Errorf("no command `wcli %s`", ep.Name())
 			continue
 		}
 		for _, p := range ep.UserParams() {
 			if cmd.Flags().Lookup(flagName(p.Name)) == nil {
-				t.Errorf("withings %s: no flag --%s for parameter %s", ep.Name(), flagName(p.Name), p.Name)
+				t.Errorf("wcli %s: no flag --%s for parameter %s", ep.Name(), flagName(p.Name), p.Name)
 			}
 		}
 		for _, secret := range []string{"signature", "nonce", "client-secret", "client-id"} {
 			if cmd.Flags().Lookup(secret) != nil {
-				t.Errorf("withings %s: credential flag --%s must not exist", ep.Name(), secret)
+				t.Errorf("wcli %s: credential flag --%s must not exist", ep.Name(), secret)
 			}
 		}
 		if cmd.Flags().Lookup("dry-run") == nil {
-			t.Errorf("withings %s: no --dry-run", ep.Name())
+			t.Errorf("wcli %s: no --dry-run", ep.Name())
 		}
 		if (cmd.Flags().Lookup("all") != nil) != ep.Streamable() {
-			t.Errorf("withings %s: --all present=%t, want %t", ep.Name(), cmd.Flags().Lookup("all") != nil, ep.Streamable())
+			t.Errorf("wcli %s: --all present=%t, want %t", ep.Name(), cmd.Flags().Lookup("all") != nil, ep.Streamable())
 		}
 		if ep.Partner() && !strings.Contains(cmd.Short, "[partner]") {
-			t.Errorf("withings %s: partner endpoint not marked in help: %q", ep.Name(), cmd.Short)
+			t.Errorf("wcli %s: partner endpoint not marked in help: %q", ep.Name(), cmd.Short)
 		}
 		if ep.Mutating && !strings.Contains(cmd.Short, "[mutating]") {
-			t.Errorf("withings %s: mutating endpoint not marked in help: %q", ep.Name(), cmd.Short)
+			t.Errorf("wcli %s: mutating endpoint not marked in help: %q", ep.Name(), cmd.Short)
 		}
 	}
 	for _, cu := range withingsapi.CuratedCommands {
 		if findCommand(root, []string{cu.Name}) == nil {
-			t.Errorf("no curated command `withings %s`", cu.Name)
+			t.Errorf("no curated command `wcli %s`", cu.Name)
 		}
 	}
 }
@@ -159,7 +159,7 @@ func TestSchemaManifest(t *testing.T) {
 		t.Error("schema must be one compact JSON line")
 	}
 	s := decodeSchema(t, out)
-	if s.Tool != "withings" || len(s.ExitCodeDocs) != 9 {
+	if s.Tool != "wcli" || len(s.ExitCodeDocs) != 9 {
 		t.Errorf("tool = %q, %d exit code docs", s.Tool, len(s.ExitCodeDocs))
 	}
 	for i, d := range s.ExitCodeDocs {
@@ -329,7 +329,7 @@ func TestNoCredentialsIsACleanAuthError(t *testing.T) {
 		if out != "" {
 			t.Errorf("%v: stdout must hold only the envelope main() prints; got %q", args, out)
 		}
-		if env != nil && !strings.Contains(env.Hint, "withings auth login") {
+		if env != nil && !strings.Contains(env.Hint, "wcli auth login") {
 			t.Errorf("%v: hint = %q", args, env.Hint)
 		}
 	}
@@ -590,7 +590,7 @@ func TestServiceGroupAndWelcomeAreJSON(t *testing.T) {
 		}
 	}
 	if err := json.Unmarshal([]byte(out), &group); err != nil || env != nil || group.Service != "measure" || len(group.Actions) != 5 {
-		t.Errorf("withings measure = %s (%v)", out, env)
+		t.Errorf("wcli measure = %s (%v)", out, env)
 	}
 	out, env, _ = run(t)
 	var welcome struct {
@@ -598,7 +598,7 @@ func TestServiceGroupAndWelcomeAreJSON(t *testing.T) {
 		Authenticated bool
 		NextSteps     []string `json:"next_steps"`
 	}
-	if err := json.Unmarshal([]byte(out), &welcome); err != nil || env != nil || welcome.Tool != "withings" || welcome.Authenticated || len(welcome.NextSteps) == 0 {
+	if err := json.Unmarshal([]byte(out), &welcome); err != nil || env != nil || welcome.Tool != "wcli" || welcome.Authenticated || len(welcome.NextSteps) == 0 {
 		t.Errorf("welcome = %s (%v)", out, env)
 	}
 }

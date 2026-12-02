@@ -33,7 +33,7 @@ func newAuthCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return envelope.New(envelope.KindUsage, "missing_subcommand",
 				"auth requires a subcommand",
-				"run 'withings auth login', 'withings auth status', 'withings auth refresh', or 'withings auth logout'")
+				"run 'wcli auth login', 'wcli auth status', 'wcli auth refresh', or 'wcli auth logout'")
 		},
 	}
 	auth.AddCommand(newAuthLoginCmd(), newAuthStatusCmd(), newAuthRefreshCmd(), newAuthLogoutCmd())
@@ -57,7 +57,7 @@ func newAuthLoginCmd() *cobra.Command {
 	var opts authLoginOpts
 	cmd := &cobra.Command{
 		Use:   "login",
-		Short: "Authorize withings via OAuth2 (browser, pasted redirect, or --code)",
+		Short: "Authorize wcli via OAuth2 (browser, pasted redirect, or --code)",
 		Long: "login runs Withings' OAuth2 authorization-code flow with the client ID and\n" +
 			"secret of an app you register at " + withingsDevPortal + ".\n\n" +
 			"Default (loopback): register " + cliauth.DefaultRedirectURI + " as the app's\n" +
@@ -66,8 +66,8 @@ func newAuthLoginCmd() *cobra.Command {
 			"(development) mode, limited to 10 users — fine for personal use.\n\n" +
 			"Headless: the code in the redirect is valid for only 30 seconds, so either\n" +
 			"  - run login in a terminal and paste the redirected URL when prompted, or\n" +
-			"  - run 'withings auth login --print-url', open the URL, then immediately run\n" +
-			"    'withings auth login --code <redirected-url-or-code>'.\n" +
+			"  - run 'wcli auth login --print-url', open the URL, then immediately run\n" +
+			"    'wcli auth login --code <redirected-url-or-code>'.\n" +
 			"A public https --redirect-uri (Withings' production requirement) always uses\n" +
 			"the paste/--code path, since this process cannot receive that redirect.\n\n" +
 			"The client secret is read from WITHINGS_CLIENT_SECRET or a hidden prompt;\n" +
@@ -100,14 +100,14 @@ func runAuthLogin(cmd *cobra.Command, opts *authLoginOpts) error {
 		if opts.code != "" || opts.printURL || opts.demo {
 			return envelope.New(envelope.KindUsage, "conflicting_flags",
 				"--token-stdin cannot be combined with --code, --print-url or --demo",
-				"pipe a token: printf %s \"$TOKEN\" | withings auth login --token-stdin")
+				"pipe a token: printf %s \"$TOKEN\" | wcli auth login --token-stdin")
 		}
 		return runTokenStdinLogin(store)
 	}
 	if opts.code != "" && opts.printURL {
 		return envelope.New(envelope.KindUsage, "conflicting_flags",
 			"--print-url starts a login and --code finishes one; pass only one",
-			"run 'withings auth login --print-url' first, then 'withings auth login --code <redirected-url>'")
+			"run 'wcli auth login --print-url' first, then 'wcli auth login --code <redirected-url>'")
 	}
 
 	pending, havePending := cliauth.Pending{}, false
@@ -158,16 +158,16 @@ func runAuthLogin(cmd *cobra.Command, opts *authLoginOpts) error {
 		if !isTTY {
 			return envelope.New(envelope.KindUsage, "missing_client_id",
 				"no client ID given and stdin is not a terminal to prompt on",
-				"set WITHINGS_CLIENT_ID and WITHINGS_CLIENT_SECRET (from your app at "+withingsDevPortal+"), then run 'withings auth login' again")
+				"set WITHINGS_CLIENT_ID and WITHINGS_CLIENT_SECRET (from your app at "+withingsDevPortal+"), then run 'wcli auth login' again")
 		}
 		fmt.Fprint(os.Stderr, "Withings client ID: ")
 		line, err := readLine(os.Stdin)
 		if err != nil {
-			return envelope.New(envelope.KindUsage, "read_client_id", err.Error(), "set WITHINGS_CLIENT_ID and run 'withings auth login' again")
+			return envelope.New(envelope.KindUsage, "read_client_id", err.Error(), "set WITHINGS_CLIENT_ID and run 'wcli auth login' again")
 		}
 		opts.clientID = strings.TrimSpace(line)
 		if opts.clientID == "" {
-			return envelope.New(envelope.KindUsage, "empty_client_id", "no client ID entered", "set WITHINGS_CLIENT_ID and run 'withings auth login' again")
+			return envelope.New(envelope.KindUsage, "empty_client_id", "no client ID entered", "set WITHINGS_CLIENT_ID and run 'wcli auth login' again")
 		}
 	}
 
@@ -179,17 +179,17 @@ func runAuthLogin(cmd *cobra.Command, opts *authLoginOpts) error {
 		if !isTTY {
 			return envelope.New(envelope.KindUsage, "missing_client_secret",
 				"no client secret given and stdin is not a terminal to prompt on",
-				"set WITHINGS_CLIENT_SECRET (from your app at "+withingsDevPortal+"), then run 'withings auth login' again")
+				"set WITHINGS_CLIENT_SECRET (from your app at "+withingsDevPortal+"), then run 'wcli auth login' again")
 		}
 		fmt.Fprint(os.Stderr, "Withings client secret (hidden): ")
 		secret, err := term.ReadPassword(int(os.Stdin.Fd()))
 		fmt.Fprintln(os.Stderr)
 		if err != nil {
-			return envelope.New(envelope.KindUsage, "read_client_secret", err.Error(), "set WITHINGS_CLIENT_SECRET and run 'withings auth login' again")
+			return envelope.New(envelope.KindUsage, "read_client_secret", err.Error(), "set WITHINGS_CLIENT_SECRET and run 'wcli auth login' again")
 		}
 		opts.clientSecret = strings.TrimSpace(string(secret))
 		if opts.clientSecret == "" {
-			return envelope.New(envelope.KindUsage, "empty_client_secret", "no client secret entered", "set WITHINGS_CLIENT_SECRET and run 'withings auth login' again")
+			return envelope.New(envelope.KindUsage, "empty_client_secret", "no client secret entered", "set WITHINGS_CLIENT_SECRET and run 'wcli auth login' again")
 		}
 	}
 
@@ -234,7 +234,7 @@ func runAuthLogin(cmd *cobra.Command, opts *authLoginOpts) error {
 		if errors.Is(err, context.DeadlineExceeded) {
 			return envelope.New(envelope.KindAuth, "authorization_timeout",
 				fmt.Sprintf("no authorization redirect arrived within %d seconds", opts.loginTimeout),
-				"the user has to approve access in a browser; run 'withings auth login' again "+
+				"the user has to approve access in a browser; run 'wcli auth login' again "+
 					"(raise --login-timeout for more time, or use --print-url then --code when headless)")
 		}
 	}
@@ -246,7 +246,7 @@ func runAuthLogin(cmd *cobra.Command, opts *authLoginOpts) error {
 	}
 	if err := store.Save(creds); err != nil {
 		return envelope.New(envelope.KindConfig, "credential_save", err.Error(),
-			"run 'withings doctor' to fix the credential store, then 'withings auth login' again")
+			"run 'wcli doctor' to fix the credential store, then 'wcli auth login' again")
 	}
 	cliauth.ClearPending(dir)
 	output.Progressf(os.Stderr, "Authorized. Credentials saved to the %s.", cliauth.BackendLabel(store))
@@ -256,7 +256,7 @@ func runAuthLogin(cmd *cobra.Command, opts *authLoginOpts) error {
 func runPrintURL(dir string, opts *authLoginOpts, redirectURI string, scopes []string) error {
 	state, err := cliauth.NewState()
 	if err != nil {
-		return envelope.New(envelope.KindInternal, "state_generation", err.Error(), "run 'withings auth login --print-url' again")
+		return envelope.New(envelope.KindInternal, "state_generation", err.Error(), "run 'wcli auth login --print-url' again")
 	}
 	p := cliauth.Pending{
 		State: state, ClientID: opts.clientID, RedirectURI: redirectURI,
@@ -264,7 +264,7 @@ func runPrintURL(dir string, opts *authLoginOpts, redirectURI string, scopes []s
 	}
 	if err := cliauth.SavePending(dir, p); err != nil {
 		return envelope.New(envelope.KindConfig, "pending_save", err.Error(),
-			"run 'withings doctor' to check the config directory")
+			"run 'wcli doctor' to check the config directory")
 	}
 	return printResult(map[string]any{
 		"authorize_url":      cliauth.AuthorizeURL(opts.clientID, redirectURI, state, scopes, opts.demo),
@@ -274,12 +274,12 @@ func runPrintURL(dir string, opts *authLoginOpts, redirectURI string, scopes []s
 		"code_valid_seconds": 30,
 		"next": "have the user open authorize_url and approve; their browser is redirected to redirect_uri?code=...&state=... " +
 			"(the page may fail to load — only the URL matters). Within 30 seconds run: " +
-			"withings auth login --code '<that full redirected URL>' (client secret via WITHINGS_CLIENT_SECRET)",
+			"wcli auth login --code '<that full redirected URL>' (client secret via WITHINGS_CLIENT_SECRET)",
 	})
 }
 
 func runTokenStdinLogin(store cliauth.Store) error {
-	const hint = "pipe a token: printf %s \"$TOKEN\" | withings auth login --token-stdin"
+	const hint = "pipe a token: printf %s \"$TOKEN\" | wcli auth login --token-stdin"
 	line, err := readLine(os.Stdin)
 	if err != nil {
 		return envelope.New(envelope.KindUsage, "read_token", err.Error(), hint)
@@ -294,7 +294,7 @@ func runTokenStdinLogin(store cliauth.Store) error {
 		SavedAt:     time.Now(),
 	}
 	if err := store.Save(creds); err != nil {
-		return envelope.New(envelope.KindConfig, "credential_save", err.Error(), "run 'withings doctor'")
+		return envelope.New(envelope.KindConfig, "credential_save", err.Error(), "run 'wcli doctor'")
 	}
 	output.Progressf(os.Stderr, "Stored access token in the %s. It cannot be refreshed; Withings expires it after about 3 hours.", cliauth.BackendLabel(store))
 	return printResult(loginResult(creds, store.Backend()))
@@ -330,7 +330,7 @@ func newAuthStatusCmd() *cobra.Command {
 		Short: "Report whether credentials are stored and how (no secrets, no network)",
 		Long: "status prints {authenticated, method, userid, scopes, expires_at, expired,\n" +
 			"refreshable, demo, backend, env_override}. It never prints a token and never\n" +
-			"calls Withings; use 'withings doctor' to verify the token is accepted.",
+			"calls Withings; use 'wcli doctor' to verify the token is accepted.",
 		Args:        cobra.NoArgs,
 		Annotations: map[string]string{annStdout: "json", annExitCodes: "0", annTool: "withings_auth_status"},
 		RunE:        func(cmd *cobra.Command, args []string) error { return printResult(cliauth.CurrentStatus()) },
@@ -394,7 +394,7 @@ func runAuthLogout(cmd *cobra.Command, noRevoke bool) error {
 			if errors.Is(err, cliauth.ErrNotRevocable) {
 				out["revoke_hint"] = "a raw token cannot be revoked by the CLI; it expires by itself within 3 hours"
 			} else {
-				out["revoke_hint"] = "the grant may still be valid at Withings; to revoke it later run 'withings auth login' and then 'withings auth logout' again"
+				out["revoke_hint"] = "the grant may still be valid at Withings; to revoke it later run 'wcli auth login' and then 'wcli auth logout' again"
 			}
 			output.Progressf(os.Stderr, "warning: could not revoke access at Withings: %s", env.Message)
 		} else {
@@ -404,7 +404,7 @@ func runAuthLogout(cmd *cobra.Command, noRevoke bool) error {
 
 	err := store.Delete()
 	if err != nil && !errors.Is(err, cliauth.ErrNotFound) {
-		return envelope.New(envelope.KindConfig, "credential_delete", err.Error(), "run 'withings doctor'")
+		return envelope.New(envelope.KindConfig, "credential_delete", err.Error(), "run 'wcli doctor'")
 	}
 	cliauth.ClearPending(dir)
 	cliauth.RemoveRefreshLock(dir)

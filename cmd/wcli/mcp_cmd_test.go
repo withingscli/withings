@@ -34,7 +34,7 @@ func TestOrdinaryEndsOfAnMCPSessionAreCleanShutdowns(t *testing.T) {
 func TestBareMCPCommandListsItsSubcommandAsJSON(t *testing.T) {
 	isolate(t)
 	out, env, _ := run(t, "mcp")
-	if env != nil || !strings.Contains(out, `"withings mcp serve"`) {
+	if env != nil || !strings.Contains(out, `"wcli mcp serve"`) {
 		t.Fatalf("mcp = %s (%v)", out, env)
 	}
 	oneJSONLine(t, "mcp", out)

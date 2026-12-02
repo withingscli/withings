@@ -7,7 +7,7 @@ import (
 	"github.com/withingscli/withings/internal/envelope"
 )
 
-const loginHint = "run 'withings auth login' to re-authorize"
+const loginHint = "run 'wcli auth login' to re-authorize"
 
 func Envelope(err error) *envelope.Error {
 	if err == nil {
@@ -20,46 +20,46 @@ func Envelope(err error) *envelope.Error {
 	case errors.Is(err, ErrNotFound):
 		return envelope.New(envelope.KindAuth, "no_credentials",
 			"no Withings credentials are configured",
-			"run 'withings auth login', or set "+EnvToken+" to an access token")
+			"run 'wcli auth login', or set "+EnvToken+" to an access token")
 	case errors.Is(err, ErrNoRefreshToken):
 		return envelope.New(envelope.KindAuth, "not_refreshable",
 			"the stored credentials have no refresh token (a raw token was stored with --token-stdin)",
-			"run 'withings auth login' to authorize with OAuth2 and get a refreshable grant")
+			"run 'wcli auth login' to authorize with OAuth2 and get a refreshable grant")
 	case errors.Is(err, ErrStateMismatch):
 		return envelope.New(envelope.KindAuth, "state_mismatch", err.Error(),
-			"run 'withings auth login' again and paste the redirect from that same attempt")
+			"run 'wcli auth login' again and paste the redirect from that same attempt")
 	case errors.Is(err, errAuthorizeDenied):
 		return envelope.New(envelope.KindAuth, "authorization_denied", err.Error(),
-			"the user declined the Withings consent screen; run 'withings auth login' once they are ready to approve")
+			"the user declined the Withings consent screen; run 'wcli auth login' once they are ready to approve")
 	case errors.Is(err, ErrNoCode):
 		return envelope.New(envelope.KindUsage, "no_authorization_code", err.Error(),
-			"run 'withings auth login' and paste the full redirected URL, or pass it with --code")
+			"run 'wcli auth login' and paste the full redirected URL, or pass it with --code")
 	case errors.Is(err, ErrNotRevocable):
 		return envelope.New(envelope.KindAuth, "not_revocable", err.Error(),
-			"run 'withings auth logout --no-revoke' to just delete the local credentials")
+			"run 'wcli auth logout --no-revoke' to just delete the local credentials")
 	case errors.Is(err, context.DeadlineExceeded):
 		return envelope.New(envelope.KindNetwork, "timeout", "timed out talking to Withings",
-			"retry; run 'withings doctor' if it keeps happening")
+			"retry; run 'wcli doctor' if it keeps happening")
 	case errors.Is(err, context.Canceled):
 		return envelope.New(envelope.KindNetwork, "canceled", "the operation was canceled", "run the command again")
 	}
 	if e, ok := errors.AsType[*ListenError](err); ok {
 		return envelope.New(envelope.KindConfig, "callback_listen_failed", e.Error(),
 			"free that port, or register a different loopback Callback URL on the Withings app and pass it: "+
-				"'withings auth login --redirect-uri http://localhost:PORT/callback'")
+				"'wcli auth login --redirect-uri http://localhost:PORT/callback'")
 	}
 	if e, ok := errors.AsType[*SaveError](err); ok {
 		return envelope.New(envelope.KindConfig, "credential_save", e.Error(),
-			"run 'withings doctor' to fix the credential store, then 'withings auth login'")
+			"run 'wcli doctor' to fix the credential store, then 'wcli auth login'")
 	}
 	if e, ok := errors.AsType[*NetError](err); ok {
 		return envelope.New(envelope.KindNetwork, "oauth_unreachable", e.Error(),
-			"check connectivity with 'withings doctor', then retry")
+			"check connectivity with 'wcli doctor', then retry")
 	}
 	if e, ok := errors.AsType[*APIError](err); ok {
 		return apiEnvelope(e)
 	}
-	return envelope.New(envelope.KindConfig, "credential_store", err.Error(), "run 'withings doctor'")
+	return envelope.New(envelope.KindConfig, "credential_store", err.Error(), "run 'wcli doctor'")
 }
 
 func apiEnvelope(e *APIError) *envelope.Error {
@@ -77,10 +77,10 @@ func apiEnvelope(e *APIError) *envelope.Error {
 	case opExchange:
 		return envelope.New(envelope.KindAuth, "code_exchange_failed", e.Error(),
 			"the code expires 30 seconds after the redirect and works once; check the client id/secret and that "+
-				"--redirect-uri matches the app's Callback URL exactly, then run 'withings auth login' again")
+				"--redirect-uri matches the app's Callback URL exactly, then run 'wcli auth login' again")
 	case opRevoke, opNonce:
 		return envelope.New(envelope.KindAPI, "revoke_failed", e.Error(),
-			"run 'withings auth logout --no-revoke' to delete the local credentials anyway, "+
+			"run 'wcli auth logout --no-revoke' to delete the local credentials anyway, "+
 				"and remove the app's access in the Withings app if needed")
 	}
 	return envelope.New(envelope.KindAPI, "oauth_failed", e.Error(), loginHint)

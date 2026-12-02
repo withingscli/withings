@@ -169,7 +169,7 @@ func (c *Client) once(ctx context.Context, ep *Endpoint, params url.Values, toke
 		if token == "" {
 			if c.Token == nil {
 				return nil, false, envelope.New(envelope.KindAuth, "no_credentials",
-					"no Withings credentials are configured", "run 'withings auth login'")
+					"no Withings credentials are configured", "run 'wcli auth login'")
 			}
 			if token, err = c.Token(ctx); err != nil {
 				return nil, false, err
@@ -178,7 +178,7 @@ func (c *Client) once(ctx context.Context, ep *Endpoint, params url.Values, toke
 	case AuthSignature:
 		if c.ClientCreds == nil {
 			return nil, false, envelope.New(envelope.KindAuth, "no_client_credentials",
-				"no client id/secret are configured for signed calls", "run 'withings auth login'")
+				"no client id/secret are configured for signed calls", "run 'wcli auth login'")
 		}
 		id, secret, cerr := c.ClientCreds(ctx)
 		if cerr != nil {
@@ -268,7 +268,7 @@ func (c *Client) authorizeURL(ctx context.Context, ep *Endpoint, params url.Valu
 		q[k] = v
 	}
 	if c.ClientID == nil {
-		return nil, envelope.New(envelope.KindAuth, "no_client_id", "no client id is configured", "run 'withings auth login'")
+		return nil, envelope.New(envelope.KindAuth, "no_client_id", "no client id is configured", "run 'wcli auth login'")
 	}
 	id, err := c.ClientID(ctx)
 	if err != nil {
@@ -434,7 +434,7 @@ func transportError(err error) *envelope.Error {
 		return envelope.New(envelope.KindNetwork, "canceled", "the request was canceled", "run the command again")
 	}
 	return envelope.New(envelope.KindNetwork, "request_failed", "could not reach Withings: "+err.Error(),
-		"check connectivity with 'withings doctor', then retry with backoff")
+		"check connectivity with 'wcli doctor', then retry with backoff")
 }
 
 func httpError(ep *Endpoint, code int) *envelope.Error {
@@ -452,7 +452,7 @@ func httpError(ep *Endpoint, code int) *envelope.Error {
 }
 
 const (
-	authHint = "run 'withings auth login' to re-authorize; if WITHINGS_TOKEN is set it is invalid or expired (access tokens last 3 hours)"
+	authHint = "run 'wcli auth login' to re-authorize; if WITHINGS_TOKEN is set it is invalid or expired (access tokens last 3 hours)"
 	rateHint = "Withings allows 120 requests/minute per application on the free plan and sends no Retry-After: " +
 		"wait 60 seconds, then retry with exponential backoff"
 	partnerHint = "this is a partner endpoint: it needs a Withings partner/enterprise plan (a signed contract), " +
@@ -529,17 +529,17 @@ func StatusError(ep *Endpoint, mode string, status int, detail string) *envelope
 			reason = "invalid_token"
 		}
 		if mode == AuthSignature {
-			hint = "check the client id/secret ('withings auth login' stores them; WITHINGS_CLIENT_ID/WITHINGS_CLIENT_SECRET override) and the system clock"
+			hint = "check the client id/secret ('wcli auth login' stores them; WITHINGS_CLIENT_ID/WITHINGS_CLIENT_SECRET override) and the system clock"
 		}
 	case "invalid_params":
 		kind, reason, label = envelope.KindUsage, "invalid_params", "invalid params"
 		if r, ok := invalidParamReasons[status]; ok {
 			reason = r
 		}
-		hint = "Withings rejected the parameters; compare them with 'withings schema " + ep.Name() + "'"
+		hint = "Withings rejected the parameters; compare them with 'wcli schema " + ep.Name() + "'"
 		switch {
 		case status == 286:
-			hint = "no subscription matches that callbackurl/appli; list them with 'withings notify list'"
+			hint = "no subscription matches that callbackurl/appli; list them with 'wcli notify list'"
 		case status == 293:
 			hint = "the callback URL must be HTTPS on a domain name, port 443, at most 255 characters, and answer an HTTP HEAD with 2xx"
 		case status == 342 || status == 343 || status == 501:
@@ -555,7 +555,7 @@ func StatusError(ep *Endpoint, mode string, status int, detail string) *envelope
 			if ep.ScopesMode == "any_of" {
 				need = "one of"
 			}
-			hint = fmt.Sprintf("this call needs %s the scopes %s: re-authorize with 'withings auth login --scopes %s' "+
+			hint = fmt.Sprintf("this call needs %s the scopes %s: re-authorize with 'wcli auth login --scopes %s' "+
 				"(the scopes granted now plus the missing one; --scopes replaces the grant, it does not add to it). "+
 				"If the scope is already granted, the data needs a higher Withings API plan",
 				need, strings.Join(ep.Scopes, ", "),

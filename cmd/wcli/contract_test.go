@@ -42,11 +42,11 @@ func TestHelpAndVersionKeepStdoutJSON(t *testing.T) {
 			continue
 		}
 		doc := oneJSONLine(t, strings.Join(args, " "), out)
-		if s, _ := doc["schema"].(string); !strings.HasPrefix(s, "withings schema") {
+		if s, _ := doc["schema"].(string); !strings.HasPrefix(s, "wcli schema") {
 			t.Errorf("%v: help document does not point at the schema: %v", args, doc)
 		}
 	}
-	if doc := oneJSONLine(t, "help measure getmeas", first(run(t, "help", "measure", "getmeas"))); doc["schema"] != "withings schema measure getmeas" {
+	if doc := oneJSONLine(t, "help measure getmeas", first(run(t, "help", "measure", "getmeas"))); doc["schema"] != "wcli schema measure getmeas" {
 		t.Errorf("schema pointer = %v", doc["schema"])
 	}
 

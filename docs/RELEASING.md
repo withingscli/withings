@@ -22,15 +22,15 @@ How a release is cut, what the pipeline does, and why it is set up this way. The
 
 3. `release.yml` runs GoReleaser, which:
    - runs `go mod tidy`;
-   - builds `withings` for darwin, linux and windows on amd64 and arm64 (not windows/arm64), with `CGO_ENABLED=0`, `-trimpath`, and the version, short commit and date linked into `main.version`, `main.commit` and `main.date`;
+   - builds `wcli` for darwin, linux and windows on amd64 and arm64 (not windows/arm64), with `CGO_ENABLED=0`, `-trimpath`, and the version, short commit and date linked into `main.version`, `main.commit` and `main.date`;
    - packs one archive per target (`tar.gz`, `zip` on Windows) containing the binary, `README.md`, `AGENTS.md` and `LICENSE`;
    - writes `checksums.txt` (SHA-256);
    - writes one SPDX SBOM per archive with syft;
    - signs `checksums.txt` with cosign;
    - creates the GitHub release `vX.Y.Z` with notes built from the commit log (commits starting `docs:`, `test:` or `ci:` are left out), marked as a prerelease automatically when the tag has a prerelease suffix;
-   - pushes `Casks/withings.rb` to `withingscli/homebrew-withings`, except for a prerelease (`skip_upload: auto`).
+   - pushes `Casks/wcli.rb` to `withingscli/homebrew-withings`, except for a prerelease (`skip_upload: auto`).
 
-4. Check the release page, then `brew install withingscli/withings/withings` and `withings version`.
+4. Check the release page, then `brew install withingscli/withings/wcli` and `wcli version`.
 
 Release notes come from commit subjects, so the [Conventional Commits](../CONTRIBUTING.md#commit-messages) prefix matters.
 
@@ -71,7 +71,7 @@ The supply-chain extras are off unless `WITHINGS_RELEASE_ATTEST=1`. `release.yml
 
 The tap gets a cask, not a formula: `brews:` formulas are deprecated in GoReleaser v2.
 
-The darwin binaries are not Developer ID signed or notarized; the project has no Apple credentials yet. The cask therefore strips the Gatekeeper quarantine attribute after install (`xattr -dr com.apple.quarantine` on the staged binary, macOS only). Without that step users see "withings is damaged and cannot be opened".
+The darwin binaries are not Developer ID signed or notarized; the project has no Apple credentials yet. The cask therefore strips the Gatekeeper quarantine attribute after install (`xattr -dr com.apple.quarantine` on the staged binary, macOS only). Without that step users see "wcli is damaged and cannot be opened".
 
 When Apple credentials exist, the place for signing and notarization is a `hooks.post` entry on the build in `.goreleaser.yaml` that runs a script per binary. A sketch of that script's contract: `scripts/macos-sign.sh "{{ .Os }}" "{{ .Path }}"`, doing nothing for targets other than darwin and nothing when the credentials are absent. Once it is in place, delete the quarantine-stripping hook from the cask.
 

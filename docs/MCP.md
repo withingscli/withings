@@ -1,39 +1,39 @@
 # MCP server
 
-`withings mcp serve` runs a [Model Context Protocol](https://modelcontextprotocol.io)
+`wcli mcp serve` runs a [Model Context Protocol](https://modelcontextprotocol.io)
 server on stdio, built with the official
 [`modelcontextprotocol/go-sdk`](https://github.com/modelcontextprotocol/go-sdk).
 Its tools are generated from the same endpoint registry
 (`internal/withingsapi/data/endpoints.json`) that generates the
-`withings <service> <action>` commands and the `withings schema` manifest, so
+`wcli <service> <action>` commands and the `wcli schema` manifest, so
 the three cannot drift apart. The tables below were generated from
-`withings schema` and a `tools/list` call against the binary
+`wcli schema` and a `tools/list` call against the binary
 (`0.1.0`); regenerate them the same way, as shown at
 [the bottom of this file](#example-session).
 
 ```sh
-withings mcp serve                          # public, read-only tools
-withings mcp serve --allow-write            # plus public mutating tools
-withings mcp serve --partner                # plus partner read-only tools
-withings mcp serve --allow-write --partner  # every tool there is
+wcli mcp serve                          # public, read-only tools
+wcli mcp serve --allow-write            # plus public mutating tools
+wcli mcp serve --partner                # plus partner read-only tools
+wcli mcp serve --allow-write --partner  # every tool there is
 ```
 
 No flag combination exposes an endpoint whose response contains tokens, a
 client secret or an authorization code; see
 [Endpoints that are never tools](#endpoints-that-are-never-tools).
 
-The server uses the credentials stored by `withings auth login` (or
+The server uses the credentials stored by `wcli auth login` (or
 `WITHINGS_TOKEN`); log in before starting it. stdout belongs to the MCP
 transport. A one-line banner goes to stderr, for example
-`withings MCP server on stdio (allow-write=true, partner=true)`.
+`wcli MCP server on stdio (allow-write=true, partner=true)`.
 
 ## Registering with a client
 
 Claude Code:
 
 ```sh
-claude mcp add withings -- withings mcp serve
-claude mcp add withings-rw -- withings mcp serve --allow-write
+claude mcp add withings -- wcli mcp serve
+claude mcp add withings-rw -- wcli mcp serve --allow-write
 ```
 
 Claude Desktop (`claude_desktop_config.json`):
@@ -42,14 +42,14 @@ Claude Desktop (`claude_desktop_config.json`):
 {
   "mcpServers": {
     "withings": {
-      "command": "withings",
+      "command": "wcli",
       "args": ["mcp", "serve"]
     }
   }
 }
 ```
 
-Any other stdio client: command `withings`, arguments `mcp`, `serve` and the
+Any other stdio client: command `wcli`, arguments `mcp`, `serve` and the
 flags you want. Use the binary's absolute path if the client does not inherit
 your `PATH`. To use the encrypted-file store or a non-default config
 directory, set `WITHINGS_KEYRING_BACKEND` / `WITHINGS_CONFIG_DIR` in the
@@ -86,15 +86,15 @@ tool result:
 
 | Tool | CLI twin | Arguments (`*` = required) |
 |---|---|---|
-| `withings_measures` | `withings measures` | `category`, `end`, `last_update`, `latest`, `offset`, `start`, `types` |
-| `withings_weight` | `withings weight` | `category`, `end`, `last_update`, `latest`, `offset`, `start` |
-| `withings_body` | `withings body` | `category`, `end`, `last_update`, `latest`, `offset`, `start` |
-| `withings_bp` | `withings bp` | `category`, `end`, `last_update`, `latest`, `offset`, `start` |
-| `withings_devices` | `withings devices` | none |
-| `withings_goals` | `withings goals` | none |
-| `withings_whoami` | `withings whoami` | none |
-| `withings_auth_status` | `withings auth status` | none |
-| `withings_version` | `withings version` | none |
+| `withings_measures` | `wcli measures` | `category`, `end`, `last_update`, `latest`, `offset`, `start`, `types` |
+| `withings_weight` | `wcli weight` | `category`, `end`, `last_update`, `latest`, `offset`, `start` |
+| `withings_body` | `wcli body` | `category`, `end`, `last_update`, `latest`, `offset`, `start` |
+| `withings_bp` | `wcli bp` | `category`, `end`, `last_update`, `latest`, `offset`, `start` |
+| `withings_devices` | `wcli devices` | none |
+| `withings_goals` | `wcli goals` | none |
+| `withings_whoami` | `wcli whoami` | none |
+| `withings_auth_status` | `wcli auth status` | none |
+| `withings_version` | `wcli version` | none |
 
 `withings_measures`, `withings_weight`, `withings_body` and `withings_bp`
 return `{measures:[...], count, more, offset, timezone, updatetime, window}`
@@ -112,78 +112,78 @@ endpoint tool takes `dry_run`.
 
 | Tool | CLI twin | Arguments (`*` = required) |
 |---|---|---|
-| `withings_oauth2_authorize2` | `withings oauth2 authorize2` | `dry_run`, `mode`, `redirect_uri`*, `response_type`, `scope`*, `state`* |
-| `withings_signature_getnonce` | `withings signature getnonce` | `dry_run` |
-| `withings_measure_getmeas` | `withings measure getmeas` | `category`, `dry_run`, `enddate`, `lastupdate`, `meastype`, `meastypes`, `offset`, `startdate` |
-| `withings_measure_getactivity` | `withings measure getactivity` | `data_fields`, `dry_run`, `enddateymd`, `lastupdate`, `offset`, `startdateymd` |
-| `withings_measure_getintradayactivity` | `withings measure getintradayactivity` | `data_fields`, `dry_run`, `enddate`, `startdate` |
-| `withings_measure_getworkouts` | `withings measure getworkouts` | `data_fields`, `dry_run`, `enddateymd`, `lastupdate`, `offset`, `startdateymd` |
-| `withings_heart_get` | `withings heart get` | `dry_run`, `signal_token`, `signalid`, `with_filtered`, `with_intervals` |
-| `withings_heart_list` | `withings heart list` | `dry_run`, `enddate`, `offset`, `startdate` |
-| `withings_stetho_get` | `withings stetho get` | `dry_run`, `signalid`* |
-| `withings_stetho_list` | `withings stetho list` | `dry_run`, `enddate`, `offset`, `startdate` |
-| `withings_sleep_get` | `withings sleep get` | `data_fields`, `dry_run`, `enddate`, `meastypes`, `startdate` |
-| `withings_sleep_getsummary` | `withings sleep getsummary` | `data_fields`, `dry_run`, `enddateymd`, `lastupdate`, `offset`, `startdateymd` |
-| `withings_user_getdevice` | `withings user getdevice` | `dry_run` |
-| `withings_user_getgoals` | `withings user getgoals` | `dry_run` |
-| `withings_notify_get` | `withings notify get` | `appli`, `callbackurl`*, `dry_run` |
-| `withings_notify_list` | `withings notify list` | `appli`, `dry_run` |
+| `withings_oauth2_authorize2` | `wcli oauth2 authorize2` | `dry_run`, `mode`, `redirect_uri`*, `response_type`, `scope`*, `state`* |
+| `withings_signature_getnonce` | `wcli signature getnonce` | `dry_run` |
+| `withings_measure_getmeas` | `wcli measure getmeas` | `category`, `dry_run`, `enddate`, `lastupdate`, `meastype`, `meastypes`, `offset`, `startdate` |
+| `withings_measure_getactivity` | `wcli measure getactivity` | `data_fields`, `dry_run`, `enddateymd`, `lastupdate`, `offset`, `startdateymd` |
+| `withings_measure_getintradayactivity` | `wcli measure getintradayactivity` | `data_fields`, `dry_run`, `enddate`, `startdate` |
+| `withings_measure_getworkouts` | `wcli measure getworkouts` | `data_fields`, `dry_run`, `enddateymd`, `lastupdate`, `offset`, `startdateymd` |
+| `withings_heart_get` | `wcli heart get` | `dry_run`, `signal_token`, `signalid`, `with_filtered`, `with_intervals` |
+| `withings_heart_list` | `wcli heart list` | `dry_run`, `enddate`, `offset`, `startdate` |
+| `withings_stetho_get` | `wcli stetho get` | `dry_run`, `signalid`* |
+| `withings_stetho_list` | `wcli stetho list` | `dry_run`, `enddate`, `offset`, `startdate` |
+| `withings_sleep_get` | `wcli sleep get` | `data_fields`, `dry_run`, `enddate`, `meastypes`, `startdate` |
+| `withings_sleep_getsummary` | `wcli sleep getsummary` | `data_fields`, `dry_run`, `enddateymd`, `lastupdate`, `offset`, `startdateymd` |
+| `withings_user_getdevice` | `wcli user getdevice` | `dry_run` |
+| `withings_user_getgoals` | `wcli user getgoals` | `dry_run` |
+| `withings_notify_get` | `wcli notify get` | `appli`, `callbackurl`*, `dry_run` |
+| `withings_notify_list` | `wcli notify list` | `appli`, `dry_run` |
 
 #### Public mutating: `--allow-write` (4)
 
 | Tool | CLI twin | Arguments (`*` = required) |
 |---|---|---|
-| `withings_oauth2_revoke` | `withings oauth2 revoke` | `dry_run`, `userid`* |
-| `withings_notify_revoke` | `withings notify revoke` | `appli`, `callbackurl`*, `dry_run` |
-| `withings_notify_subscribe` | `withings notify subscribe` | `appli`*, `callbackurl`*, `comment`, `dry_run` |
-| `withings_notify_update` | `withings notify update` | `appli`*, `callbackurl`*, `comment`, `dry_run`, `new_appli`, `new_callbackurl` |
+| `withings_oauth2_revoke` | `wcli oauth2 revoke` | `dry_run`, `userid`* |
+| `withings_notify_revoke` | `wcli notify revoke` | `appli`, `callbackurl`*, `dry_run` |
+| `withings_notify_subscribe` | `wcli notify subscribe` | `appli`*, `callbackurl`*, `comment`, `dry_run` |
+| `withings_notify_update` | `wcli notify update` | `appli`*, `callbackurl`*, `comment`, `dry_run`, `new_appli`, `new_callbackurl` |
 
 #### Partner read-only: `--partner` (15)
 
 | Tool | CLI twin | Arguments (`*` = required) |
 |---|---|---|
-| `withings_oauth2_listusers` | `withings oauth2 listusers` | `dry_run`, `offset` |
-| `withings_user_get` | `withings user get` | `dry_run`, `email`, `userid` |
-| `withings_rawdata_get` | `withings rawdata get` | `dry_run`, `enddate`*, `hash_deviceid`*, `offset`, `rawdata_type`*, `startdate`* |
-| `withings_device_getfeatures` | `withings device getfeatures` | `dry_run`, `model`*, `userid`* |
-| `withings_dropshipment_getorderstatus` | `withings dropshipment getorderstatus` | `customer_ref_ids`, `customerid`, `dry_run`, `enrich`, `order_ids` |
-| `withings_order_getdetail` | `withings order getdetail` | `customer_ref_ids`, `customerid`, `dry_run`, `order_ids` |
-| `withings_survey_get` | `withings survey get` | `dry_run`, `lang`, `surveyid`* |
-| `withings_survey_list` | `withings survey list` | `dry_run`, `offset` |
-| `withings_survey_listusers` | `withings survey listusers` | `dry_run`, `surveyid`* |
-| `withings_answers_get` | `withings answers get` | `dry_run`, `enddate`, `startdate`*, `surveyid`, `userid`* |
-| `withings_nudge_get` | `withings nudge get` | `dry_run`, `nudgeid`* |
-| `withings_nudge_list` | `withings nudge list` | `dry_run`, `offset` |
-| `withings_nudgecampaign_get` | `withings nudgecampaign get` | `dry_run`, `nudgecampaignid`* |
-| `withings_nudgecampaign_list` | `withings nudgecampaign list` | `dry_run`, `offset` |
-| `withings_nudgecampaign_listusers` | `withings nudgecampaign listusers` | `dry_run`, `nudgecampaignid`*, `offset` |
+| `withings_oauth2_listusers` | `wcli oauth2 listusers` | `dry_run`, `offset` |
+| `withings_user_get` | `wcli user get` | `dry_run`, `email`, `userid` |
+| `withings_rawdata_get` | `wcli rawdata get` | `dry_run`, `enddate`*, `hash_deviceid`*, `offset`, `rawdata_type`*, `startdate`* |
+| `withings_device_getfeatures` | `wcli device getfeatures` | `dry_run`, `model`*, `userid`* |
+| `withings_dropshipment_getorderstatus` | `wcli dropshipment getorderstatus` | `customer_ref_ids`, `customerid`, `dry_run`, `enrich`, `order_ids` |
+| `withings_order_getdetail` | `wcli order getdetail` | `customer_ref_ids`, `customerid`, `dry_run`, `order_ids` |
+| `withings_survey_get` | `wcli survey get` | `dry_run`, `lang`, `surveyid`* |
+| `withings_survey_list` | `wcli survey list` | `dry_run`, `offset` |
+| `withings_survey_listusers` | `wcli survey listusers` | `dry_run`, `surveyid`* |
+| `withings_answers_get` | `wcli answers get` | `dry_run`, `enddate`, `startdate`*, `surveyid`, `userid`* |
+| `withings_nudge_get` | `wcli nudge get` | `dry_run`, `nudgeid`* |
+| `withings_nudge_list` | `wcli nudge list` | `dry_run`, `offset` |
+| `withings_nudgecampaign_get` | `wcli nudgecampaign get` | `dry_run`, `nudgecampaignid`* |
+| `withings_nudgecampaign_list` | `wcli nudgecampaign list` | `dry_run`, `offset` |
+| `withings_nudgecampaign_listusers` | `wcli nudgecampaign listusers` | `dry_run`, `nudgecampaignid`*, `offset` |
 
 #### Partner mutating: `--allow-write --partner` (22)
 
 | Tool | CLI twin | Arguments (`*` = required) |
 |---|---|---|
-| `withings_measure_confirmuser` | `withings measure confirmuser` | `dry_run`, `grpid`*, `is_confirmed`* |
-| `withings_user_addtorpm` | `withings user addtorpm` | `assistance_onboarding`, `category`, `department`, `dry_run`, `external_ids`, `icdcodeids`, `programid`*, `sms_onboarding`, `userid`* |
-| `withings_user_link` | `withings user link` | `dry_run`, `mac_addresses`* |
-| `withings_user_unlink` | `withings user unlink` | `dry_run`, `mac_address`* |
-| `withings_rawdata_activate` | `withings rawdata activate` | `dry_run`, `enddate`, `hash_deviceid`*, `rawdata_type`* |
-| `withings_rawdata_deactivate` | `withings rawdata deactivate` | `dry_run`, `hash_deviceid`*, `rawdata_type` |
-| `withings_device_disablefeature` | `withings device disablefeature` | `dry_run`, `feature_name`*, `model`*, `userid`* |
-| `withings_device_enablefeature` | `withings device enablefeature` | `dry_run`, `feature_name`*, `model`*, `userid`* |
-| `withings_device_endpartnerprogram` | `withings device endpartnerprogram` | `dry_run`, `mac_address`*, `status`* |
-| `withings_dropshipment_createorder` | `withings dropshipment createorder` | `customerid`, `dry_run`, `order`*, `platformid`, `testmode` |
-| `withings_dropshipment_delete` | `withings dropshipment delete` | `dry_run`, `order_id`* |
-| `withings_dropshipment_update` | `withings dropshipment update` | `dry_run`, `order`*, `order_id`* |
-| `withings_survey_activate` | `withings survey activate` | `dry_run`, `surveyid`*, `userids`* |
-| `withings_survey_deactivate` | `withings survey deactivate` | `dry_run`, `surveyid`*, `userids`* |
-| `withings_nudge_create` | `withings nudge create` | `content`*, `dry_run`, `iconids`*, `model`*, `position` |
-| `withings_nudge_delete` | `withings nudge delete` | `dry_run`, `nudgeid`* |
-| `withings_nudge_update` | `withings nudge update` | `content`, `dry_run`, `iconids`, `model`, `nudgeid`*, `position` |
-| `withings_nudgecampaign_addusers` | `withings nudgecampaign addusers` | `dry_run`, `nudgecampaignid`*, `userids`* |
-| `withings_nudgecampaign_create` | `withings nudgecampaign create` | `dry_run`, `enddate`*, `max_display_count`*, `nudgeid`*, `startdate`* |
-| `withings_nudgecampaign_delete` | `withings nudgecampaign delete` | `dry_run`, `nudgecampaignid`* |
-| `withings_nudgecampaign_removeusers` | `withings nudgecampaign removeusers` | `dry_run`, `nudgecampaignid`*, `userids`* |
-| `withings_nudgecampaign_update` | `withings nudgecampaign update` | `dry_run`, `enddate`, `max_display_count`, `nudgecampaignid`*, `nudgeid`, `startdate` |
+| `withings_measure_confirmuser` | `wcli measure confirmuser` | `dry_run`, `grpid`*, `is_confirmed`* |
+| `withings_user_addtorpm` | `wcli user addtorpm` | `assistance_onboarding`, `category`, `department`, `dry_run`, `external_ids`, `icdcodeids`, `programid`*, `sms_onboarding`, `userid`* |
+| `withings_user_link` | `wcli user link` | `dry_run`, `mac_addresses`* |
+| `withings_user_unlink` | `wcli user unlink` | `dry_run`, `mac_address`* |
+| `withings_rawdata_activate` | `wcli rawdata activate` | `dry_run`, `enddate`, `hash_deviceid`*, `rawdata_type`* |
+| `withings_rawdata_deactivate` | `wcli rawdata deactivate` | `dry_run`, `hash_deviceid`*, `rawdata_type` |
+| `withings_device_disablefeature` | `wcli device disablefeature` | `dry_run`, `feature_name`*, `model`*, `userid`* |
+| `withings_device_enablefeature` | `wcli device enablefeature` | `dry_run`, `feature_name`*, `model`*, `userid`* |
+| `withings_device_endpartnerprogram` | `wcli device endpartnerprogram` | `dry_run`, `mac_address`*, `status`* |
+| `withings_dropshipment_createorder` | `wcli dropshipment createorder` | `customerid`, `dry_run`, `order`*, `platformid`, `testmode` |
+| `withings_dropshipment_delete` | `wcli dropshipment delete` | `dry_run`, `order_id`* |
+| `withings_dropshipment_update` | `wcli dropshipment update` | `dry_run`, `order`*, `order_id`* |
+| `withings_survey_activate` | `wcli survey activate` | `dry_run`, `surveyid`*, `userids`* |
+| `withings_survey_deactivate` | `wcli survey deactivate` | `dry_run`, `surveyid`*, `userids`* |
+| `withings_nudge_create` | `wcli nudge create` | `content`*, `dry_run`, `iconids`*, `model`*, `position` |
+| `withings_nudge_delete` | `wcli nudge delete` | `dry_run`, `nudgeid`* |
+| `withings_nudge_update` | `wcli nudge update` | `content`, `dry_run`, `iconids`, `model`, `nudgeid`*, `position` |
+| `withings_nudgecampaign_addusers` | `wcli nudgecampaign addusers` | `dry_run`, `nudgecampaignid`*, `userids`* |
+| `withings_nudgecampaign_create` | `wcli nudgecampaign create` | `dry_run`, `enddate`*, `max_display_count`*, `nudgeid`*, `startdate`* |
+| `withings_nudgecampaign_delete` | `wcli nudgecampaign delete` | `dry_run`, `nudgecampaignid`* |
+| `withings_nudgecampaign_removeusers` | `wcli nudgecampaign removeusers` | `dry_run`, `nudgecampaignid`*, `userids`* |
+| `withings_nudgecampaign_update` | `wcli nudgecampaign update` | `dry_run`, `enddate`, `max_display_count`, `nudgecampaignid`*, `nudgeid`, `startdate` |
 
 ## Argument conventions
 
@@ -236,7 +236,7 @@ Every tool returns a single `text` content block.
   `isError: true`, so a model can read `kind` and `hint` and correct itself:
 
 ```json
-{"content":[{"type":"text","text":"{\"error\":{\"kind\":\"auth\",\"code\":2,\"reason\":\"no_credentials\",\"message\":\"no Withings credentials are configured\",\"hint\":\"run 'withings auth login', or set WITHINGS_TOKEN to an access token\"}}"}],"isError":true}
+{"content":[{"type":"text","text":"{\"error\":{\"kind\":\"auth\",\"code\":2,\"reason\":\"no_credentials\",\"message\":\"no Withings credentials are configured\",\"hint\":\"run 'wcli auth login', or set WITHINGS_TOKEN to an access token\"}}"}],"isError":true}
 ```
 
 `kind` and `code` mean the same as on the CLI:
@@ -245,9 +245,9 @@ Every tool returns a single `text` content block.
 |------|------|---------|--------------------------|
 | 0 | `ok` | success | continue |
 | 1 | `internal` | internal error (bug) | surface to caller |
-| 2 | `auth` | missing/invalid/expired credentials (Withings status 100-102, 200, 401) | run 'withings auth login'; do not loop |
-| 3 | `usage` | bad flags, values or dates, caught client-side or reported by Withings as invalid params | fix the invocation via 'withings schema' |
-| 4 | `config` | config or keyring problem | run 'withings doctor' |
+| 2 | `auth` | missing/invalid/expired credentials (Withings status 100-102, 200, 401) | run 'wcli auth login'; do not loop |
+| 3 | `usage` | bad flags, values or dates, caught client-side or reported by Withings as invalid params | fix the invocation via 'wcli schema' |
+| 4 | `config` | config or keyring problem | run 'wcli doctor' |
 | 5 | `api` | Withings failed or refused the request for another reason (not implemented, bad state, generic error) | inspect .error.reason and .error.status |
 | 6 | `network` | network failure or timeout reaching Withings (including status 522) | retry with backoff |
 | 7 | `ratelimit` | rate limited (Withings status 601; 120 requests/minute per app on the free plan) | wait 60 seconds, then retry with backoff |
@@ -270,12 +270,12 @@ included:
 
 | CLI command | Returns | Audience |
 |---|---|---|
-| `withings oauth2 createclient` | a client secret | partner |
-| `withings oauth2 getdemoaccess` | access and refresh tokens | public |
-| `withings oauth2 recoverauthorizationcode` | an authorization code | partner |
-| `withings oauth2 requesttoken` | access and refresh tokens | public |
-| `withings user activate` | an authorization code | partner |
-| `withings dropshipment createuserorder` | an authorization code | partner |
+| `wcli oauth2 createclient` | a client secret | partner |
+| `wcli oauth2 getdemoaccess` | access and refresh tokens | public |
+| `wcli oauth2 recoverauthorizationcode` | an authorization code | partner |
+| `wcli oauth2 requesttoken` | access and refresh tokens | public |
+| `wcli user activate` | an authorization code | partner |
+| `wcli dropshipment createuserorder` | an authorization code | partner |
 
 The rule is an attribute of the endpoint registry (`returns_secrets` in
 `internal/withingsapi/data/endpoints.json`), not a list in the server, and
@@ -284,14 +284,14 @@ exposed or if an endpoint whose documented response holds a token, secret or
 code is left unmarked. Calling one of them is the same protocol error as any
 other unknown tool.
 
-They remain CLI commands (`withings schema` reports `"returns_secrets": true`
+They remain CLI commands (`wcli schema` reports `"returns_secrets": true`
 and no `mcp_tool` for them, and their help carries a warning). A model does
-not need any of them to read data: `withings auth login` on the command line
+not need any of them to read data: `wcli auth login` on the command line
 is the managed way to obtain and store tokens, and it prints none.
 
 ## Example session
 
-Raw JSON-RPC piped at `withings mcp serve`, as a client library would send it
+Raw JSON-RPC piped at `wcli mcp serve`, as a client library would send it
 over stdio:
 
 ```json

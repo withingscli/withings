@@ -70,7 +70,7 @@ func TestForceRefreshRejectedByWithingsAsksForANewLoginAndKeepsTheStoredToken(t 
 	f.token = func(url.Values) (int, any, string) { return 401, nil, "invalid refresh_token" }
 	_, err := ForceRefresh(context.Background(), store)
 	env := wantEnvelope(t, err, envelope.KindAuth, "refresh_token_rejected")
-	if !strings.Contains(env.Hint, "withings auth login") {
+	if !strings.Contains(env.Hint, "wcli auth login") {
 		t.Errorf("hint = %q", env.Hint)
 	}
 	if got, _ := store.Load(); got.RefreshToken != "old-refresh" {

@@ -19,7 +19,7 @@ func ClientID() (string, error) {
 	}
 	return "", envelope.New(envelope.KindAuth, "no_client_id",
 		"the authorize URL carries the application's client id, and none is configured",
-		"set "+EnvClientID+", or run 'withings auth login' (it stores the client id)")
+		"set "+EnvClientID+", or run 'wcli auth login' (it stores the client id)")
 }
 
 func ClientCredentials() (clientID, clientSecret string, err error) {
@@ -33,5 +33,5 @@ func ClientCredentials() (clientID, clientSecret string, err error) {
 	}
 	return "", "", envelope.New(envelope.KindAuth, "no_client_credentials",
 		"this endpoint is signed with the application's client id and secret, and none are configured",
-		"run 'withings auth login' (it stores them), or set "+EnvClientID+" and "+EnvClientSecret)
+		"run 'wcli auth login' (it stores them), or set "+EnvClientID+" and "+EnvClientSecret)
 }

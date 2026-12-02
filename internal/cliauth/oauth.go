@@ -354,7 +354,7 @@ func Login(ctx context.Context, opts LoginOptions) (Credentials, error) {
 	}
 
 	authURL := AuthorizeURL(opts.ClientID, opts.RedirectURI, state, opts.Scopes, opts.Demo)
-	fmt.Fprintln(stderr, "Open this URL in your browser to authorize withings:")
+	fmt.Fprintln(stderr, "Open this URL in your browser to authorize wcli:")
 	fmt.Fprintln(stderr, "  "+authURL)
 	if opts.OpenBrowser != nil {
 		if err := opts.OpenBrowser(authURL); err != nil {
@@ -430,7 +430,7 @@ func readLine(r io.Reader) (string, error) {
 func writeCallbackPage(w http.ResponseWriter, status int, heading string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
-	fmt.Fprintf(w, "<!doctype html><meta charset=utf-8><title>withings</title>"+
+	fmt.Fprintf(w, "<!doctype html><meta charset=utf-8><title>wcli</title>"+
 		"<body style=\"font-family:system-ui,sans-serif;text-align:center;padding-top:4rem\">"+
 		"<h2>%s</h2><p>You can close this tab and return to your terminal.</p></body>", heading)
 }

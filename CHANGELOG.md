@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-02
+
+### Changed (breaking)
+
+- **The command is now `wcli`, not `withings`.** `wcli` stands for Withings
+  CLI and is shorter to type. Every command keeps its arguments, flags and
+  output: `withings weight --latest` is now `wcli weight --latest`. There is
+  no `withings` alias; scripts and MCP client configs that run `withings`
+  must run `wcli` instead.
+- The Homebrew cask `withings` is replaced by the cask `wcli` in the same
+  tap: `brew uninstall withings`, then
+  `brew install withingscli/withings/wcli`. The Go install path is
+  `go install github.com/withingscli/withings/cmd/wcli@latest`, and release
+  archives are named `wcli_<version>_<os>_<arch>`.
+- The schema manifest and the welcome JSON report `"tool": "wcli"`, and
+  every hint names `wcli` (for example `run 'wcli auth login'`).
+- Unaffected: stored credentials, the config directory (still named
+  `withings`), the keyring entry, every `WITHINGS_*` environment variable,
+  the MCP tool names (`withings_weight`, `withings_measure_getmeas`, ...),
+  the MCP server name `withings`, the `withings-cli` User-Agent, the Go
+  module path and the repository. Nobody has to log in again.
+
 ### Fixed
 
 - `auth logout` no longer leaves an empty `refresh.lock` behind: the config
@@ -121,5 +143,6 @@ the headless `auth login --print-url` / `--code` flow is the fallback.
 - Documentation: README, AGENTS.md, docs/MCP.md, docs/API-COVERAGE.md,
   docs/API-ENDPOINTS.md and docs/DESIGN.md. Built with Go 1.27.4.
 
-[Unreleased]: https://github.com/withingscli/withings/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/withingscli/withings/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/withingscli/withings/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/withingscli/withings/releases/tag/v0.1.0
