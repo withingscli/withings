@@ -71,7 +71,7 @@ release-local: ## Cut a real release of the tag on HEAD from this machine (see d
 	@gh auth token >/dev/null || { echo "gh is not logged in: gh auth login"; exit 1; }
 	@test -z "$$(git status --porcelain)" || { echo "working tree is dirty; commit or stash first"; exit 1; }
 	@git describe --tags --exact-match HEAD >/dev/null 2>&1 || { echo "HEAD is not tagged: git tag -s vX.Y.Z -m vX.Y.Z"; exit 1; }
-	GITHUB_TOKEN=$$(gh auth token) HOMEBREW_TAP_GITHUB_TOKEN=$$(gh auth token) goreleaser release --clean
+	GITHUB_TOKEN=$$(gh auth token) HOMEBREW_TAP_GITHUB_TOKEN=$$(gh auth token) goreleaser release --clean $(if $(filter 1,$(WITHINGS_RELEASE_ATTEST)),,--skip=sign)
 
 .PHONY: clean
 clean: ## Remove build artifacts.

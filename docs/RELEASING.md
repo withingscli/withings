@@ -91,7 +91,7 @@ The target refuses to run unless `goreleaser` is installed, `gh` is logged in, t
 
 Pushing the tag also triggers `release.yml`. Until the `RELEASER_APP_*` secrets exist, that run fails at "Mint tap-push token", before it publishes anything, so it cannot collide with the local release. Once the secrets exist, let CI do the release and do not run `make release-local` for the same tag.
 
-A local release has no SBOMs and no cosign signature unless you export `WITHINGS_RELEASE_ATTEST=1`. That needs syft and cosign installed, and the signature then carries your own identity, not the GitHub Actions one.
+A local release has no SBOMs and no cosign signature unless you export `WITHINGS_RELEASE_ATTEST=1`. Without it the target passes `--skip=sign` to GoReleaser: the gated signer writes no signature file, and uploading that missing file would otherwise fail the release after the draft is created, which is what happened on the first v0.1.0 attempt. That needs syft and cosign installed, and the signature then carries your own identity, not the GitHub Actions one.
 
 ## CI
 
