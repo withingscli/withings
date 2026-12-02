@@ -9,10 +9,6 @@ import (
 
 const loginHint = "run 'withings auth login' to re-authorize"
 
-// Envelope converts any error produced by this package into the CLI's typed
-// error envelope, choosing the kind (and so the exit code) by what the caller
-// can do about it: auth errors need a new login, network/ratelimit/api errors
-// are worth retrying, config errors point at `withings doctor`.
 func Envelope(err error) *envelope.Error {
 	if err == nil {
 		return nil
@@ -45,8 +41,6 @@ func Envelope(err error) *envelope.Error {
 		return envelope.New(envelope.KindNetwork, "timeout", "timed out talking to Withings",
 			"retry; run 'withings doctor' if it keeps happening")
 	case errors.Is(err, context.Canceled):
-		// The same kind data calls report for an interrupt (see
-		// withingsapi.transportError): Ctrl-C is not a bug to report.
 		return envelope.New(envelope.KindNetwork, "canceled", "the operation was canceled", "run the command again")
 	}
 	if e, ok := errors.AsType[*ListenError](err); ok {
@@ -79,9 +73,6 @@ func apiEnvelope(e *APIError) *envelope.Error {
 	}
 	switch e.Op {
 	case opRefresh:
-		// Any definitive rejection of a refresh means the grant is unusable:
-		// the refresh token expired (1 year), was revoked, was superseded by a
-		// rotation that never got saved, or the client secret was regenerated.
 		return envelope.New(envelope.KindAuth, "refresh_token_rejected", e.Error(), loginHint)
 	case opExchange:
 		return envelope.New(envelope.KindAuth, "code_exchange_failed", e.Error(),

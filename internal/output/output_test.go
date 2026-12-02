@@ -7,26 +7,22 @@ import (
 	"testing"
 )
 
-// Unicode code points used to build adversarial test inputs. Built from
-// \uXXXX escapes rather than embedding literal invisible/control characters
-// in the source file, which upsets tooling (e.g. a raw BOM anywhere but byte
-// 0 of a Go source file is a hard compile error).
 const (
-	rlo  = "\u202e" // RIGHT-TO-LEFT OVERRIDE
-	lro  = "\u202d" // LEFT-TO-RIGHT OVERRIDE
-	lre  = "\u202a" // LEFT-TO-RIGHT EMBEDDING
-	lri  = "\u2066" // LEFT-TO-RIGHT ISOLATE
-	rli  = "\u2067" // RIGHT-TO-LEFT ISOLATE
-	fsi  = "\u2068" // FIRST STRONG ISOLATE
-	pdi  = "\u2069" // POP DIRECTIONAL ISOLATE
-	zwsp = "\u200b" // ZERO WIDTH SPACE
-	zwnj = "\u200c" // ZERO WIDTH NON-JOINER
-	zwj  = "\u200d" // ZERO WIDTH JOINER
-	lrm  = "\u200e" // LEFT-TO-RIGHT MARK
-	rlm  = "\u200f" // RIGHT-TO-LEFT MARK
-	bomC = "\ufeff" // BOM / ZERO WIDTH NO-BREAK SPACE
-	nel  = "\u0085" // C1 control (NEXT LINE)
-	csiC = "\u009b" // C1 control (CSI as a bare codepoint, not an escape sequence)
+	rlo  = "\u202e"
+	lro  = "\u202d"
+	lre  = "\u202a"
+	lri  = "\u2066"
+	rli  = "\u2067"
+	fsi  = "\u2068"
+	pdi  = "\u2069"
+	zwsp = "\u200b"
+	zwnj = "\u200c"
+	zwj  = "\u200d"
+	lrm  = "\u200e"
+	rlm  = "\u200f"
+	bomC = "\ufeff"
+	nel  = "\u0085"
+	csiC = "\u009b"
 )
 
 func TestSanitize(t *testing.T) {
@@ -116,8 +112,6 @@ func TestStderrWriteSanitizes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Write: %v", err)
 	}
-	// Write must report the length of the input it was given, not the
-	// sanitized/shorter output, or callers using io.Copy will retry/error.
 	if n != len(input) {
 		t.Errorf("Write returned n=%d, want len(input)=%d", n, len(input))
 	}
@@ -143,7 +137,6 @@ func TestJSON(t *testing.T) {
 	if err := JSON(&buf, map[string]any{"a": 1, "b": "<html>"}); err != nil {
 		t.Fatalf("JSON: %v", err)
 	}
-	// SetEscapeHTML(false) means angle brackets must NOT be escaped.
 	if !strings.Contains(buf.String(), "<html>") {
 		t.Errorf("expected literal <html> unescaped, got %q", buf.String())
 	}
@@ -215,7 +208,6 @@ func TestNDJSONEmitAndSummary(t *testing.T) {
 func TestNDJSONSummaryReflectsEmitError(t *testing.T) {
 	var buf bytes.Buffer
 	nd := NewNDJSON(&buf)
-	// Force an emit error by writing an unmarshalable value (a channel).
 	if err := nd.Emit(make(chan int)); err == nil {
 		t.Fatal("expected Emit of an unmarshalable value to error")
 	}

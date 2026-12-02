@@ -29,7 +29,9 @@ changes.
 - Test names state the behaviour in plain words
   (`TestRefreshPersistsRotatedTokenBeforeUse`), because names are where the
   explanation lives. See rule 2.
-- Coverage must not drop. `make cover` enforces the floor.
+- Coverage must not drop. `make cover` enforces the floor
+  (`COVERAGE_FLOOR` in the `Makefile`, one point under the measured total;
+  raise it when coverage rises, never lower it).
 - In your hand-back, say which tests you wrote first and show the failing
   run, then the passing run.
 
@@ -57,12 +59,15 @@ parses:
   prints.
 
 `go test ./...` fails if any other comment exists
-(`TestRepositoryHasNoComments`). Do not weaken that test or add to its
-allow-list to get a change through.
+(`TestRepositoryHasNoComments` in `internal/repolint`). Do not weaken that
+test or add to its allow-list to get a change through. The reasons that
+comments used to carry live in `docs/DESIGN.md` ("Rationale") and
+`docs/RELEASING.md`; keep them current in the same change as the code.
 
 ## Other rules
 
-- Before handing back: `make check` (vet, gofmt, race tests, comment guard).
+- Before handing back: `make check` (vet, gofmt, race tests with the
+  coverage floor, comment guard).
 - stdout is JSON only. Never print prose to stdout. See `docs/DESIGN.md`.
 - Never let a token, client secret or signature reach stdout, stderr, an
   error message, `--dry-run` output, the schema or an MCP response.

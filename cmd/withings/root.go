@@ -14,40 +14,34 @@ import (
 	"github.com/withingscli/withings/internal/output"
 )
 
-// Annotation keys consumed by the schema generator.
 const (
-	annStdout     = "stdout_format"   // "json" | "json|ndjson(--all)" | ""
-	annExitCodes  = "exit_codes"      // comma-separated ints
-	annAudience   = "audience"        // "public" | "partner"
-	annMutating   = "mutating"        // "true" when the command changes state
-	annAuth       = "auth"            // "bearer" | "client_signature" | "none"
-	annScopes     = "scopes"          // comma-separated OAuth scopes
-	annScopeMode  = "scopes_mode"     // "all" | "any_of"
-	annEndpoint   = "endpoint"        // "<service> <action>" of the registry endpoint behind the command
-	annOneOf      = "one_of"          // JSON: alternative flag groups, one of which is required
-	annTool       = "mcp_tool"        // the MCP tool that is this command's twin, when it has one
-	annDeprecated = "deprecated"      // "true" when Withings has deprecated the endpoint
-	annSecrets    = "returns_secrets" // "true" when stdout carries tokens, a client secret or an authorization code
+	annStdout     = "stdout_format"
+	annExitCodes  = "exit_codes"
+	annAudience   = "audience"
+	annMutating   = "mutating"
+	annAuth       = "auth"
+	annScopes     = "scopes"
+	annScopeMode  = "scopes_mode"
+	annEndpoint   = "endpoint"
+	annOneOf      = "one_of"
+	annTool       = "mcp_tool"
+	annDeprecated = "deprecated"
+	annSecrets    = "returns_secrets"
 )
 
-// Every exit code a command that calls Withings can produce.
 const apiExitCodes = "0,1,2,3,4,5,6,7,8"
 
-// globalOpts are persistent flags shared by every command.
 type globalOpts struct {
 	pretty  bool
-	timeout int    // seconds
-	token   string // explicit access-token override (not recommended; prefer WITHINGS_TOKEN)
-	config  string // config directory override; empty uses the platform default
+	timeout int
+	token   string
+	config  string
 }
 
 var globals globalOpts
 
-// stdout is where results go. Tests swap it.
 var stdout io.Writer = os.Stdout
 
-// stdoutWriter routes what cobra itself prints (--version) to the same stdout
-// as every command result.
 type stdoutWriter struct{}
 
 func (stdoutWriter) Write(p []byte) (int, error) { return stdout.Write(p) }
@@ -62,12 +56,9 @@ func newRootCmd() *cobra.Command {
 			"manifest (`withings schema`).\n\n" +
 			"Decoded commands for everyday data: measures, weight, body, bp, devices, goals, whoami.\n" +
 			"Every Withings service action is also available raw as `withings <service> <action>`.",
-		Version:       version,
-		SilenceUsage:  true,
-		SilenceErrors: true,
-		// --config is applied before any command runs by exporting it as
-		// WITHINGS_CONFIG_DIR, so every cliauth.ConfigDir() caller (including the
-		// MCP server and auth commands) honors it without extra plumbing.
+		Version:           version,
+		SilenceUsage:      true,
+		SilenceErrors:     true,
 		PersistentPreRunE: applyGlobalConfig,
 		RunE:              runWelcome,
 		Annotations:       map[string]string{annStdout: "json", annExitCodes: "0"},
@@ -81,17 +72,11 @@ func newRootCmd() *cobra.Command {
 	root.PersistentFlags().StringVar(&globals.config, "config", "",
 		"config directory holding stored credentials (default: platform config dir)")
 
-	// --version, --help and `help` follow the stdout contract too: one JSON
-	// document on stdout, the human text on stderr.
 	root.SetOut(stdoutWriter{})
 	root.SetVersionTemplate(versionJSON() + "\n")
 	root.SetHelpFunc(helpAsJSON)
 	root.SetHelpCommand(newHelpCmd())
 	root.SetHelpCommandGroupID(groupTool)
-	// `withings completion <shell>` prints a shell script, the one stdout that
-	// is not JSON. It stays for humans who want tab completion but is hidden:
-	// absent from help, from the help JSON and from the schema, so an agent
-	// never meets it.
 	root.CompletionOptions.HiddenDefaultCmd = true
 
 	root.AddGroup(
@@ -115,17 +100,11 @@ const (
 	groupTool     = "tool"
 )
 
-// applyGlobalConfig honors the --config global flag by exporting it as
-// WITHINGS_CONFIG_DIR before the selected command runs, so credential
-// resolution throughout the process (cliauth.ConfigDir) points at the chosen
-// directory.
 func applyGlobalConfig(cmd *cobra.Command, args []string) error {
 	if globals.timeout < 0 {
 		return envelope.New(envelope.KindUsage, "bad_timeout", "--timeout must not be negative",
 			"pass a number of seconds, e.g. --timeout 30 (0 disables the timeout)")
 	}
-	// The endpoint overrides receive credentials; refuse unusable or
-	// cleartext ones before any command can send anything.
 	if err := cliauth.CheckEndpoints(); err != nil {
 		return err
 	}
@@ -142,20 +121,14 @@ func versionInfo() map[string]any {
 	return map[string]any{"version": version, "commit": commit, "date": date}
 }
 
-// versionJSON is what --version prints: the same document as `withings version`.
 func versionJSON() string {
 	b, err := json.Marshal(versionInfo())
 	if err != nil {
 		return "{}"
 	}
-	// The string becomes a text/template; keep it inert.
 	return strings.NewReplacer("{{", "{ {", "}}", "} }").Replace(string(b))
 }
 
-// helpAsJSON serves --help and `withings help`: the usual help text goes to
-// stderr for the human, and stdout gets one JSON document pointing an agent
-// at the schema manifest, which is the machine-readable form of the same
-// information.
 func helpAsJSON(cmd *cobra.Command, _ []string) {
 	text := cmd.Long
 	if text == "" {
@@ -186,8 +159,6 @@ func helpAsJSON(cmd *cobra.Command, _ []string) {
 	_ = printResult(doc)
 }
 
-// newHelpCmd replaces cobra's help command, which prints prose to stdout and
-// exits 0 even for a topic that does not exist.
 func newHelpCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:         "help [command...]",
@@ -205,8 +176,6 @@ func newHelpCmd() *cobra.Command {
 	}
 }
 
-// newVersionCmd emits build metadata as JSON, the agent-readable counterpart to
-// the --version flag's human string.
 func newVersionCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:         "version",
@@ -219,7 +188,6 @@ func newVersionCmd() *cobra.Command {
 	}
 }
 
-// fprintStderrSummary prints the one-line human error summary to stderr.
 func fprintStderrSummary(e *envelope.Error) {
 	output.Progressf(os.Stderr, "error[%s/%s]: %s", e.Kind, e.Reason, e.Message)
 	if e.Hint != "" {
@@ -227,7 +195,6 @@ func fprintStderrSummary(e *envelope.Error) {
 	}
 }
 
-// printResult writes a single JSON document to stdout, honoring --pretty.
 func printResult(v any) error {
 	if globals.pretty {
 		return output.PrettyJSON(stdout, v)
@@ -235,8 +202,6 @@ func printResult(v any) error {
 	return output.JSON(stdout, v)
 }
 
-// runWelcome handles bare `withings`: a machine-readable orientation object on
-// stdout and a short human guide on stderr. This is the onboarding front door.
 func runWelcome(cmd *cobra.Command, args []string) error {
 	authed, method := storedAuthSummary()
 	welcome := map[string]any{

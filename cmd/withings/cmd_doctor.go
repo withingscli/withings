@@ -19,18 +19,10 @@ import (
 	"github.com/withingscli/withings/internal/envelope"
 )
 
-// withingsAPIHost is the single host serving both the OAuth token endpoint and
-// every data endpoint.
 const withingsAPIHost = "wbsapi.withings.net"
 
-// maxClockSkew is how far the local clock may drift from Withings' before
-// doctor flags it. Token expiry is tracked on the local clock and refreshed 60
-// seconds early, and signed requests (logout's revoke) carry a timestamp, so a
-// clock further out than this causes spurious auth failures.
 const maxClockSkew = 60 * time.Second
 
-// doctorCheck is one onboarding diagnostic. Doctor always exits 0 and reports
-// the pass/fail of each check in JSON so an agent can branch on results.
 type doctorCheck struct {
 	Name   string `json:"name"`
 	OK     bool   `json:"ok"`
@@ -71,8 +63,6 @@ func runDoctor(ctx context.Context) error {
 	}
 
 	if present.OK && network.OK {
-		// AccessToken refreshes a due OAuth token first, so this exercises the
-		// same path every data command takes.
 		tok, err := cliauth.AccessToken(ctx)
 		if err != nil {
 			checks = append(checks, tokenResolveFailure(err))
@@ -158,13 +148,8 @@ func checkCredentialsPresent(creds cliauth.Credentials, credErr error, envToken 
 	return c
 }
 
-// checkNetwork proves the Withings API host is reachable. Any HTTP response
-// counts: the point is DNS, TLS and routing, not the status. It also returns
-// the server's Date header and when it was observed, for the clock check.
 func checkNetwork(ctx context.Context) (doctorCheck, time.Time, time.Time) {
 	c := doctorCheck{Name: "network"}
-	// The same base every other command talks to, so an override (a test
-	// server, a US-cloud host) is what gets diagnosed.
 	base := cliauth.APIBase()
 	host := base
 	if u, perr := url.Parse(base); perr == nil && u.Host != "" {
@@ -190,7 +175,6 @@ func checkNetwork(ctx context.Context) (doctorCheck, time.Time, time.Time) {
 	c.OK = true
 	c.Detail = fmt.Sprintf("reached %s (HTTP %d in %s)", host, resp.StatusCode, elapsed.Round(time.Millisecond))
 	serverDate, _ := http.ParseTime(resp.Header.Get("Date"))
-	// The Date header was stamped roughly mid-request.
 	return c, serverDate, start.Add(elapsed / 2)
 }
 
@@ -218,8 +202,6 @@ func checkClockSkew(serverDate, measuredAt time.Time) doctorCheck {
 	return c
 }
 
-// tokenResolveFailure reports why no usable token could be produced (most
-// often a refresh that Withings rejected), reusing the envelope's own hint.
 func tokenResolveFailure(err error) doctorCheck {
 	env := envelope.From(err)
 	return doctorCheck{
@@ -229,9 +211,6 @@ func tokenResolveFailure(err error) doctorCheck {
 	}
 }
 
-// checkTokenValid asks Withings whether it accepts the token, using the
-// cheapest authenticated call (User v2 - Getdevice, scope user.info). Withings
-// answers HTTP 200 with a status field in the body, so the body decides.
 func checkTokenValid(ctx context.Context, token string) doctorCheck {
 	c := doctorCheck{Name: "token_valid"}
 	status, err := withingsStatus(ctx, cliauth.APIBase()+"/v2/user", url.Values{"action": {"getdevice"}}, token)
@@ -295,9 +274,6 @@ func checkVersion() doctorCheck {
 	}
 }
 
-// withingsStatus POSTs an authenticated form to a Withings service and
-// returns the "status" from its response wrapper. It exists so doctor can
-// classify raw statuses that the typed client folds into envelopes.
 func withingsStatus(ctx context.Context, endpoint string, form url.Values, token string) (int, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
 	if err != nil {

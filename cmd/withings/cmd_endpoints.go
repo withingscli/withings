@@ -11,32 +11,23 @@ import (
 	"github.com/withingscli/withings/internal/withingsapi"
 )
 
-// Flag annotation keys: registry facts the schema generator reads back off
-// each generated flag.
 const (
-	flagParam    = "param"     // the Withings parameter name behind the flag
-	flagFormat   = "format"    // datetime | csv | json
-	flagRequired = "required"  // present when the flag must be given
-	flagEnum     = "enum"      // valid values
-	flagEnumDoc  = "enum_desc" // their descriptions, parallel to flagEnum
-	flagEnumOpen = "enum_open" // present when other values are accepted too
+	flagParam    = "param"
+	flagFormat   = "format"
+	flagRequired = "required"
+	flagEnum     = "enum"
+	flagEnumDoc  = "enum_desc"
+	flagEnumOpen = "enum_open"
 )
 
-// maxEnumInHelp is how many enum values a flag's help text spells out; longer
-// lists are in `withings schema`.
 const maxEnumInHelp = 16
 
-// flagName is the CLI spelling of a parameter: data_fields -> data-fields.
 func flagName(param string) string { return strings.ReplaceAll(param, "_", "-") }
 
-// cliOpts are the BuildOpts for commands: parameters are named as flags.
 func cliOpts() withingsapi.BuildOpts {
 	return withingsapi.BuildOpts{Label: func(name string) string { return "--" + flagName(name) }}
 }
 
-// newServiceCmds builds `withings <service> <action>` for every registry
-// endpoint. The registry is the single source of truth: this loop, the MCP
-// tool list and the schema manifest all walk withingsapi.Endpoints.
 func newServiceCmds() []*cobra.Command {
 	var cmds []*cobra.Command
 	for _, service := range withingsapi.Services() {
@@ -69,8 +60,6 @@ func newServiceCmds() []*cobra.Command {
 		if group.Annotations[annAudience] == withingsapi.AudiencePartner {
 			group.Short += " [partner]"
 		}
-		// Bare `withings <service>` lists the actions as JSON rather than
-		// printing help prose, keeping stdout machine-readable.
 		group.RunE = func(cmd *cobra.Command, args []string) error {
 			return printResult(map[string]any{"service": service, "actions": actions})
 		}
@@ -79,8 +68,6 @@ func newServiceCmds() []*cobra.Command {
 	return cmds
 }
 
-// newEndpointCmd builds the raw command for one endpoint: flags from the
-// registry parameters, --dry-run, and --all where the endpoint pages.
 func newEndpointCmd(ep *withingsapi.Endpoint) *cobra.Command {
 	var dryRun, all bool
 	ann := map[string]string{
@@ -97,7 +84,7 @@ func newEndpointCmd(ep *withingsapi.Endpoint) *cobra.Command {
 		ann[annDeprecated] = "true"
 	}
 	if ep.Secret() {
-		ann[annSecrets] = "true" // and no MCP tool: see mcpserver.Options.Exposed
+		ann[annSecrets] = "true"
 	} else {
 		ann[annTool] = ep.ToolName()
 	}
@@ -129,8 +116,6 @@ func newEndpointCmd(ep *withingsapi.Endpoint) *cobra.Command {
 		Args:        cobra.NoArgs,
 		Annotations: ann,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			// Validate and normalize BEFORE resolving credentials, so a bad
-			// invocation is a usage error whether or not the caller is logged in.
 			opts := cliOpts()
 			opts.AllowWideWindow = all
 			opts.WideWindowHint = "or pass --all to fetch the whole window in chunks"
@@ -154,8 +139,6 @@ func newEndpointCmd(ep *withingsapi.Endpoint) *cobra.Command {
 			return printResult(body)
 		},
 	}
-	// A deprecated endpoint is tagged in its title; cobra's Deprecated field is
-	// not used because it prints prose to stdout.
 
 	addParamFlags(cmd, ep.UserParams())
 	f := cmd.Flags()
@@ -182,8 +165,6 @@ func newEndpointCmd(ep *withingsapi.Endpoint) *cobra.Command {
 	return cmd
 }
 
-// addParamFlags registers one flag per parameter, typed by its kind, and
-// records the registry facts as flag annotations for the schema.
 func addParamFlags(cmd *cobra.Command, params []withingsapi.Param) {
 	f := cmd.Flags()
 	for _, p := range params {
@@ -204,8 +185,6 @@ func addParamFlags(cmd *cobra.Command, params []withingsapi.Param) {
 		if p.Required && len(p.Enum) != 1 {
 			help += " (required)"
 		}
-		// pflag reads a back-quoted word in a usage string as the value's
-		// placeholder name; vendor descriptions are full of them.
 		help = strings.ReplaceAll(strings.TrimSpace(help), "`", "'")
 
 		switch kind {
@@ -242,7 +221,6 @@ func itoa(n int) string {
 	return string(b)
 }
 
-// collectParams returns the flags the caller actually set, keyed by parameter name.
 func collectParams(cmd *cobra.Command, params []withingsapi.Param) map[string]string {
 	in := map[string]string{}
 	for _, p := range params {
@@ -253,15 +231,6 @@ func collectParams(cmd *cobra.Command, params []withingsapi.Param) map[string]st
 	return in
 }
 
-// streamAll runs a paginated fetch, emitting one record per NDJSON line and
-// always terminating with a {"type":"summary"} line. A failure partway
-// through is folded into the summary (ok:false plus an "error" envelope)
-// rather than written as a competing stdout artifact: once the NDJSON stream
-// has started, stdout has committed to that shape. The failure is ALSO
-// returned as a stderrOnlyError so the process still exits with the error's
-// mapped code. A failure before the first page (a usage error, or the first
-// request failing) is returned as a normal envelope instead. requests in the
-// summary is the number of calls made, including the one that failed.
 func streamAll(label string, run func(emit func(any) error) (requests int, err error)) error {
 	nd := output.NewNDJSON(stdout)
 	emitted := 0
@@ -270,8 +239,6 @@ func streamAll(label string, run func(emit func(any) error) (requests int, err e
 		runErr   error
 	)
 	func() {
-		// A panic mid-stream must still end the stream with its summary line
-		// rather than a stack trace after half an NDJSON document.
 		defer func() {
 			if r := recover(); r != nil {
 				runErr = panicEnvelope(r)
@@ -282,9 +249,6 @@ func streamAll(label string, run func(emit func(any) error) (requests int, err e
 			return nd.Emit(rec)
 		})
 	}()
-	// requests counts the failed call too, so "nothing emitted and at most one
-	// request" means the first page never arrived: stdout is still empty and
-	// gets the ordinary envelope.
 	if runErr != nil && emitted == 0 && requests <= 1 {
 		return runErr
 	}

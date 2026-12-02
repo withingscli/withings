@@ -1,0 +1,106 @@
+# Releasing withings
+
+How a release is cut, what the pipeline does, and why it is set up this way. The configuration files carry no comments (see [CLAUDE.md](../CLAUDE.md), rule 2); this file is where their reasons live.
+
+| File | Role |
+|------|------|
+| `.goreleaser.yaml` | GoReleaser v2 configuration: builds, archives, checksums, SBOMs, signature, Homebrew cask, GitHub release |
+| `.github/workflows/release.yml` | runs GoReleaser when a `v*` tag is pushed |
+| `.github/workflows/ci.yml` | tests, coverage floor, gofmt, govulncheck and `goreleaser check` on every push to `main` and every pull request |
+| `scripts/cosign-sign.sh` | the signing step, gated by `WITHINGS_RELEASE_ATTEST` |
+| `Makefile` | `release-check`, `snapshot`, `release-local` |
+
+## The normal release
+
+1. Make sure `main` is green and `CHANGELOG.md` has the new version's section.
+2. Tag and push. The tag must be GPG signed, like every commit in this repository.
+
+   ```sh
+   git tag -s v0.2.0 -m "v0.2.0"
+   git push origin main v0.2.0
+   ```
+
+3. `release.yml` runs GoReleaser, which:
+   - runs `go mod tidy`;
+   - builds `withings` for darwin, linux and windows on amd64 and arm64 (not windows/arm64), with `CGO_ENABLED=0`, `-trimpath`, and the version, short commit and date linked into `main.version`, `main.commit` and `main.date`;
+   - packs one archive per target (`tar.gz`, `zip` on Windows) containing the binary, `README.md`, `AGENTS.md` and `LICENSE`;
+   - writes `checksums.txt` (SHA-256);
+   - writes one SPDX SBOM per archive with syft;
+   - signs `checksums.txt` with cosign;
+   - creates the GitHub release `vX.Y.Z` with notes built from the commit log (commits starting `docs:`, `test:` or `ci:` are left out), marked as a prerelease automatically when the tag has a prerelease suffix;
+   - pushes `Casks/withings.rb` to `withingscli/homebrew-withings`, except for a prerelease (`skip_upload: auto`).
+
+4. Check the release page, then `brew install withingscli/withings/withings` and `withings version`.
+
+Release notes come from commit subjects, so the [Conventional Commits](../CONTRIBUTING.md#commit-messages) prefix matters.
+
+## Dry runs
+
+```sh
+make release-check   # goreleaser check: validates .goreleaser.yaml
+make snapshot        # goreleaser release --snapshot --clean: every archive and the cask in dist/, nothing published
+```
+
+Neither needs credentials, syft or cosign. A snapshot is versioned as the next patch release with a `-next` suffix. CI runs `goreleaser check` on every pull request so that a broken release configuration is caught there and not on tag day.
+
+## Secrets and tokens
+
+| Name | Where | Purpose |
+|------|-------|---------|
+| `GITHUB_TOKEN` | provided by Actions | creates the GitHub release in this repository |
+| `RELEASER_APP_ID` | organization secret | id of the organization's releaser GitHub App |
+| `RELEASER_APP_PRIVATE_KEY` | organization secret | that App's private key |
+| `HOMEBREW_TAP_GITHUB_TOKEN` | environment variable for GoReleaser | the token that pushes the cask |
+
+The default Actions token is scoped to this repository only and cannot push to a second one. The workflow therefore mints a short-lived installation token from the releaser GitHub App, limited to `homebrew-withings`, in its "Mint tap-push token" step, and passes it to GoReleaser as `HOMEBREW_TAP_GITHUB_TOKEN`. No personal access tokens are used for automation.
+
+The workflow's permissions are `contents: write`, to create the release, and `id-token: write`, for the keyless cosign signature.
+
+Every action is pinned to a full commit SHA. The version after the SHA (`# v7.0.1`) is the one comment-like thing allowed in a workflow file, because Dependabot reads and rewrites it.
+
+## SBOMs and the cosign signature: `WITHINGS_RELEASE_ATTEST`
+
+The supply-chain extras are off unless `WITHINGS_RELEASE_ATTEST=1`. `release.yml` sets it; a laptop without syft, cosign or a GitHub OIDC identity does not, so snapshots and local releases work without them.
+
+- **SBOMs.** The `sboms` block has a `disable` template that reads the variable. It needs syft on `PATH`, which the workflow installs.
+- **Signature.** Signing is keyless: cosign with GitHub's OIDC identity. Only `checksums.txt` is signed; verifying it transitively verifies every archive. The bundle `checksums.txt.sigstore.json` holds signature and certificate in one file.
+- **Where the gate is.** GoReleaser's `signs` block has no disable switch, so the gate is in `scripts/cosign-sign.sh`, which GoReleaser calls as `cosign-sign.sh <artifact> <signature>`. Without `WITHINGS_RELEASE_ATTEST=1` the script says so and exits 0 without writing anything, and the release simply has no signature. With it, the script runs `cosign sign-blob --yes --bundle=<signature> <artifact>`.
+- **Before GoReleaser v3.** GoReleaser 2.x logs "the signer did not write ..." for an unsigned run and carries on. It announces that v3 will make that an error, so this gate has to be revisited before moving to v3.
+
+## Homebrew cask and macOS Gatekeeper
+
+The tap gets a cask, not a formula: `brews:` formulas are deprecated in GoReleaser v2.
+
+The darwin binaries are not Developer ID signed or notarized; the project has no Apple credentials yet. The cask therefore strips the Gatekeeper quarantine attribute after install (`xattr -dr com.apple.quarantine` on the staged binary, macOS only). Without that step users see "withings is damaged and cannot be opened".
+
+When Apple credentials exist, the place for signing and notarization is a `hooks.post` entry on the build in `.goreleaser.yaml` that runs a script per binary. A sketch of that script's contract: `scripts/macos-sign.sh "{{ .Os }}" "{{ .Path }}"`, doing nothing for targets other than darwin and nothing when the credentials are absent. Once it is in place, delete the quarantine-stripping hook from the cask.
+
+## First release, or releasing from a laptop
+
+`make release-local` cuts a real release of the tag on `HEAD` from a maintainer's machine. It is the path for the very first release, when the organization's `RELEASER_APP_*` secrets do not exist yet, and the fallback when Actions is down.
+
+It publishes the GitHub release and pushes the cask using your own `gh` login for both tokens, so that login needs push access to `withingscli/withings` and `withingscli/homebrew-withings`.
+
+```sh
+git tag -s v0.1.0 -m "v0.1.0"
+git push origin main v0.1.0
+make release-local
+```
+
+The target refuses to run unless `goreleaser` is installed, `gh` is logged in, the working tree is clean and `HEAD` carries a tag.
+
+Pushing the tag also triggers `release.yml`. Until the `RELEASER_APP_*` secrets exist, that run fails at "Mint tap-push token", before it publishes anything, so it cannot collide with the local release. Once the secrets exist, let CI do the release and do not run `make release-local` for the same tag.
+
+A local release has no SBOMs and no cosign signature unless you export `WITHINGS_RELEASE_ATTEST=1`. That needs syft and cosign installed, and the signature then carries your own identity, not the GitHub Actions one.
+
+## CI
+
+`ci.yml` runs on pushes to `main` and on pull requests, and a newer run for the same ref cancels the older one.
+
+- **test**: build, vet and the race test suite on Linux, macOS and Windows. `WITHINGS_KEYRING_BACKEND=file` is set so CI never touches a real keyring; the encrypted-file store is the tested path everywhere. The comment guard runs here as part of `go test ./...`.
+- **cover**: `make cover` on Linux, which fails when total statement coverage is under the floor in the `Makefile`.
+- **fmt**: `gofmt -l .` must print nothing.
+- **vuln**: `govulncheck ./...` at a pinned version.
+- **goreleaser-check**: `goreleaser check` at the pinned GoReleaser version the release uses.
+
+Dependabot proposes Go module and GitHub Actions updates weekly, each ecosystem grouped into one pull request.

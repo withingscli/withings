@@ -178,8 +178,6 @@ func TestBuildParamsRejectsBadInput(t *testing.T) {
 		{"missing one-of", "user", "get", nil, "missing_one_of", "--email | --userid"},
 		{"heart get needs a signal reference", "heart", "get", nil, "missing_one_of", "--signalid | --signal-token"},
 		{"notify update needs a change", "notify", "update", map[string]string{"callbackurl": "https://e.com", "appli": "1"}, "missing_one_of", "--new-callbackurl"},
-		// A window flag next to lastupdate is a conflict naming both flags, not
-		// "half of a start/end pair".
 		{"half a window with lastupdate", "measure", "getactivity", map[string]string{"lastupdate": "1", "startdateymd": "2026-11-01"}, "conflicting_params", "only one of --startdateymd and --lastupdate"},
 		{"end of a window with lastupdate", "sleep", "getsummary", map[string]string{"lastupdate": "1", "enddateymd": "2026-11-01"}, "conflicting_params", "only one of --enddateymd and --lastupdate"},
 		{"conflicting groups", "measure", "getactivity", map[string]string{"lastupdate": "1", "startdateymd": "2026-11-01", "enddateymd": "2026-11-02"}, "conflicting_params", "only one"},
@@ -237,13 +235,12 @@ func TestBuildParamsWideWindowAllowedForChunking(t *testing.T) {
 }
 
 func TestParseTime(t *testing.T) {
-	// 20261101 would otherwise be read as unix seconds (August 1970).
 	for _, bad := range []string{"", "tomorrow", "2026-13-01", "11/01/2026", "-5", "20261101"} {
 		if _, _, err := ParseTime(bad, false); err == nil {
 			t.Errorf("ParseTime(%q) succeeded, want an error", bad)
 		}
 	}
-	for _, secs := range []string{"0", "1793491200", "99999999", "20261301"} { // not calendar dates: plain seconds
+	for _, secs := range []string{"0", "1793491200", "99999999", "20261301"} {
 		if _, _, err := ParseTime(secs, false); err != nil {
 			t.Errorf("ParseTime(%q) = %v, want unix seconds", secs, err)
 		}
@@ -254,10 +251,7 @@ func TestParseTime(t *testing.T) {
 	}
 }
 
-// The default YYYY-MM-DD window is counted in calendar days. Subtracting a
-// 168-hour duration from local midnight crosses the spring daylight-saving
-// change one hour short and yields an eight-day window.
-func TestDefaultYMDWindowAcrossDaylightSaving(t *testing.T) {
+func TestDefaultYMDWindowIsCountedInCalendarDaysAcrossDaylightSaving(t *testing.T) {
 	ny, err := time.LoadLocation("America/New_York")
 	if err != nil {
 		t.Skip("no tzdata: ", err)
@@ -266,7 +260,6 @@ func TestDefaultYMDWindowAcrossDaylightSaving(t *testing.T) {
 	time.Local = ny
 	t.Cleanup(func() { time.Local = orig })
 
-	// US clocks go forward on 2026-03-08; the window ends a week after.
 	now := time.Date(2026, 3, 15, 12, 0, 0, 0, ny)
 	form, err := MustFind("measure", "getactivity").BuildParams(map[string]string{}, BuildOpts{Now: now})
 	if err != nil {

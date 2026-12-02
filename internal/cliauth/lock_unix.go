@@ -8,8 +8,6 @@ import (
 	"syscall"
 )
 
-// tryLockFile takes a non-blocking exclusive flock on path. The kernel drops
-// the lock when the holder exits, so a crashed refresher never wedges others.
 func tryLockFile(path string) (unlock func(), ok bool, err error) {
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {

@@ -13,28 +13,21 @@ import (
 	"github.com/withingscli/withings/internal/envelope"
 )
 
-// Curated is a high-level command built on a registry endpoint: it decodes
-// what the raw endpoint returns (units, exponents, timestamps) so a caller
-// never has to. Like Endpoint, it is the one definition behind a CLI command,
-// its schema entry and its MCP tool.
 type Curated struct {
-	Name     string   // CLI command and, prefixed with withings_, the MCP tool
-	Short    string   // one line
-	Long     string   // what the output looks like
-	Endpoint string   // the registry endpoint it calls ("" when it calls none)
-	Scopes   []string // OAuth scopes needed
-	Params   []Param
-	// Streamable commands page; the CLI adds --all for them.
+	Name       string
+	Short      string
+	Long       string
+	Endpoint   string
+	Scopes     []string
+	Params     []Param
 	Streamable bool
 
 	run    func(ctx context.Context, c *Client, form url.Values, o BuildOpts) (any, error)
 	stream func(ctx context.Context, c *Client, form url.Values, o BuildOpts, emit func(any) error) (int, error)
 }
 
-// ToolName is the MCP tool name.
 func (cu *Curated) ToolName() string { return "withings_" + cu.Name }
 
-// Run executes the command for raw caller input and returns the document to print.
 func (cu *Curated) Run(ctx context.Context, c *Client, in map[string]string, o BuildOpts) (any, error) {
 	form, err := NormalizeParams(cu.Params, in, o)
 	if err != nil {
@@ -43,8 +36,6 @@ func (cu *Curated) Run(ctx context.Context, c *Client, in map[string]string, o B
 	return cu.run(ctx, c, form, o)
 }
 
-// Stream executes a Streamable command across every page, emitting one record
-// at a time, and returns the number of requests made.
 func (cu *Curated) Stream(ctx context.Context, c *Client, in map[string]string, o BuildOpts, emit func(any) error) (int, error) {
 	form, err := NormalizeParams(cu.Params, in, o)
 	if err != nil {
@@ -53,8 +44,6 @@ func (cu *Curated) Stream(ctx context.Context, c *Client, in map[string]string, 
 	return cu.stream(ctx, c, form, o, emit)
 }
 
-// defaultMeasureWindow is how far back the measure commands look when the
-// caller gives no start and no last_update.
 const defaultMeasureWindow = 30 * 24 * time.Hour
 
 func measureParams(withTypes bool) []Param {
@@ -126,18 +115,16 @@ func measuresCommand(name, short string, types []int) Curated {
 	return cu
 }
 
-// MeasuresPage is the document the measure commands print.
 type MeasuresPage struct {
 	Measures   []Measure         `json:"measures"`
 	Count      int               `json:"count"`
 	More       bool              `json:"more"`
-	Offset     any               `json:"offset"` // pass as offset for the next page when more is true
+	Offset     any               `json:"offset"`
 	Timezone   string            `json:"timezone,omitempty"`
 	UpdateTime string            `json:"updatetime,omitempty"`
 	Window     map[string]string `json:"window"`
 }
 
-// measuresRequest maps the curated parameters onto `measure getmeas`.
 func measuresRequest(form url.Values, o BuildOpts, fixedTypes []int) (url.Values, map[string]string, error) {
 	in := map[string]string{}
 	window := map[string]string{}
@@ -235,7 +222,6 @@ func runMeasures(ctx context.Context, c *Client, form url.Values, o BuildOpts, f
 	return page, nil
 }
 
-// measuresHead is the response-level part of a getmeas body.
 type measuresHead struct {
 	Timezone   string `json:"timezone"`
 	UpdateTime int64  `json:"updatetime"`
@@ -250,7 +236,6 @@ func (p *MeasuresPage) setHead(h measuresHead) {
 	}
 }
 
-// measuresPage fetches and decodes one getmeas page.
 func measuresPage(ctx context.Context, c *Client, ep *Endpoint, params url.Values) (measuresHead, []Measure, error) {
 	var head measuresHead
 	body, err := c.Call(ctx, ep, params)
@@ -274,14 +259,11 @@ func measuresPage(ctx context.Context, c *Client, ep *Endpoint, params url.Value
 	return head, out, nil
 }
 
-// walkMeasures follows more/offset across every getmeas page, handing each
-// page's decoded measures to fn. It returns the number of calls made,
-// including one that failed.
 func walkMeasures(ctx context.Context, c *Client, ep *Endpoint, params url.Values, fn func(measuresHead, []Measure) error) (int, error) {
 	pages := 0
 	seen := map[string]bool{params.Get("offset"): true}
 	for {
-		pages++ // the request counts whether or not it succeeds
+		pages++
 		head, ms, err := measuresPage(ctx, c, ep, params)
 		if err != nil {
 			return pages, err
@@ -367,9 +349,6 @@ func runGoals(ctx context.Context, c *Client, _ url.Values, _ BuildOpts) (any, e
 	return map[string]any{"goals": goals}, nil
 }
 
-// runWhoami reports the identity behind the stored credentials. Withings has
-// no profile endpoint for public applications (`user get` is partner-only),
-// so the user id from the token response is all there is; nothing is fetched.
 func runWhoami(context.Context, *Client, url.Values, BuildOpts) (any, error) {
 	st := cliauth.CurrentStatus()
 	if !st.Authenticated {
@@ -386,7 +365,6 @@ func runWhoami(context.Context, *Client, url.Values, BuildOpts) (any, error) {
 	}, nil
 }
 
-// CuratedCommands are the high-level commands, in help order.
 var CuratedCommands = []Curated{
 	measuresCommand("measures", "Measures decoded to one record per value (weight, body composition, blood pressure, ...).", nil),
 	measuresCommand("weight", "Weight history, decoded to kilograms.", WeightTypes),
@@ -409,7 +387,6 @@ var CuratedCommands = []Curated{
 	},
 }
 
-// FindCurated returns the curated command with that name.
 func FindCurated(name string) (*Curated, bool) {
 	for i := range CuratedCommands {
 		if CuratedCommands[i].Name == name {

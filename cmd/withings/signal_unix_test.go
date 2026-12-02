@@ -18,9 +18,6 @@ import (
 	"github.com/withingscli/withings/internal/envelope"
 )
 
-// Ctrl-C in the middle of --all used to kill the process with the NDJSON
-// stream cut off and no summary line. It must cancel the request instead, end
-// the stream with its summary (ok:false) and exit with the error's code.
 func TestInterruptMidStreamEndsWithTheSummary(t *testing.T) {
 	isolate(t)
 	srv := slowSecondPage(t)
@@ -34,8 +31,6 @@ func TestInterruptMidStreamEndsWithTheSummary(t *testing.T) {
 	done := make(chan int, 1)
 	go func() { done <- execute([]string{"measure", "getmeas", "--all"}) }()
 
-	// Wait for the first page's record, i.e. the stream is open and the
-	// second request is hanging, then interrupt ourselves.
 	deadline := time.Now().Add(10 * time.Second)
 	for !strings.Contains(out.String(), "\n") {
 		if time.Now().After(deadline) {
@@ -63,7 +58,6 @@ func TestInterruptMidStreamEndsWithTheSummary(t *testing.T) {
 	}
 }
 
-// syncBuffer is a stdout another goroutine can watch.
 type syncBuffer struct {
 	mu  sync.Mutex
 	buf bytes.Buffer
@@ -81,8 +75,6 @@ func (s *syncBuffer) String() string {
 	return s.buf.String()
 }
 
-// slowSecondPage serves one getmeas page, then holds the next request open
-// until the client gives up.
 func slowSecondPage(t *testing.T) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -98,4 +90,48 @@ func slowSecondPage(t *testing.T) *httptest.Server {
 	}))
 	t.Cleanup(srv.Close)
 	return srv
+}
+
+func TestSIGTERMCancelsAPlainCommandWithTheCanceledEnvelope(t *testing.T) {
+	isolate(t)
+	arrived := make(chan struct{}, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		arrived <- struct{}{}
+		select {
+		case <-r.Context().Done():
+		case <-time.After(20 * time.Second):
+		}
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv(cliauth.EnvAPIBase, srv.URL)
+	t.Setenv(cliauth.EnvToken, "tok")
+
+	out := &syncBuffer{}
+	stdout = out
+	t.Cleanup(func() { stdout = io.Discard })
+
+	done := make(chan int, 1)
+	go func() { done <- execute([]string{"notify", "list"}) }()
+	select {
+	case <-arrived:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the request never reached the server")
+	}
+	if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case code := <-done:
+		if code != envelope.ExitNetwork {
+			t.Errorf("exit code = %d, want %d (network/canceled)", code, envelope.ExitNetwork)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the command did not stop after SIGTERM")
+	}
+	doc := oneJSONLine(t, "SIGTERM", out.String())
+	errObj, _ := doc["error"].(map[string]any)
+	if errObj["kind"] != "network" || errObj["reason"] != "canceled" {
+		t.Errorf("stdout after SIGTERM = %s", out.String())
+	}
 }

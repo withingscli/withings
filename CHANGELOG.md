@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `auth logout` no longer leaves an empty `refresh.lock` behind: the config
+  directory is empty after a logout.
+- `oauth2 authorize2` needs only the client id (`WITHINGS_CLIENT_ID` or the
+  one a login stored). It used to fail with `no_client_credentials` unless a
+  client secret was configured too, although the URL carries no secret.
+  Without a client id the error is now `auth`/`no_client_id`.
+
+### Changed
+
+- The source carries no comments. `TestRepositoryHasNoComments`
+  (`internal/repolint`) fails `go test ./...` for any comment in Go, shell,
+  YAML, JSON or the `Makefile` that a tool does not parse. The rationale the
+  comments held moved to `docs/DESIGN.md` ("Rationale") and the new
+  `docs/RELEASING.md`.
+- `make cover` runs the race test suite with a coverage profile and fails
+  under the floor in the `Makefile` (92.5%; the suite is at 93.5%). It is
+  part of `make check` and runs in CI on Linux.
+- Test coverage rose from 80.1% to 93.5% of statements, mostly in the
+  credential store, the refresh lock, the OAuth error paths, `auth` and
+  `doctor`.
+
 ## [0.1.0] - 2026-12-01
 
 First release.

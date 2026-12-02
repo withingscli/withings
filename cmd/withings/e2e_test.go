@@ -23,12 +23,6 @@ import (
 	"github.com/withingscli/withings/internal/envelope"
 )
 
-// strictWithings is an in-process Withings that behaves like the documented
-// API (docs/API-ENDPOINTS.md) and refuses everything the real one would, plus
-// everything a correct client never sends: an unknown parameter, a repeated
-// parameter, a wrong content type, a query string, a reused nonce, a reused
-// authorization code or a superseded refresh token. Each violation fails the
-// test and is answered with an error status, so the CLI fails as well.
 type strictWithings struct {
 	t   *testing.T
 	srv *httptest.Server
@@ -41,14 +35,14 @@ type strictWithings struct {
 	scope        string
 
 	seq         int
-	code        string // the one outstanding authorization code
-	access      string // the one valid access token
-	refresh     string // the one valid refresh token
+	code        string
+	access      string
+	refresh     string
 	nonces      map[string]bool
 	revoked     bool
-	issued      []string // every secret this server handed out or verified
-	calls       []string // "<path> <action>" in order
-	offsets     []string // the offset of every getmeas call
+	issued      []string
+	calls       []string
+	offsets     []string
 	rejected401 int
 }
 
@@ -83,13 +77,11 @@ func (f *strictWithings) ok(w http.ResponseWriter, body any) {
 	_ = json.NewEncoder(w).Encode(map[string]any{"status": 0, "body": body})
 }
 
-// status answers with a Withings error wrapper (HTTP 200, as the real API).
 func (f *strictWithings) status(w http.ResponseWriter, status int, msg string) {
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"status": status, "body": map[string]any{}, "error": msg})
 }
 
-// violation is a request a correct client never sends.
 func (f *strictWithings) violation(w http.ResponseWriter, format string, args ...any) {
 	f.t.Helper()
 	msg := fmt.Sprintf(format, args...)
@@ -97,8 +89,6 @@ func (f *strictWithings) violation(w http.ResponseWriter, format string, args ..
 	f.status(w, 503, "Invalid Params: "+msg)
 }
 
-// params checks that form holds exactly the required parameters plus any of
-// the optional ones, each exactly once.
 func (f *strictWithings) params(form url.Values, required, optional []string) error {
 	for name, vals := range form {
 		if len(vals) != 1 {
@@ -121,7 +111,7 @@ func (f *strictWithings) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer f.mu.Unlock()
 
 	switch {
-	case r.Method == http.MethodGet && r.URL.Path == "/": // doctor's reachability probe
+	case r.Method == http.MethodGet && r.URL.Path == "/":
 		w.WriteHeader(http.StatusOK)
 		return
 	case r.URL.Path == "/oauth2_user/authorize2":
@@ -163,7 +153,6 @@ func (f *strictWithings) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		return true
 	}
-	// signed verifies client_id + nonce + signature and burns the nonce.
 	signed := func() bool {
 		if r.Header.Get("Authorization") != "" {
 			f.violation(w, "%s: a signed call must not carry a bearer token", call)
@@ -255,7 +244,6 @@ func (f *strictWithings) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		f.offsets = append(f.offsets, form.Get("offset"))
-		// Five weights over three pages; `more` is an integer on this endpoint.
 		group := func(i int) map[string]any {
 			return map[string]any{
 				"grpid": 5000000000 + i, "attrib": 0, "date": 1793491200 + i*86400, "category": 1,
@@ -293,8 +281,6 @@ func (f *strictWithings) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// authorize is the consent screen: it validates the authorize URL and
-// redirects the "browser" back with a single-use code.
 func (f *strictWithings) authorize(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	if err := f.params(q, []string{"response_type", "client_id", "state", "scope", "redirect_uri"}, []string{"mode"}); err != nil {
@@ -337,7 +323,7 @@ func (f *strictWithings) requestToken(w http.ResponseWriter, r *http.Request, fo
 			f.violation(w, "%s: redirect_uri %q differs from the authorize call's %q", call, form.Get("redirect_uri"), f.redirectURI)
 			return
 		}
-		f.code = "" // single use
+		f.code = ""
 	case "refresh_token":
 		if err := f.params(form, []string{"action", "grant_type", "client_id", "client_secret", "refresh_token"}, nil); err != nil {
 			f.violation(w, "%s: %v", call, err)
@@ -351,7 +337,6 @@ func (f *strictWithings) requestToken(w http.ResponseWriter, r *http.Request, fo
 		f.violation(w, "%s: grant_type %q", call, form.Get("grant_type"))
 		return
 	}
-	// Every grant rotates both tokens; the previous pair is dead at once.
 	f.access, f.refresh = f.secret("access"), f.secret("refresh")
 	f.ok(w, map[string]any{
 		"userid": json.Number(f.userID), "access_token": f.access, "refresh_token": f.refresh,
@@ -359,8 +344,6 @@ func (f *strictWithings) requestToken(w http.ResponseWriter, r *http.Request, fo
 	})
 }
 
-// expireAccessToken makes the server forget the access token, as it does
-// three hours after issuing it, without the client knowing.
 func (f *strictWithings) expireAccessToken() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -384,14 +367,6 @@ func (f *strictWithings) count(call string) int {
 	return n
 }
 
-// TestEndToEndLifecycle drives the real command tree, through the same
-// execute() main() calls, against one strict fake Withings for a whole
-// account lifecycle: headless login (--print-url, then --code), a data call,
-// an access token the server has expired (refresh, rotation, retry), a locally
-// expired token (proactive refresh), a paginated --all stream, a signed call,
-// doctor, and logout with revoke. It is the closest thing to a live test this
-// project can run, so every step asserts stdout, the exit code and what
-// reached the server.
 func TestEndToEndLifecycle(t *testing.T) {
 	fake := newStrictWithings(t)
 	dir := t.TempDir()
@@ -403,7 +378,6 @@ func TestEndToEndLifecycle(t *testing.T) {
 	t.Setenv(cliauth.EnvClientID, fake.clientID)
 	t.Setenv(cliauth.EnvClientSecret, fake.clientSecret)
 
-	// Everything the process writes, to prove no secret reaches either stream.
 	var transcript bytes.Buffer
 	errFile, err := os.CreateTemp(t.TempDir(), "stderr")
 	if err != nil {
@@ -413,7 +387,6 @@ func TestEndToEndLifecycle(t *testing.T) {
 	os.Stderr = errFile
 	t.Cleanup(func() { os.Stderr = origStderr; stdout = io.Discard })
 
-	// cli runs one invocation exactly as main() would.
 	cli := func(args ...string) (string, int) {
 		t.Helper()
 		var buf bytes.Buffer
@@ -422,7 +395,6 @@ func TestEndToEndLifecycle(t *testing.T) {
 		transcript.WriteString(buf.String())
 		return buf.String(), code
 	}
-	// doc runs a command that must succeed with exactly one JSON document.
 	doc := func(args ...string) map[string]any {
 		t.Helper()
 		out, code := cli(args...)
@@ -449,7 +421,7 @@ func TestEndToEndLifecycle(t *testing.T) {
 		return c
 	}
 
-	// 1. Logged out: a data command is an auth error and sends nothing.
+	t.Log("step 1: logged out, a data command is an auth error and sends nothing")
 	if out, code := cli("weight"); code != envelope.ExitAuth || !strings.Contains(out, `"reason":"no_credentials"`) {
 		t.Fatalf("logged out: exit %d, %s", code, out)
 	}
@@ -457,13 +429,12 @@ func TestEndToEndLifecycle(t *testing.T) {
 		t.Fatalf("a logged-out command reached the API: %v", calls)
 	}
 
-	// 2. Headless login, step one: print the authorize URL.
+	t.Log("step 2: headless login prints the authorize URL, refuses a forged state, then finishes with the redirected URL")
 	step1 := doc("auth", "login", "--print-url")
 	authURL, _ := step1["authorize_url"].(string)
 	if !strings.HasPrefix(authURL, fake.srv.URL+"/oauth2_user/authorize2?") {
 		t.Fatalf("authorize_url = %q, want it on the overridden authorize host", authURL)
 	}
-	// The "browser": open the URL, approve, and get redirected with a code.
 	browser := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := browser.Get(authURL)
 	if err != nil {
@@ -475,7 +446,6 @@ func TestEndToEndLifecycle(t *testing.T) {
 		t.Fatalf("consent screen answered %d, Location %q", resp.StatusCode, redirected)
 	}
 
-	// A redirect with the wrong state is refused before anything is sent.
 	forged := strings.Replace(redirected, "state=", "state=x", 1)
 	if out, code := cli("auth", "login", "--code", forged); code != envelope.ExitAuth || !strings.Contains(out, `"reason":"state_mismatch"`) {
 		t.Fatalf("forged state: exit %d, %s", code, out)
@@ -484,7 +454,6 @@ func TestEndToEndLifecycle(t *testing.T) {
 		t.Fatalf("a forged redirect reached the token endpoint %d time(s)", n)
 	}
 
-	// Step two: finish with the redirected URL.
 	login := doc("auth", "login", "--code", redirected)
 	if login["stored"] != true || login["refreshable"] != true || login["method"] != "oauth" ||
 		fmt.Sprint(login["userid"]) != fake.userID || login["backend"] != "encrypted-file" {
@@ -494,11 +463,10 @@ func TestEndToEndLifecycle(t *testing.T) {
 	if c := stored(); c.AccessToken != access1 || c.RefreshToken != refresh1 || c.ClientSecret != fake.clientSecret || c.UserID != fake.userID {
 		t.Fatalf("stored credentials do not match what Withings issued")
 	}
-	// From here on the client id and secret come from the store, not the environment.
 	t.Setenv(cliauth.EnvClientID, "")
 	t.Setenv(cliauth.EnvClientSecret, "")
 
-	// 3. A data call with the fresh token.
+	t.Log("step 3: a data call with the fresh token")
 	weight := doc("weight")
 	measures, _ := weight["measures"].([]any)
 	if len(measures) != 2 || weight["more"] != true || fmt.Sprint(weight["offset"]) != "2" {
@@ -510,8 +478,7 @@ func TestEndToEndLifecycle(t *testing.T) {
 		t.Fatalf("decoded measure = %v", first)
 	}
 
-	// 4. The server expires the access token; the client still believes in it.
-	// The call is rejected once, the token refreshed and rotated, the call retried.
+	t.Log("step 4: the server expires the access token; the call is rejected once, the token refreshed and rotated, the call retried")
 	fake.expireAccessToken()
 	if w := doc("weight", "--latest"); fmt.Sprint(w["count"]) != "1" {
 		t.Fatalf("weight --latest after server-side expiry = %v", w)
@@ -527,9 +494,7 @@ func TestEndToEndLifecycle(t *testing.T) {
 		t.Errorf("the server rejected %d calls with 401, want exactly 1", fake.rejected401)
 	}
 
-	// 5. Now the local clock says the token is due: it is refreshed before the
-	// call, the stream uses the new token, and the old refresh token is never
-	// presented again (the fake fails the test if it is).
+	t.Log("step 5: the local clock says the token is due; it is refreshed before the call and the old refresh token is never presented again")
 	c := stored()
 	c.Expiry = time.Now().Add(-time.Minute)
 	if err := cliauth.Open(dir).Save(c); err != nil {
@@ -584,7 +549,7 @@ func TestEndToEndLifecycle(t *testing.T) {
 		t.Errorf("token endpoint called %d times, want 3 (code exchange and two refreshes)", n)
 	}
 
-	// 6. A signed call: the fake recomputes the HMAC and burns the nonce.
+	t.Log("step 6: a signed call; the fake recomputes the HMAC and burns the nonce")
 	demo := doc("oauth2", "getdemoaccess", "--scope-oauth2", "user.info")
 	if demo["access_token"] != "demo-access" {
 		t.Fatalf("getdemoaccess = %v", demo)
@@ -593,7 +558,7 @@ func TestEndToEndLifecycle(t *testing.T) {
 		t.Errorf("getnonce called %d times for one signed call, want 1", n)
 	}
 
-	// 7. status and doctor agree that all is well, and say nothing secret.
+	t.Log("step 7: status and doctor agree that all is well and say nothing secret")
 	if st := doc("auth", "status"); st["authenticated"] != true || st["refreshable"] != true || st["expired"] != false {
 		t.Errorf("auth status = %v", st)
 	}
@@ -601,7 +566,7 @@ func TestEndToEndLifecycle(t *testing.T) {
 		t.Errorf("doctor = %v", d)
 	}
 
-	// 8. Logout revokes at Withings (signed, with a fresh nonce) and wipes the store.
+	t.Log("step 8: logout revokes at Withings with a fresh nonce and wipes the store")
 	logout := doc("auth", "logout")
 	if logout["revoked"] != true || logout["removed"] != true {
 		t.Fatalf("logout = %v", logout)
@@ -622,7 +587,6 @@ func TestEndToEndLifecycle(t *testing.T) {
 		t.Errorf("after logout: exit %d, %s", code, out)
 	}
 
-	// Nothing secret was ever printed, on either stream.
 	os.Stderr = origStderr
 	errFile.Close()
 	stderrBytes, _ := os.ReadFile(errFile.Name())
@@ -632,7 +596,7 @@ func TestEndToEndLifecycle(t *testing.T) {
 	for name, text := range map[string]string{"stdout": transcript.String(), "stderr": string(stderrBytes)} {
 		for _, s := range secrets {
 			if strings.HasPrefix(s, "csrf-") {
-				continue // never stored, never used
+				continue
 			}
 			if strings.Contains(text, s) {
 				t.Errorf("%s contains the secret %q", name, s)

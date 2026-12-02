@@ -8,9 +8,6 @@ import (
 	"github.com/withingscli/withings/internal/withingsapi"
 )
 
-// newCuratedCmds builds the decoded high-level commands (measures, weight,
-// body, bp, devices, goals, whoami) from withingsapi.CuratedCommands, the same
-// definitions the MCP server registers as tools.
 func newCuratedCmds() []*cobra.Command {
 	cmds := make([]*cobra.Command, 0, len(withingsapi.CuratedCommands))
 	for i := range withingsapi.CuratedCommands {

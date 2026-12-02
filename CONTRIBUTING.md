@@ -30,7 +30,7 @@ The binary lands at `./withings`.
 Run what CI runs:
 
 ```sh
-make check      # go vet + gofmt check + go test -race
+make check      # go vet + gofmt check + race tests with the coverage floor and the comment guard
 ```
 
 The tests never touch the network or a real account, but credential tests
@@ -44,6 +44,7 @@ WITHINGS_KEYRING_BACKEND=file go test -race ./...
 Also useful:
 
 ```sh
+make cover      # race tests with a coverage profile; fails under COVERAGE_FLOOR
 make vuln       # govulncheck
 make help       # every target
 ```
@@ -51,7 +52,7 @@ make help       # every target
 A PR should:
 
 - target a single logical change (a feature, a bugfix or a refactor, not a mix)
-- include tests for any behaviour change
+- include tests for any behaviour change, written before the change (see below)
 - pass `make check` locally
 - update the docs when it changes a command, flag, error or MCP tool
 
@@ -139,12 +140,47 @@ footer. Add user-visible changes to `CHANGELOG.md` under `[Unreleased]`.
   the design can be agreed. For a small addition (a flag, a schema field) a PR
   is fine.
 
-## Code style
+## Test first
 
-- Godoc comments on every exported identifier.
-- Comments explain *why*: a non-obvious invariant, a workaround, a quirk of
-  the Withings API. Descriptive names cover the *what*.
-- No dead code, and no TODO comments without an issue link.
+[CLAUDE.md](CLAUDE.md) is the rulebook; this is the short form.
+
+- Write the test for the behaviour you want, run it, and watch it fail for
+  the reason you expect. Then write the least code that makes it pass, and
+  clean up with the tests green.
+- A bug fix starts with a regression test that reproduces the bug.
+- Name tests after the behaviour, in plain words
+  (`TestRefreshPersistsRotatedTokenBeforeUse`). The name is where the
+  explanation lives.
+- Tests never touch the network or a real keyring. The `cliauth` tests swap
+  in go-keyring's in-memory keyring for the whole package; everything else
+  uses `WITHINGS_KEYRING_BACKEND=file` and a temporary config directory.
+- Coverage must not drop. `make cover` fails when total statement coverage is
+  under `COVERAGE_FLOOR` in the `Makefile`. When you raise coverage, raise the
+  floor to one point under the new total. Do not write assertion-free tests
+  to reach a number.
+- In the PR description, say which tests you wrote first and paste the
+  failing run, then the passing run.
+
+## Code style: no comments
+
+- Do not write comments in Go, shell, YAML, JSON, the `Makefile` or Ruby: no
+  doc comments, no line comments, no TODOs, no commented-out code.
+  `TestRepositoryHasNoComments` (in `internal/repolint`, part of
+  `go test ./...`) fails with `file:line` for each one.
+- Say it with names, small functions, named constants and test names. A
+  magic number gets a constant; a step that needed a comment gets a function.
+- The *why* still has to be written down: a non-obvious invariant, a
+  workaround, a quirk of the Withings API. It goes in
+  [docs/DESIGN.md](docs/DESIGN.md) ("Rationale"), in
+  [docs/RELEASING.md](docs/RELEASING.md) for the release pipeline, or in
+  [docs/API-ENDPOINTS.md](docs/API-ENDPOINTS.md) for API facts. Update the
+  docs in the same change as the code.
+- What may still look like a comment is what a tool parses: Go directives
+  (`//go:build`, `//go:embed`, `//go:generate`, `//nolint`, `//lint:ignore`),
+  `// Output:` in example tests, the generated-code marker, shebang lines,
+  the version tag after a pinned action SHA, and `## description` on
+  `Makefile` targets. DESIGN.md lists exactly what the guard accepts.
+- No dead code.
 
 ## Releases
 
@@ -152,6 +188,9 @@ Maintainers push a signed `vX.Y.Z` tag on `main`. The `release.yml` workflow
 runs GoReleaser, which builds the archives, computes checksums, signs them
 with cosign (keyless) and updates the Homebrew cask in
 `withingscli/homebrew-withings`. `make snapshot` is the local dry run.
+[docs/RELEASING.md](docs/RELEASING.md) has the whole pipeline: the secrets it
+needs, the SBOM and signature gate, and how to cut the first release from a
+laptop.
 
 Version numbers follow [Semantic Versioning](https://semver.org/):
 

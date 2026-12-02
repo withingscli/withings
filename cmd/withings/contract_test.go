@@ -12,7 +12,6 @@ import (
 	"github.com/withingscli/withings/internal/envelope"
 )
 
-// oneJSONLine asserts stdout holds exactly one JSON document on one line.
 func oneJSONLine(t *testing.T, label, out string) map[string]any {
 	t.Helper()
 	if strings.Count(out, "\n") != 1 || !strings.HasSuffix(out, "\n") {
@@ -25,8 +24,6 @@ func oneJSONLine(t *testing.T, label, out string) map[string]any {
 	return m
 }
 
-// --help, -h, `help` and --version used to print cobra's prose on stdout,
-// which breaks any caller that parses stdout as JSON.
 func TestHelpAndVersionKeepStdoutJSON(t *testing.T) {
 	isolate(t)
 	origStderr := os.Stderr
@@ -61,7 +58,6 @@ func TestHelpAndVersionKeepStdoutJSON(t *testing.T) {
 		t.Errorf("`version` (%q) and --version (%q) differ", v, out)
 	}
 
-	// An unknown help topic is a usage error, not prose with exit 0.
 	out, env, onStdout := run(t, "help", "frobnicate")
 	if env == nil || env.Kind != envelope.KindUsage || !onStdout || out != "" {
 		t.Errorf("help frobnicate: env = %+v, stdout = %q", env, out)
@@ -70,8 +66,6 @@ func TestHelpAndVersionKeepStdoutJSON(t *testing.T) {
 
 func first(out string, _ *envelope.Error, _ bool) string { return out }
 
-// panicOnce is a stdout that panics on its first write, standing in for any
-// bug that panics while a command runs.
 type panicOnce struct {
 	buf  bytes.Buffer
 	done bool
@@ -85,8 +79,6 @@ func (p *panicOnce) Write(b []byte) (int, error) {
 	return p.buf.Write(b)
 }
 
-// A panic used to print a Go stack trace and exit 2 — the auth exit code —
-// with nothing on stdout.
 func TestPanicBecomesAnInternalEnvelope(t *testing.T) {
 	isolate(t)
 	w := &panicOnce{}
@@ -103,7 +95,6 @@ func TestPanicBecomesAnInternalEnvelope(t *testing.T) {
 	}
 }
 
-// A panic in the middle of --all must still close the NDJSON stream.
 func TestPanicMidStreamStillWritesTheSummary(t *testing.T) {
 	var buf bytes.Buffer
 	stdout = &buf
@@ -123,8 +114,6 @@ func TestPanicMidStreamStillWritesTheSummary(t *testing.T) {
 	}
 }
 
-// An endpoint override that would send credentials in clear text is refused
-// before anything is sent.
 func TestCleartextEndpointOverrideIsRefused(t *testing.T) {
 	isolate(t)
 	t.Setenv(cliauth.EnvToken, "tok")

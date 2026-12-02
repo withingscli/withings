@@ -20,9 +20,6 @@ import (
 	"github.com/withingscli/withings/internal/withingsapi"
 )
 
-// session starts a server with opts and returns a connected client session.
-// Credentials come from the real resolution path (environment / file store in
-// a temp dir), exactly as `withings mcp serve` wires them.
 func session(t *testing.T, opts Options) *mcp.ClientSession {
 	t.Helper()
 	t.Setenv(cliauth.EnvConfigDir, t.TempDir())
@@ -35,6 +32,7 @@ func session(t *testing.T, opts Options) *mcp.ClientSession {
 			return tok.AccessToken, err
 		}
 		c.ClientCreds = func(context.Context) (string, string, error) { return cliauth.ClientCredentials() }
+		c.ClientID = func(context.Context) (string, error) { return cliauth.ClientID() }
 		return c
 	}
 	server := New(BuildInfo{Version: "1.2.3", Commit: "abc", Date: "today"}, opts, newClient)
@@ -95,10 +93,10 @@ func TestToolListPerFlagCombination(t *testing.T) {
 		opts Options
 		want int
 	}{
-		{Options{}, 25},                                // 9 fixed + 16 public read-only endpoints
-		{Options{AllowWrite: true}, 29},                // + 4 public mutating
-		{Options{Partner: true}, 40},                   // + 15 partner read-only
-		{Options{AllowWrite: true, Partner: true}, 66}, // 9 fixed + the 57 endpoints that return no secrets
+		{Options{}, 25},
+		{Options{AllowWrite: true}, 29},
+		{Options{Partner: true}, 40},
+		{Options{AllowWrite: true, Partner: true}, 66},
 	}
 	for _, tc := range cases {
 		t.Run(fmt.Sprintf("write=%t,partner=%t", tc.opts.AllowWrite, tc.opts.Partner), func(t *testing.T) {
@@ -245,7 +243,6 @@ func TestErrorsAreEnvelopesWithIsError(t *testing.T) {
 			t.Errorf("%s %v: envelope = %+v, want %s/%s with a hint", tc.tool, tc.args, env, tc.kind, tc.reason)
 		}
 	}
-	// Parameters are named the MCP way in messages, not as CLI flags.
 	text, _ := call(t, cs, "withings_notify_subscribe", map[string]any{"appli": 1})
 	if env := envelopeOf(t, text); strings.Contains(env.Message, "--") || !strings.Contains(env.Message, "callbackurl") {
 		t.Errorf("message = %q", env.Message)
@@ -281,7 +278,6 @@ func TestToolsCallWithings(t *testing.T) {
 		t.Errorf("request = %s", got)
 	}
 
-	// A raw tool returns Withings' body as-is; a big id passes through exactly.
 	text, isError = call(t, cs, "withings_heart_get", map[string]any{"signalid": json.Number("9007199254740993"), "with_filtered": true})
 	if isError || text != `{"ok":true}` {
 		t.Errorf("withings_heart_get = %s (isError=%t)", text, isError)
@@ -290,13 +286,11 @@ func TestToolsCallWithings(t *testing.T) {
 		t.Errorf("request = %s", got)
 	}
 
-	// A Withings status error keeps its status and the forbidden kind.
 	text, isError = call(t, cs, "withings_devices", nil)
 	if env := envelopeOf(t, text); !isError || env.Kind != envelope.KindForbidden || env.Status != 214 || env.Code != 8 {
 		t.Errorf("withings_devices = %s", text)
 	}
 
-	// dry_run on a mutating tool describes the request and sends nothing.
 	before := hits.Load()
 	text, isError = call(t, cs, "withings_notify_subscribe", map[string]any{"callbackurl": "https://example.com/h", "appli": 1, "dry_run": true})
 	var preview withingsapi.Preview
@@ -323,8 +317,6 @@ func TestDiagnosticTools(t *testing.T) {
 	}
 }
 
-// A panic inside one tool call becomes that call's error envelope; it must
-// not crash the server and with it the whole agent session.
 func TestToolPanicIsAnErrorResult(t *testing.T) {
 	server := New(BuildInfo{Version: "t"}, Options{}, func() *withingsapi.Client { panic("boom") })
 	st, ct := mcp.NewInMemoryTransports()
@@ -341,16 +333,11 @@ func TestToolPanicIsAnErrorResult(t *testing.T) {
 	if env := envelopeOf(t, text); !isError || env.Kind != envelope.KindInternal || env.Reason != "panic" {
 		t.Errorf("result = %s (isError=%t)", text, isError)
 	}
-	// The session is still alive.
 	if text, isError = call(t, cs, "withings_version", nil); isError || !strings.Contains(text, `"version":"t"`) {
 		t.Errorf("after the panic: %s (isError=%t)", text, isError)
 	}
 }
 
-// Tokens, client secrets and authorization codes must never reach a model's
-// context: an endpoint the registry marks returns_secrets is not a tool under
-// any flag combination, and the registry marks every endpoint whose documented
-// response carries one.
 func TestSecretReturningEndpointsAreNeverTools(t *testing.T) {
 	want := []string{
 		"dropshipment createuserorder", "oauth2 createclient", "oauth2 getdemoaccess",
@@ -362,8 +349,6 @@ func TestSecretReturningEndpointsAreNeverTools(t *testing.T) {
 		if ep.Secret() {
 			marked = append(marked, ep.Name())
 		}
-		// The registry attribute is the mechanism; this is the safety net for
-		// an entry somebody forgets to mark.
 		shape := strings.ToLower(ep.ResponseShape)
 		for _, word := range []string{"access_token", "refresh_token", "client_secret", "{code", "password"} {
 			if strings.Contains(shape, word) && !ep.Secret() {
@@ -393,8 +378,6 @@ func TestSecretReturningEndpointsAreNeverTools(t *testing.T) {
 	}
 }
 
-// dry_run is declared on every endpoint tool and works on read-only ones;
-// tools that do not declare an argument reject it instead of ignoring it.
 func TestDeclaredArgumentsAreTheOnlyOnesAccepted(t *testing.T) {
 	cs := session(t, Options{})
 	text, isErr := call(t, cs, "withings_measure_getmeas", map[string]any{"dry_run": true})
@@ -422,8 +405,6 @@ func TestDeclaredArgumentsAreTheOnlyOnesAccepted(t *testing.T) {
 	}
 }
 
-// MCP text is read by a model that has no CLI: descriptions must not point at
-// flags, and JSON text must not be HTML-escaped.
 func TestDescriptionsAndResultsAreMCPNative(t *testing.T) {
 	cs := session(t, Options{AllowWrite: true, Partner: true})
 	flag := regexp.MustCompile(`(^|[\s'"(])--[a-z]`)

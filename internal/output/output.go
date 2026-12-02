@@ -1,9 +1,3 @@
-// Package output enforces the withings CLI's stdout/stderr discipline.
-//
-// stdout carries exactly one thing per invocation: a JSON document, an NDJSON
-// stream ending in a {"type":"summary"} object, or an error envelope. stderr
-// carries human-readable progress, sanitized so it is safe to feed back into
-// a model's context (no ANSI escapes, bidi controls, or zero-width runes).
 package output
 
 import (
@@ -16,14 +10,12 @@ import (
 	"strings"
 )
 
-// JSON writes v to w as a single compact JSON line.
 func JSON(w io.Writer, v any) error {
 	enc := json.NewEncoder(w)
 	enc.SetEscapeHTML(false)
 	return enc.Encode(v)
 }
 
-// PrettyJSON writes v indented, for humans using --pretty.
 func PrettyJSON(w io.Writer, v any) error {
 	enc := json.NewEncoder(w)
 	enc.SetEscapeHTML(false)
@@ -31,8 +23,6 @@ func PrettyJSON(w io.Writer, v any) error {
 	return enc.Encode(v)
 }
 
-// NDJSON streams documents one per line and is closed by a summary object,
-// so callers know the stream ended deliberately rather than truncated.
 type NDJSON struct {
 	w       io.Writer
 	count   int
@@ -41,7 +31,6 @@ type NDJSON struct {
 
 func NewNDJSON(w io.Writer) *NDJSON { return &NDJSON{w: w} }
 
-// Emit writes one document line.
 func (n *NDJSON) Emit(v any) error {
 	if err := JSON(n.w, v); err != nil {
 		n.errored = true
@@ -51,7 +40,6 @@ func (n *NDJSON) Emit(v any) error {
 	return nil
 }
 
-// Summary terminates the stream. extra keys are merged into the summary object.
 func (n *NDJSON) Summary(extra map[string]any) error {
 	s := map[string]any{"type": "summary", "count": n.count, "ok": !n.errored}
 	maps.Copy(s, extra)
@@ -60,8 +48,6 @@ func (n *NDJSON) Summary(extra map[string]any) error {
 
 var ansiRe = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b[@-_]`)
 
-// Sanitize strips ANSI escapes, C0/C1 controls (except \n and \t), bidi
-// overrides, and zero-width characters from s.
 func Sanitize(s string) string {
 	s = ansiRe.ReplaceAllString(s, "")
 	var b strings.Builder
@@ -70,11 +56,7 @@ func Sanitize(s string) string {
 		switch {
 		case r == '\n' || r == '\t':
 			b.WriteRune(r)
-		case r < 0x20 || (r >= 0x7f && r <= 0x9f): // C0/C1 controls
-		case r >= 0x200b && r <= 0x200f: // zero-width + LRM/RLM
-		case r >= 0x202a && r <= 0x202e: // bidi embedding/override
-		case r >= 0x2066 && r <= 0x2069: // bidi isolates
-		case r == 0xfeff: // BOM / zero-width no-break space
+		case isControl(r), isZeroWidthOrDirectionMark(r), isBidiEmbeddingOrOverride(r), isBidiIsolate(r), r == byteOrderMark:
 		default:
 			b.WriteRune(r)
 		}
@@ -82,7 +64,24 @@ func Sanitize(s string) string {
 	return b.String()
 }
 
-// Stderr is a writer that sanitizes everything passing through it.
+const byteOrderMark = 0xfeff
+
+func isControl(r rune) bool {
+	return r < 0x20 || (r >= 0x7f && r <= 0x9f)
+}
+
+func isZeroWidthOrDirectionMark(r rune) bool {
+	return r >= 0x200b && r <= 0x200f
+}
+
+func isBidiEmbeddingOrOverride(r rune) bool {
+	return r >= 0x202a && r <= 0x202e
+}
+
+func isBidiIsolate(r rune) bool {
+	return r >= 0x2066 && r <= 0x2069
+}
+
 type Stderr struct{ W io.Writer }
 
 func (s Stderr) Write(p []byte) (int, error) {
@@ -93,7 +92,6 @@ func (s Stderr) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// Progressf prints a sanitized human progress line to w (normally stderr).
 func Progressf(w io.Writer, format string, args ...any) {
 	fmt.Fprintln(w, Sanitize(fmt.Sprintf(format, args...)))
 }

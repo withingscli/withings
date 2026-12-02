@@ -19,20 +19,14 @@ import (
 	"github.com/withingscli/withings/internal/envelope"
 )
 
-// fakeWithings is an httptest stand-in for wbsapi.withings.net. Each handler
-// receives the parsed form and returns the wrapper status, body and error
-// string Withings would send (always over HTTP 200, as the real API does).
 type fakeWithings struct {
 	t      *testing.T
 	mu     sync.Mutex
 	token  func(form url.Values) (status int, body any, errMsg string)
 	nonce  func(form url.Values) (status int, body any, errMsg string)
-	tokens atomic.Int32 // requests to /v2/oauth2
+	tokens atomic.Int32
 }
 
-// newFakeWithings starts the fake, points the package endpoints at it, and
-// isolates credentials in a temp dir on the encrypted-file backend so no test
-// can reach the network or a real keyring.
 func newFakeWithings(t *testing.T) *fakeWithings {
 	t.Helper()
 	f := &fakeWithings{t: t}
@@ -66,7 +60,7 @@ func newFakeWithings(t *testing.T) *fakeWithings {
 				out["error"] = errMsg
 			}
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(out) // HTTP 200 even for errors
+			_ = json.NewEncoder(w).Encode(out)
 		}
 	}
 	mux.HandleFunc("/v2/oauth2", serve(func() func(url.Values) (int, any, string) {
@@ -192,7 +186,6 @@ func TestExchangeAcceptsStringUserID(t *testing.T) {
 	}
 }
 
-// Withings reports failures as HTTP 200 with a non-zero wrapper status.
 func TestWrappedNonZeroStatusIsAnError(t *testing.T) {
 	f := newFakeWithings(t)
 	f.token = func(url.Values) (int, any, string) { return 503, nil, "Invalid Params: invalid code" }
@@ -237,9 +230,7 @@ func TestTransientStatusesAreNotAuthErrors(t *testing.T) {
 	}
 }
 
-// The rotated refresh token must be on disk by the time the new access token
-// is handed out.
-func TestRefreshRotationIsPersisted(t *testing.T) {
+func TestRefreshPersistsRotatedTokenBeforeUse(t *testing.T) {
 	f := newFakeWithings(t)
 	store := testStore(t)
 	mustSave(t, store, expiredCreds())
@@ -263,7 +254,6 @@ func TestRefreshRotationIsPersisted(t *testing.T) {
 	if tok.AccessToken != "access-2" || tok.Source != "encrypted-file" || tok.UserID != "363" {
 		t.Errorf("Token = %+v", tok)
 	}
-	// Re-open from disk: a fresh process must see the rotated pair.
 	onDisk, err := Open(ConfigDir()).Load()
 	if err != nil {
 		t.Fatalf("Load: %v", err)
@@ -275,7 +265,6 @@ func TestRefreshRotationIsPersisted(t *testing.T) {
 		t.Errorf("persisted expiry %s was not advanced", onDisk.Expiry)
 	}
 
-	// The fresh token is now reused without another network call.
 	f.token = nil
 	if tok2, err := StoredAccessToken(context.Background(), store); err != nil || tok2.AccessToken != "access-2" {
 		t.Errorf("second resolve = %+v, %v; want cached access-2", tok2, err)
@@ -333,7 +322,7 @@ func TestConcurrentResolversRefreshOnce(t *testing.T) {
 		if rt := form.Get("refresh_token"); rt != "old-refresh" {
 			return 401, nil, "refresh token already used: " + rt
 		}
-		time.Sleep(20 * time.Millisecond) // widen the race window
+		time.Sleep(20 * time.Millisecond)
 		return tokenOK("access-2", "refresh-2")
 	}
 
@@ -360,8 +349,6 @@ func TestConcurrentResolversRefreshOnce(t *testing.T) {
 	}
 }
 
-// If the lock fails to exclude another process and Withings rejects our
-// (already rotated) refresh token, the winner's saved credentials are adopted.
 func TestLostRefreshRaceAdoptsTheWinnersCredentials(t *testing.T) {
 	f := newFakeWithings(t)
 	store := testStore(t)
@@ -370,7 +357,7 @@ func TestLostRefreshRaceAdoptsTheWinnersCredentials(t *testing.T) {
 		winner := expiredCreds()
 		winner.AccessToken, winner.RefreshToken = "winner-access", "winner-refresh"
 		winner.Expiry = time.Now().Add(3 * time.Hour)
-		mustSave(t, store, winner) // "another process" rotates mid-flight
+		mustSave(t, store, winner)
 		return 401, nil, "invalid refresh_token"
 	}
 
@@ -387,7 +374,7 @@ func TestForceRefresh(t *testing.T) {
 	f := newFakeWithings(t)
 	store := testStore(t)
 	fresh := expiredCreds()
-	fresh.Expiry = time.Now().Add(2 * time.Hour) // not due
+	fresh.Expiry = time.Now().Add(2 * time.Hour)
 	mustSave(t, store, fresh)
 	f.token = func(url.Values) (int, any, string) { return tokenOK("access-2", "refresh-2") }
 
@@ -402,7 +389,7 @@ func TestForceRefresh(t *testing.T) {
 }
 
 func TestAccessTokenSources(t *testing.T) {
-	newFakeWithings(t) // any network call fails the test
+	newFakeWithings(t)
 	_, err := AccessToken(context.Background())
 	env := wantEnvelope(t, err, envelope.KindAuth, "no_credentials")
 	if !strings.Contains(env.Hint, "'withings auth login'") {
@@ -499,7 +486,6 @@ func TestLoopbackLoginRejectsStateMismatch(t *testing.T) {
 	defer cancel()
 	creds, err := Login(ctx, LoginOptions{
 		ClientID: "cid", ClientSecret: "cs", RedirectURI: redirect, Demo: true,
-		// Stands in for the browser: by the time this runs the listener is up.
 		OpenBrowser: func(authURL string) error {
 			u, _ := url.Parse(authURL)
 			state := u.Query().Get("state")
@@ -532,7 +518,7 @@ func TestLoopbackLoginRejectsStateMismatch(t *testing.T) {
 }
 
 func TestLoopbackLoginTimesOutWithOnlyForgedCallbacks(t *testing.T) {
-	newFakeWithings(t) // an exchange attempt fails the test
+	newFakeWithings(t)
 	redirect := "http://127.0.0.1:" + freePort(t) + "/callback"
 	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancel()
@@ -584,14 +570,12 @@ func TestLoopbackListenFailure(t *testing.T) {
 	wantEnvelope(t, err, envelope.KindConfig, "callback_listen_failed")
 }
 
-// A public https redirect cannot be served locally: the user pastes the URL
-// their browser landed on.
 func TestPastedRedirectLogin(t *testing.T) {
 	const redirect = "https://example.com/withings/callback"
 	for _, tc := range []struct {
 		name   string
 		paste  func(state string) string
-		reason string // "" = success
+		reason string
 		kind   envelope.Kind
 	}{
 		{"full url", func(s string) string { return redirect + "?code=pasted-code&state=" + s + "\n" }, "", ""},
@@ -639,8 +623,6 @@ func TestParseRedirect(t *testing.T) {
 	if _, err := ParseRedirect("http://localhost:8989/callback?code=c&state=other", "expected"); !errors.Is(err, ErrStateMismatch) {
 		t.Errorf("mismatched state: err = %v, want ErrStateMismatch", err)
 	}
-	// State is checked before the error parameter, so a forged denial is a
-	// state mismatch rather than a believable "denied".
 	if _, err := ParseRedirect("http://localhost:8989/callback?error=access_denied&state=other", "expected"); !errors.Is(err, ErrStateMismatch) {
 		t.Errorf("forged denial: err = %v, want ErrStateMismatch", err)
 	}
@@ -657,7 +639,7 @@ func TestLoopbackDetection(t *testing.T) {
 		"http://localhost:8989/callback": true,
 		"http://127.0.0.1:3000/":         true,
 		"http://[::1]:3000/cb":           true,
-		"https://localhost:8989/cb":      false, // we cannot terminate TLS
+		"https://localhost:8989/cb":      false,
 		"https://example.com/cb":         false,
 		"http://example.com/cb":          false,
 	} {
@@ -702,8 +684,6 @@ func TestRevokeSignsWithNonce(t *testing.T) {
 			t.Error("signed requests must not carry the client secret itself")
 		}
 	}
-	// Known-answer check of the HMAC-SHA256 hex signature over "a,b,c".
-	// (value from: printf 'a,b,c' | openssl dgst -sha256 -hmac key)
 	if got, want := sign("key", "a", "b", "c"), "3572e56e8924f5dcd67b9bfb6fcb70bd566303ae34595867aa8bfdcaadc74f6a"; got != want {
 		t.Errorf("sign = %q, want %q", got, want)
 	}

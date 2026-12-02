@@ -18,8 +18,6 @@ import (
 	"github.com/withingscli/withings/internal/withingsapi"
 )
 
-// isolate points the process at an empty credential store and clears every
-// credential override, so a test starts logged out.
 func isolate(t *testing.T) {
 	t.Helper()
 	t.Setenv(cliauth.EnvConfigDir, t.TempDir())
@@ -27,13 +25,9 @@ func isolate(t *testing.T) {
 	t.Setenv(cliauth.EnvToken, "")
 	t.Setenv(cliauth.EnvClientID, "")
 	t.Setenv(cliauth.EnvClientSecret, "")
-	t.Setenv(withingsapi.EnvAPIBase, "http://127.0.0.1:1") // nothing may reach the real API
+	t.Setenv(withingsapi.EnvAPIBase, "http://127.0.0.1:1")
 }
 
-// run executes the CLI in-process the way main() does and returns what it
-// wrote to stdout plus the error envelope main() would exit with (nil on
-// success). onStdout reports whether main() would also print that envelope to
-// stdout (false for the NDJSON/MCP stderr-only case).
 func run(t *testing.T, args ...string) (out string, env *envelope.Error, onStdout bool) {
 	t.Helper()
 	var buf bytes.Buffer
@@ -52,7 +46,6 @@ func run(t *testing.T, args ...string) (out string, env *envelope.Error, onStdou
 	return buf.String(), envelope.From(classifyCobraError(err)), true
 }
 
-// fakeAPI is a local Withings: handle returns the JSON wrapper for a request.
 type fakeAPI struct {
 	mu    sync.Mutex
 	forms []url.Values
@@ -193,7 +186,6 @@ func TestSchemaManifest(t *testing.T) {
 		}
 	}
 
-	// Every registry endpoint is in the manifest with its registry facts.
 	for i := range withingsapi.Endpoints {
 		ep := &withingsapi.Endpoints[i]
 		c := schemaFind(s.Commands, ep.Service, ep.Action)
@@ -210,7 +202,6 @@ func TestSchemaManifest(t *testing.T) {
 		if c.Endpoint == nil || c.Endpoint.URL != ep.URL {
 			t.Errorf("%s: endpoint = %+v", ep.Name(), c.Endpoint)
 		}
-		// A command names its own MCP tool, and a secret-returning one has none.
 		wantTool := ep.ToolName()
 		if ep.Secret() {
 			wantTool = ""
@@ -259,7 +250,6 @@ func TestSchemaManifest(t *testing.T) {
 		t.Errorf("user get: one_of=%v audience=%s", c.OneOf, c.Audience)
 	}
 
-	// Curated and tool commands.
 	for _, name := range []string{"measures", "weight", "body", "bp", "devices", "goals", "whoami"} {
 		c := schemaFind(s.Commands, name)
 		if c == nil || c.Mutating || c.Audience != "public" {
@@ -343,7 +333,6 @@ func TestNoCredentialsIsACleanAuthError(t *testing.T) {
 			t.Errorf("%v: hint = %q", args, env.Hint)
 		}
 	}
-	// A signed endpoint asks for client credentials instead.
 	_, env, _ := run(t, "nudge", "list")
 	if env == nil || env.Kind != envelope.KindAuth || env.Reason != "no_client_credentials" {
 		t.Errorf("nudge list: env = %+v", env)
@@ -392,7 +381,6 @@ func TestUsageErrorsExit3(t *testing.T) {
 func TestDryRunPrintsTheRequestAndSendsNothing(t *testing.T) {
 	isolate(t)
 	f := startFake(t, func(string, url.Values) string { return `{"status":0,"body":{}}` })
-	// No credentials at all: a dry run must still work.
 	out, env, _ := run(t, "notify", "subscribe", "--dry-run", "--callbackurl", "https://example.com/hook", "--appli", "1", "--comment", "scale")
 	if env != nil {
 		t.Fatal(env)
@@ -418,7 +406,6 @@ func TestDryRunPrintsTheRequestAndSendsNothing(t *testing.T) {
 	if f.hits() != 0 {
 		t.Errorf("dry-run sent %d requests", f.hits())
 	}
-	// Validation still applies.
 	if _, env, _ = run(t, "notify", "subscribe", "--dry-run", "--appli", "1"); env == nil || env.Reason != "missing_required" {
 		t.Errorf("dry run skipped validation: %+v", env)
 	}
@@ -449,7 +436,6 @@ func TestRawCommandPrintsBodyAsIs(t *testing.T) {
 		t.Errorf("Authorization = %q", f.auths[0])
 	}
 
-	// --token wins over the environment; --pretty indents.
 	out, env, _ = run(t, "--token", "flag-tok", "--pretty", "measure", "getmeas")
 	if env != nil || !strings.Contains(out, "\n  \"measuregrps\": [") || f.auths[1] != "Bearer flag-tok" {
 		t.Errorf("pretty = %q, auth = %q", out, f.auths[1])

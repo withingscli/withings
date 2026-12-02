@@ -10,8 +10,6 @@ import (
 	"time"
 )
 
-// MeasureType describes one `measure getmeas` measure type: the stable key the
-// curated commands use and the unit of the decoded value.
 type MeasureType struct {
 	ID   int    `json:"id"`
 	Key  string `json:"key"`
@@ -19,9 +17,6 @@ type MeasureType struct {
 	Unit string `json:"unit"`
 }
 
-// MeasureTypes is every type the vendor spec lists (docs/API-ENDPOINTS.md
-// section 9). Units marked "code" are classifications, not quantities. A test
-// keeps this table in step with the registry's meastype enum.
 var MeasureTypes = []MeasureType{
 	{1, "weight", "Weight", "kg"},
 	{4, "height", "Height", "m"},
@@ -71,22 +66,18 @@ var MeasureTypes = []MeasureType{
 	{303, "heart_pulse_smart_meter", "Heart Pulse (Smart Meter pulse oximeter)", "bpm"},
 }
 
-// Type sets behind the curated shortcuts.
 var (
 	WeightTypes = []int{1}
 	BodyTypes   = []int{1, 5, 6, 8, 76, 77, 88, 170, 226, 227, 168, 169}
 	BPTypes     = []int{9, 10, 11}
 )
 
-// afibMeanings decodes meastype 130, whose value is a classification code.
 var afibMeanings = map[int64]string{
 	0: "Negative", 1: "Positive", 2: "Inconclusive", 3: "No signal", 4: "Other", 5: "Noise",
 	6: "Low Heart Rate", 7: "High Heart Rate", 8: "Inconclusive US", 9: "Negative normal HR",
 	10: "Negative high HR", 11: "Positive normal HR", 12: "Positive high HR", 13: "No Diagnosis",
 }
 
-// MeasureTypeByID returns the type for an id. Unknown ids (they do appear in
-// responses) get the key "type_<id>" and no unit.
 func MeasureTypeByID(id int) MeasureType {
 	for _, t := range MeasureTypes {
 		if t.ID == id {
@@ -96,7 +87,6 @@ func MeasureTypeByID(id int) MeasureType {
 	return MeasureType{ID: id, Key: "type_" + strconv.Itoa(id)}
 }
 
-// MeasureTypeKeys lists the valid --types names.
 func MeasureTypeKeys() []string {
 	out := make([]string, len(MeasureTypes))
 	for i, t := range MeasureTypes {
@@ -105,8 +95,6 @@ func MeasureTypeKeys() []string {
 	return out
 }
 
-// ResolveMeasureTypes turns a comma-separated list of type keys and/or ids
-// into ids. Numeric ids are passed through even when unknown.
 func ResolveMeasureTypes(csv string, label string) ([]int, error) {
 	var out []int
 	for _, item := range splitCSV(csv) {
@@ -125,24 +113,21 @@ func ResolveMeasureTypes(csv string, label string) ([]int, error) {
 	return out, nil
 }
 
-// RawMeasure keeps the undecoded pair, so nothing is lost to the conversion.
 type RawMeasure struct {
 	Value    json.Number `json:"value"`
 	Exponent int         `json:"exponent"`
 }
 
-// Measure is one decoded measure: a `measure getmeas` group flattened to one
-// record per value, with value = raw value x 10^exponent already applied.
 type Measure struct {
-	Time     string      `json:"time"` // RFC 3339, in the measure's timezone when Withings names one
+	Time     string      `json:"time"`
 	Type     int         `json:"type"`
 	Key      string      `json:"key"`
 	Value    json.Number `json:"value"`
 	Unit     string      `json:"unit"`
-	Meaning  string      `json:"meaning,omitempty"` // decoded classification, for "code" units
+	Meaning  string      `json:"meaning,omitempty"`
 	GrpID    json.Number `json:"grpid"`
 	DeviceID any         `json:"deviceid"`
-	Category int         `json:"category"` // 1 real measure, 2 user objective (goal)
+	Category int         `json:"category"`
 	Attrib   *int        `json:"attrib,omitempty"`
 	Model    any         `json:"model,omitempty"`
 	Position *int        `json:"position,omitempty"`
@@ -168,20 +153,14 @@ type measureGroup struct {
 	} `json:"measures"`
 }
 
-// maxExponent bounds the power of ten Decimal applies (Withings uses -9..3).
 const maxExponent = 64
 
-// Decimal returns value x 10^exponent as an exact JSON number (65750, -3 is
-// 65.75), with no floating-point rounding.
 func Decimal(value json.Number, exponent int) json.Number {
 	n, ok := new(big.Int).SetString(value.String(), 10)
 	if exponent > maxExponent || exponent < -maxExponent {
-		// Nothing real is near this; refuse to build a gigabyte-long number
-		// from a corrupt response. The raw pair is still in the record.
 		return value
 	}
 	if !ok {
-		// Not an integer (never documented); scale as a float rather than fail.
 		f, err := value.Float64()
 		if err != nil {
 			return value
@@ -216,8 +195,6 @@ func Decimal(value json.Number, exponent int) json.Number {
 	return json.Number(s)
 }
 
-// flattenGroup decodes one measuregrps element into its measures. fallbackTZ
-// is the response-level timezone.
 func flattenGroup(raw json.RawMessage, fallbackTZ string) ([]Measure, error) {
 	var g measureGroup
 	dec := json.NewDecoder(bytes.NewReader(raw))
@@ -267,7 +244,6 @@ func flattenGroup(raw json.RawMessage, fallbackTZ string) ([]Measure, error) {
 	return out, nil
 }
 
-// latestPerType keeps the newest measure of each type (and body position).
 func latestPerType(all []Measure) []Measure {
 	type slot struct{ typ, pos int }
 	best := map[slot]int{}

@@ -19,43 +19,31 @@ import (
 	"github.com/withingscli/withings/internal/envelope"
 )
 
-// DefaultBaseURL is the EU-cloud API host. Tests (and contracted US-cloud
-// partners) override it with the WITHINGS_API_BASE environment variable, which
-// the OAuth requests in cliauth honor too.
 const DefaultBaseURL = cliauth.DefaultAPIBase
 
-// EnvAPIBase overrides the API base URL.
 const EnvAPIBase = cliauth.EnvAPIBase
 
 const (
 	maxBodyBytes  = 64 << 20
 	maxPages      = 10000
-	readAttempts  = 3 // total tries for a read-only call; mutating calls are never retried
+	readAttempts  = 3
 	redacted      = "<redacted>"
 	previewNonce  = "<fetched with 'signature getnonce' when the request is sent>"
 	previewClient = "<the stored client_id>"
 )
 
-// Client calls Withings. Credentials are resolved lazily through the provider
-// functions, so a command only fails for credentials it actually needs.
 type Client struct {
-	BaseURL   string
-	HTTP      *http.Client
-	UserAgent string
-	// Token returns the bearer access token.
-	Token func(ctx context.Context) (string, error)
-	// Refresh, when set, forces a token refresh after Withings rejects the
-	// token; the call is retried once with the result.
-	Refresh func(ctx context.Context) (string, error)
-	// ClientCreds returns the application's client id and secret for signed calls.
+	BaseURL     string
+	HTTP        *http.Client
+	UserAgent   string
+	Token       func(ctx context.Context) (string, error)
+	Refresh     func(ctx context.Context) (string, error)
 	ClientCreds func(ctx context.Context) (clientID, clientSecret string, err error)
-	// Backoff is the first retry delay for read-only calls (doubled each try).
-	Backoff time.Duration
-	// Now is the clock for the getnonce timestamp; nil means time.Now.
-	Now func() time.Time
+	ClientID    func(ctx context.Context) (string, error)
+	Backoff     time.Duration
+	Now         func() time.Time
 }
 
-// New builds a client with the given HTTP timeout, honoring WITHINGS_API_BASE.
 func New(version string, timeout time.Duration) *Client {
 	return &Client{
 		BaseURL:   cliauth.APIBase(),
@@ -65,10 +53,6 @@ func New(version string, timeout time.Duration) *Client {
 	}
 }
 
-// AuthMode returns how a call with these parameters authenticates: the
-// endpoint's primary mode, or a signature for the two endpoints that switch to
-// one for certain inputs (heart get with signal_token, notify subscribe with
-// appli 53).
 func (ep *Endpoint) AuthMode(params url.Values) string {
 	if w := ep.SignatureWhen; w != nil && ep.Auth == AuthBearer {
 		if v := params.Get(w.Param); v != "" && (w.Equals == "" || w.Equals == v) {
@@ -80,13 +64,11 @@ func (ep *Endpoint) AuthMode(params url.Values) string {
 
 func (ep *Endpoint) requestURL(base string) string {
 	if !ep.RPC() {
-		return cliauth.AuthorizeEndpoint() // the browser consent URL lives on another host
+		return cliauth.AuthorizeEndpoint()
 	}
 	return base + "/" + ep.Path
 }
 
-// Preview is what --dry-run prints: the exact request, with secrets redacted,
-// and nothing sent.
 type Preview struct {
 	DryRun   bool              `json:"dry_run"`
 	Sent     bool              `json:"sent"`
@@ -99,13 +81,9 @@ type Preview struct {
 	Params   map[string]string `json:"params"`
 }
 
-// secretParams are redacted in a preview: credentials the client adds, and
-// caller-supplied values that are themselves bearer-like secrets.
 var secretParams = []string{"signature", "client_secret", "refresh_token", "code", "access_token",
 	"signal_token", "recovery_code"}
 
-// Preview describes the request Call would send for normalized params. It
-// touches neither the network nor the credential store.
 func (c *Client) Preview(ep *Endpoint, params url.Values) Preview {
 	mode := ep.AuthMode(params)
 	p := Preview{
@@ -143,14 +121,6 @@ func (c *Client) Preview(ep *Endpoint, params url.Values) Preview {
 	return p
 }
 
-// Call performs one endpoint call with normalized params (see BuildParams)
-// and returns Withings' "body" unwrapped. A non-zero wrapper status, which
-// Withings sends with HTTP 200, comes back as an *envelope.Error.
-//
-// Read-only calls are retried with backoff on transport errors, HTTP 5xx and
-// status 522; mutating calls are never retried. A token Withings rejects is
-// refreshed once (when Refresh is set) and the call repeated, which is safe
-// for any call because the rejected request did nothing.
 func (c *Client) Call(ctx context.Context, ep *Endpoint, params url.Values) (json.RawMessage, error) {
 	if !ep.RPC() {
 		return c.authorizeURL(ctx, ep, params)
@@ -186,7 +156,6 @@ func (c *Client) Call(ctx context.Context, ep *Endpoint, params url.Values) (jso
 	}
 }
 
-// once sends the request a single time.
 func (c *Client) once(ctx context.Context, ep *Endpoint, params url.Values, token string) (body json.RawMessage, retryable bool, err error) {
 	form := url.Values{}
 	for k, v := range params {
@@ -227,8 +196,6 @@ func (c *Client) once(ctx context.Context, ep *Endpoint, params url.Values, toke
 		} else {
 			nonce, nerr := c.nonce(ctx)
 			if nerr != nil {
-				// Say which call the nonce was for; the failure itself is about
-				// `signature getnonce` (usually the client id/secret).
 				env := *envelope.From(nerr)
 				env.Message = "fetching the nonce to sign " + ep.Name() + " failed: " + env.Message
 				return nil, false, &env
@@ -281,8 +248,6 @@ func (c *Client) once(ctx context.Context, ep *Endpoint, params url.Values, toke
 	return wrapper.Body, false, nil
 }
 
-// nonce fetches the single-use nonce a signed call must carry, through the
-// registry's own `signature getnonce` endpoint.
 func (c *Client) nonce(ctx context.Context) (string, error) {
 	body, _, err := c.once(ctx, MustFind("signature", "getnonce"), nil, "")
 	if err != nil {
@@ -297,16 +262,15 @@ func (c *Client) nonce(ctx context.Context) (string, error) {
 	return out.Nonce, nil
 }
 
-// authorizeURL "calls" the browser authorize endpoint: it only builds the URL.
 func (c *Client) authorizeURL(ctx context.Context, ep *Endpoint, params url.Values) (json.RawMessage, error) {
 	q := url.Values{}
 	for k, v := range params {
 		q[k] = v
 	}
-	if c.ClientCreds == nil {
-		return nil, envelope.New(envelope.KindAuth, "no_client_credentials", "no client id is configured", "run 'withings auth login'")
+	if c.ClientID == nil {
+		return nil, envelope.New(envelope.KindAuth, "no_client_id", "no client id is configured", "run 'withings auth login'")
 	}
-	id, _, err := c.ClientCreds(ctx)
+	id, err := c.ClientID(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -317,10 +281,6 @@ func (c *Client) authorizeURL(ctx context.Context, ep *Endpoint, params url.Valu
 	})
 }
 
-// Stream walks every page (and, for window-limited endpoints, every window)
-// of ep and passes each record of its list key to emit. Endpoints without a
-// list key emit one record per page: the body itself. It returns the number
-// of calls made, including one that failed.
 func (c *Client) Stream(ctx context.Context, ep *Endpoint, params url.Values, emit func(json.RawMessage) error) (int, error) {
 	pages := 0
 	for _, win := range ep.windows(params) {
@@ -330,7 +290,7 @@ func (c *Client) Stream(ctx context.Context, ep *Endpoint, params url.Values, em
 				return pages, envelope.New(envelope.KindAPI, "pagination_runaway",
 					fmt.Sprintf("%s: stopped after %d pages", ep.Name(), pages), "narrow the date window")
 			}
-			pages++ // the request counts whether or not it succeeds
+			pages++
 			body, err := c.Call(ctx, ep, win)
 			if err != nil {
 				return pages, err
@@ -348,9 +308,6 @@ func (c *Client) Stream(ctx context.Context, ep *Endpoint, params url.Values, em
 			if !ep.Paginated() || !more {
 				break
 			}
-			// An offset already requested (the same one again, or a cycle
-			// A, B, A, ...) would loop until the page cap, re-emitting records
-			// and burning the rate limit the whole time.
 			if seen[next] {
 				return pages, envelope.New(envelope.KindAPI, "pagination_stuck",
 					fmt.Sprintf("%s: Withings reported more data but did not advance the offset (%s)", ep.Name(), next),
@@ -364,8 +321,6 @@ func (c *Client) Stream(ctx context.Context, ep *Endpoint, params url.Values, em
 	return pages, nil
 }
 
-// windows splits a too-wide startdate..enddate range into consecutive windows
-// of the endpoint's maximum span; other calls are a single window.
 func (ep *Endpoint) windows(params url.Values) []url.Values {
 	s, serr := strconv.ParseInt(params.Get("startdate"), 10, 64)
 	e, eerr := strconv.ParseInt(params.Get("enddate"), 10, 64)
@@ -391,9 +346,6 @@ func cloneValues(v url.Values) url.Values {
 	return out
 }
 
-// MoreOffset reads the pagination keys of a response body. `more` is an
-// integer on measure getmeas and a boolean everywhere else, so it is read as
-// "truthy".
 func MoreOffset(body json.RawMessage) (more bool, offset string) {
 	var page struct {
 		More   any `json:"more"`
@@ -415,17 +367,13 @@ func MoreOffset(body json.RawMessage) (more bool, offset string) {
 	return more, scalarString(page.Offset)
 }
 
-// Records extracts the records under listKey. An array yields its elements.
-// An object keyed by timestamp (the intraday `series`) yields one record per
-// key in ascending order, with the key added as "timestamp". An empty listKey
-// yields the body itself.
 func Records(body json.RawMessage, listKey string) ([]json.RawMessage, error) {
 	if listKey == "" {
 		return []json.RawMessage{body}, nil
 	}
 	var obj map[string]json.RawMessage
 	if err := json.Unmarshal(body, &obj); err != nil {
-		return nil, nil // a body that is not an object has no list
+		return nil, nil
 	}
 	raw := bytes.TrimSpace(obj[listKey])
 	switch {
@@ -485,8 +433,6 @@ func transportError(err error) *envelope.Error {
 	if errors.Is(err, context.Canceled) {
 		return envelope.New(envelope.KindNetwork, "canceled", "the request was canceled", "run the command again")
 	}
-	// A *url.Error carries the URL, which never holds secrets here (they travel
-	// in the form body and the Authorization header).
 	return envelope.New(envelope.KindNetwork, "request_failed", "could not reach Withings: "+err.Error(),
 		"check connectivity with 'withings doctor', then retry with backoff")
 }
@@ -524,9 +470,6 @@ func inRanges(n int, rs []statusRange) bool {
 	return false
 }
 
-// The status families Withings documents ("Response Status" in the vendor
-// spec; docs/API-ENDPOINTS.md section 5). Anything not listed is the generic
-// "An error occurred" family.
 var (
 	statusAuth          = []statusRange{{100, 102}, {200, 200}, {401, 401}}
 	statusInvalidParams = []statusRange{
@@ -538,7 +481,6 @@ var (
 	statusUnauthorized = []statusRange{{214, 214}, {277, 277}, {2553, 2553}, {2555, 2555}}
 )
 
-// Reasons for individual invalid-params codes whose meaning is known.
 var invalidParamReasons = map[int]string{
 	247: "invalid_userid",
 	250: "userid_mismatch",
@@ -551,7 +493,6 @@ var invalidParamReasons = map[int]string{
 	501: "invalid_session",
 }
 
-// StatusFamily names the documented family of a Withings wrapper status.
 func StatusFamily(status int) string {
 	switch {
 	case status == 0:
@@ -574,9 +515,6 @@ func StatusFamily(status int) string {
 	return "error"
 }
 
-// StatusError maps a non-zero Withings wrapper status to the error envelope:
-// kind by family, a stable reason, Withings' own message, and a hint for the
-// next step. mode is the auth mode the call used.
 func StatusError(ep *Endpoint, mode string, status int, detail string) *envelope.Error {
 	var (
 		kind   envelope.Kind
@@ -617,8 +555,6 @@ func StatusError(ep *Endpoint, mode string, status int, detail string) *envelope
 			if ep.ScopesMode == "any_of" {
 				need = "one of"
 			}
-			// --scopes replaces the grant, so the command has to carry the
-			// scopes the user already has, not only the missing one.
 			hint = fmt.Sprintf("this call needs %s the scopes %s: re-authorize with 'withings auth login --scopes %s' "+
 				"(the scopes granted now plus the missing one; --scopes replaces the grant, it does not add to it). "+
 				"If the scope is already granted, the data needs a higher Withings API plan",
@@ -640,8 +576,6 @@ func StatusError(ep *Endpoint, mode string, status int, detail string) *envelope
 		kind, reason, label = envelope.KindAPI, "upstream_error", "an error occurred"
 		hint = "a generic Withings-side error; verify the parameters and credentials, retry with backoff, then report it"
 	}
-	// Any rejection of a partner endpoint most likely means "no contract",
-	// whichever family Withings chose to report it in.
 	if ep.Partner() && kind != envelope.KindRateLimit && kind != envelope.KindNetwork {
 		hint = partnerHint + ". " + hint
 	}

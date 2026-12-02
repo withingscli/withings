@@ -9,9 +9,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// tryLockFile takes a non-blocking exclusive LockFileEx lock on path. Like
-// flock on Unix, the system releases it when the holder exits, so a crashed
-// refresher never wedges others and no staleness guess is needed.
 func tryLockFile(path string) (unlock func(), ok bool, err error) {
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {

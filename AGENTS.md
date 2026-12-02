@@ -108,6 +108,7 @@ Reasons you will meet most:
 |---|---|---|
 | `no_credentials` | auth | nothing stored and no `WITHINGS_TOKEN` |
 | `no_client_credentials` | auth | a signed endpoint needs the app's client ID and secret and none are configured |
+| `no_client_id` | auth | `oauth2 authorize2` needs the app's client ID (`WITHINGS_CLIENT_ID` or a stored login) and none is configured |
 | `invalid_token` | auth | Withings rejected the access token |
 | `bad_invocation` | usage | unknown command or flag |
 | `bad_timeout` | usage | `--timeout` is negative (0 disables the timeout) |

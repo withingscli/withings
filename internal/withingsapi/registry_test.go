@@ -14,11 +14,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	// Date-only inputs are interpreted in the local zone; pin it so expected
-	// epochs are stable wherever the tests run.
 	time.Local = time.UTC
-	// Error hints consult the stored grant (cliauth.ScopesWith); keep that
-	// away from the developer's own keyring and config directory.
 	dir, err := os.MkdirTemp("", "withingsapi-test-")
 	if err != nil {
 		panic(err)
@@ -37,10 +33,6 @@ type specOp struct {
 	id, url, method, action string
 }
 
-// loadSpecOps reads every operation from the vendor OpenAPI document. The
-// document keys each operation by its URL padded with spaces (several actions
-// share one URL), and names the action in the description of its `action`
-// parameter.
 func loadSpecOps(t *testing.T) []specOp {
 	t.Helper()
 	raw, err := os.ReadFile("testdata/withings-openapi.yaml")
@@ -57,7 +49,7 @@ func loadSpecOps(t *testing.T) []specOp {
 	for path, node := range doc.Paths {
 		var item map[string]yaml.Node
 		if err := node.Decode(&item); err != nil {
-			continue // an empty placeholder entry ("[]")
+			continue
 		}
 		for method, opNode := range item {
 			var op struct {
@@ -80,9 +72,6 @@ func loadSpecOps(t *testing.T) []specOp {
 	return ops
 }
 
-// TestRegistryCoversVendorSpec is the 100%-coverage proof: every operation in
-// the vendor OpenAPI document has a registry endpoint with the same URL,
-// method and action, and the registry has nothing the document lacks.
 func TestRegistryCoversVendorSpec(t *testing.T) {
 	ops := loadSpecOps(t)
 	if len(ops) != 63 {
@@ -192,8 +181,6 @@ func TestRegistryInvariants(t *testing.T) {
 	}
 }
 
-// TestMeasureTypesMatchRegistry keeps the decoded-measure table in step with
-// the meastype values the registry documents.
 func TestMeasureTypesMatchRegistry(t *testing.T) {
 	p, ok := MustFind("measure", "getmeas").Param("meastype")
 	if !ok {

@@ -24,7 +24,7 @@ func TestDecimal(t *testing.T) {
 		{"120", 0, "120"},
 		{"12", 2, "1200"},
 		{"1000", -3, "1"},
-		{"9007199254740993", -1, "900719925474099.3"}, // beyond float64 precision
+		{"9007199254740993", -1, "900719925474099.3"},
 	}
 	for _, tc := range cases {
 		if got := Decimal(json.Number(tc.value), tc.exponent); got.String() != tc.want {
@@ -84,8 +84,6 @@ func TestMeasuresCommandDecodes(t *testing.T) {
 	if page.Count != 6 || len(page.Measures) != 6 || !page.More || page.Offset != 2 || page.Timezone != "Europe/Paris" {
 		t.Fatalf("page = %s", raw)
 	}
-	// The exact JSON of the first record: decoded value, unit string, grpid
-	// beyond 2^53 intact, and the raw pair kept.
 	first, _ := json.Marshal(doc.(*MeasuresPage).Measures[0])
 	want := `{"time":"2025-12-01T09:00:00+01:00","type":1,"key":"weight","value":72.345,"unit":"kg",` +
 		`"grpid":9007199254740993,"deviceid":"dev-1","category":1,"attrib":0,"model":"Body+","raw":{"value":72345,"exponent":-3}}`
@@ -128,7 +126,6 @@ func TestMeasureShortcutsAndDefaults(t *testing.T) {
 		if form.Get("meastypes") != wantTypes {
 			t.Errorf("%s: meastypes = %q, want %q", name, form.Get("meastypes"), wantTypes)
 		}
-		// Default window: the last 30 days.
 		if form.Get("startdate") != epoch(2026, 11, 1, 12, 0, 0) || form.Get("enddate") != epoch(2026, 12, 1, 12, 0, 0) {
 			t.Errorf("%s: default window = %s..%s", name, form.Get("startdate"), form.Get("enddate"))
 		}
@@ -219,7 +216,6 @@ func TestDevicesAndGoals(t *testing.T) {
 	}
 }
 
-// A corrupt exponent must not make Decimal build an enormous number.
 func TestDecimalRefusesAbsurdExponents(t *testing.T) {
 	for _, exp := range []int{1 << 30, -(1 << 30), 65, -65} {
 		if got := Decimal(json.Number("12"), exp); got.String() != "12" {

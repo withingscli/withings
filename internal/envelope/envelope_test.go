@@ -23,7 +23,7 @@ func TestExitCode(t *testing.T) {
 		{KindNetwork, 6},
 		{KindRateLimit, 7},
 		{KindForbidden, 8},
-		{Kind("bogus"), ExitInternal}, // unknown kind falls back to internal
+		{Kind("bogus"), ExitInternal},
 	}
 	for _, tc := range cases {
 		t.Run(string(tc.kind), func(t *testing.T) {
@@ -103,7 +103,6 @@ func TestErrorWriteShape(t *testing.T) {
 	var buf bytes.Buffer
 	e.Write(&buf)
 
-	// Must be exactly one line of JSON.
 	out := buf.String()
 	if n := bytes.Count(buf.Bytes(), []byte("\n")); n != 1 {
 		t.Fatalf("Write produced %d newlines, want exactly 1; output: %q", n, out)
@@ -138,8 +137,6 @@ func TestErrorWriteShape(t *testing.T) {
 	}
 }
 
-// TestErrorWriteOmitsEmptyHint checks the `omitempty` on Hint is honored so
-// agents parsing the envelope don't see a spurious empty hint field.
 func TestErrorWriteOmitsEmptyHint(t *testing.T) {
 	e := New(KindInternal, "oops", "boom", "")
 	var buf bytes.Buffer
@@ -158,7 +155,6 @@ func TestErrorWriteOmitsEmptyHint(t *testing.T) {
 	}
 }
 
-// Hints carry URLs and '<placeholders>': the envelope must not HTML-escape.
 func TestErrorWriteDoesNotEscapeHTML(t *testing.T) {
 	e := New(KindUsage, "x", "a&b", "run: withings auth login --code '<url>?code=1&state=2'")
 	var buf bytes.Buffer

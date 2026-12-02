@@ -13,27 +13,18 @@ import (
 	"github.com/withingscli/withings/internal/withingsapi"
 )
 
-// The schema manifest is derived reflectively from the cobra tree at runtime,
-// so it can never drift from the actual commands. Agents load it once and
-// drive the tool from it instead of parsing --help prose.
-
 type schemaFlag struct {
-	Name      string `json:"name"`
-	Shorthand string `json:"shorthand,omitempty"`
-	// Type is the flag's value type: string, int, int64 or bool.
-	Type string `json:"type"`
-	// Format refines a string: "datetime" (YYYY-MM-DD, RFC 3339 or unix
-	// seconds), "csv" (comma-separated) or "json" (JSON text).
-	Format      string `json:"format,omitempty"`
-	Default     string `json:"default"`
-	Required    bool   `json:"required"`
-	Description string `json:"description"`
-	// Enum lists the valid values; EnumOpen means other values are accepted too.
+	Name             string            `json:"name"`
+	Shorthand        string            `json:"shorthand,omitempty"`
+	Type             string            `json:"type"`
+	Format           string            `json:"format,omitempty"`
+	Default          string            `json:"default"`
+	Required         bool              `json:"required"`
+	Description      string            `json:"description"`
 	Enum             []string          `json:"enum,omitempty"`
 	EnumOpen         bool              `json:"enum_open,omitempty"`
 	EnumDescriptions map[string]string `json:"enum_descriptions,omitempty"`
-	// Param is the Withings request parameter (and MCP argument) behind the flag.
-	Param string `json:"param,omitempty"`
+	Param            string            `json:"param,omitempty"`
 }
 
 type schemaArg struct {
@@ -51,46 +42,25 @@ type schemaEndpoint struct {
 }
 
 type schemaCommand struct {
-	Name string `json:"name"`
-	// Path is the full invocation after the binary name, e.g. "measure getmeas".
-	Path  string       `json:"path"`
-	Short string       `json:"short"`
-	Long  string       `json:"long,omitempty"`
-	Flags []schemaFlag `json:"flags"`
-	Args  []schemaArg  `json:"args"`
-	// OneOf lists alternative flag groups; exactly one group must be given.
-	OneOf [][]string `json:"one_of,omitempty"`
-	// Stdout is "json", "json|ndjson(--all)", or "" when stdout is not JSON
-	// (the MCP transport).
-	Stdout    string `json:"stdout"`
-	ExitCodes []int  `json:"exit_codes"`
-	// Audience is "public", or "partner" for commands that need a Withings
-	// partner/enterprise plan.
-	Audience string `json:"audience"`
-	// Mutating commands change state (at Withings or in the credential
-	// store); everything else is read-only.
-	Mutating bool `json:"mutating"`
-	// Deprecated is true for an endpoint Withings has deprecated; its short
-	// description names the replacement.
-	Deprecated bool `json:"deprecated"`
-	// ReturnsSecrets is true when the command prints tokens, a client secret
-	// or an authorization code on stdout. Such a command has no MCP tool; do
-	// not run it where the output reaches a model or a log.
-	ReturnsSecrets bool `json:"returns_secrets"`
-	// MCPTool is the `withings mcp serve` tool that does what this command
-	// does; absent when there is none.
-	MCPTool string `json:"mcp_tool,omitempty"`
-	// Auth is how the command authenticates to Withings, when it calls it:
-	// "bearer" (user token) or "client_signature" (client id/secret).
-	Auth string `json:"auth,omitempty"`
-	// Scopes are the OAuth scopes the user token needs; ScopesMode says
-	// whether all or any one of them is required.
-	Scopes     []string `json:"scopes"`
-	ScopesMode string   `json:"scopes_mode,omitempty"`
-	// Endpoint is the Withings endpoint the command calls. For a decoded
-	// command (weight, devices, ...) that is the raw endpoint underneath it.
-	Endpoint *schemaEndpoint `json:"endpoint,omitempty"`
-	Commands []schemaCommand `json:"commands,omitempty"`
+	Name           string          `json:"name"`
+	Path           string          `json:"path"`
+	Short          string          `json:"short"`
+	Long           string          `json:"long,omitempty"`
+	Flags          []schemaFlag    `json:"flags"`
+	Args           []schemaArg     `json:"args"`
+	OneOf          [][]string      `json:"one_of,omitempty"`
+	Stdout         string          `json:"stdout"`
+	ExitCodes      []int           `json:"exit_codes"`
+	Audience       string          `json:"audience"`
+	Mutating       bool            `json:"mutating"`
+	Deprecated     bool            `json:"deprecated"`
+	ReturnsSecrets bool            `json:"returns_secrets"`
+	MCPTool        string          `json:"mcp_tool,omitempty"`
+	Auth           string          `json:"auth,omitempty"`
+	Scopes         []string        `json:"scopes"`
+	ScopesMode     string          `json:"scopes_mode,omitempty"`
+	Endpoint       *schemaEndpoint `json:"endpoint,omitempty"`
+	Commands       []schemaCommand `json:"commands,omitempty"`
 }
 
 type schemaExitCodeDoc struct {
@@ -137,22 +107,18 @@ var envDocs = []schemaEnv{
 	{cliauth.EnvAuthorizeURL, "browser consent URL override (default " + cliauth.DefaultAuthorizeURL + "); same https rule"},
 }
 
-// localMutating are the non-endpoint commands that change state.
 var localMutating = map[string]bool{"auth login": true, "auth logout": true, "auth refresh": true}
 
-// schemaIndexEntry is one line of `withings schema --summary`.
 type schemaIndexEntry struct {
-	Path     string `json:"path"`
-	Short    string `json:"short"`
-	Audience string `json:"audience"`
-	Mutating bool   `json:"mutating"`
-	Stdout   string `json:"stdout"`
-	// Only present when true, to keep the index small.
-	Deprecated     bool `json:"deprecated,omitempty"`
-	ReturnsSecrets bool `json:"returns_secrets,omitempty"`
+	Path           string `json:"path"`
+	Short          string `json:"short"`
+	Audience       string `json:"audience"`
+	Mutating       bool   `json:"mutating"`
+	Stdout         string `json:"stdout"`
+	Deprecated     bool   `json:"deprecated,omitempty"`
+	ReturnsSecrets bool   `json:"returns_secrets,omitempty"`
 }
 
-// schemaIndex flattens the runnable commands under cmds into index entries.
 func schemaIndex(cmds []schemaCommand) []schemaIndexEntry {
 	var out []schemaIndexEntry
 	for _, c := range cmds {
@@ -219,7 +185,6 @@ func newSchemaCmd() *cobra.Command {
 	return cmd
 }
 
-// findCommand walks a command path ("measure", "getmeas") down from root.
 func findCommand(root *cobra.Command, path []string) *cobra.Command {
 	cur := root
 	for _, name := range path {
@@ -330,8 +295,6 @@ func describeFlagSet(fs *pflag.FlagSet) []schemaFlag {
 	return out
 }
 
-// parseUseArgs derives positional args from the cobra Use string:
-// <name> is required, [name] is optional.
 func parseUseArgs(use string) []schemaArg {
 	out := []schemaArg{}
 	for _, tok := range strings.Fields(use)[1:] {

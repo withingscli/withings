@@ -6,19 +6,22 @@ import (
 	"github.com/withingscli/withings/internal/envelope"
 )
 
-// Signature computes Withings' request signature for the API client's signed
-// (client_signature) endpoints, using the same HMAC as login/revoke: hex
-// HMAC-SHA256 keyed by the client secret over the comma-joined values, which
-// are (action, client_id, timestamp) for getnonce and (action, client_id,
-// nonce) for every other signed call.
 func Signature(clientSecret string, values ...string) string {
 	return sign(clientSecret, values...)
 }
 
-// ClientCredentials returns the application's client id and secret for signed
-// calls: WITHINGS_CLIENT_ID / WITHINGS_CLIENT_SECRET when both are set,
-// otherwise the pair stored by `withings auth login`. The error is an
-// *envelope.Error naming how to provide them.
+func ClientID() (string, error) {
+	if id := os.Getenv(EnvClientID); id != "" {
+		return id, nil
+	}
+	if creds, err := Open(ConfigDir()).Load(); err == nil && creds.ClientID != "" {
+		return creds.ClientID, nil
+	}
+	return "", envelope.New(envelope.KindAuth, "no_client_id",
+		"the authorize URL carries the application's client id, and none is configured",
+		"set "+EnvClientID+", or run 'withings auth login' (it stores the client id)")
+}
+
 func ClientCredentials() (clientID, clientSecret string, err error) {
 	id, secret := os.Getenv(EnvClientID), os.Getenv(EnvClientSecret)
 	if id != "" && secret != "" {

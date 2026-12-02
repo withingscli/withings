@@ -1,14 +1,3 @@
-// Package mcpserver exposes the Withings API as MCP tools over stdio.
-//
-// It is the third surface generated from the withingsapi registry (alongside
-// the cobra commands and the `withings schema` manifest), so the tool list
-// cannot drift from the CLI: one tool per registry endpoint, one per curated
-// command, plus withings_auth_status and withings_version. Input schemas come
-// from the registry's parameters, and inputs go through the same
-// Endpoint.BuildParams as CLI flags. A tool returns Withings' `body` as one
-// JSON text block; any failure returns the standard error envelope with
-// CallToolResult.IsError set, so an agent branches on .error.kind/.hint
-// exactly as it would from the CLI.
 package mcpserver
 
 import (
@@ -27,34 +16,23 @@ import (
 	"github.com/withingscli/withings/internal/withingsapi"
 )
 
-// BuildInfo identifies the build serving an MCP session, surfaced by the
-// withings_version tool.
 type BuildInfo struct {
 	Version string `json:"version"`
 	Commit  string `json:"commit"`
 	Date    string `json:"date"`
 }
 
-// Options selects which tools a session exposes. The zero value is the safe
-// default: public, read-only tools only.
 type Options struct {
-	AllowWrite bool // also expose mutating tools
-	Partner    bool // also expose partner-only endpoints
+	AllowWrite bool
+	Partner    bool
 }
 
-// Exposed reports whether an endpoint's tool is part of a session. An
-// endpoint whose response carries credentials (Endpoint.ReturnsSecrets) never
-// is, under any options: a tool result is handed to the model, and tokens
-// must not reach a model's context.
 func (o Options) Exposed(ep *withingsapi.Endpoint) bool {
 	return !ep.Secret() && (o.AllowWrite || !ep.Mutating) && (o.Partner || !ep.Partner())
 }
 
 const dryRunArg = "dry_run"
 
-// New builds the MCP server. newClient is called on every tool invocation so
-// credentials are resolved fresh and a credential problem surfaces as that
-// tool's error rather than at startup.
 func New(build BuildInfo, opts Options, newClient func() *withingsapi.Client) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "withings", Version: build.Version}, nil)
 
@@ -119,10 +97,6 @@ func New(build BuildInfo, opts Options, newClient func() *withingsapi.Client) *m
 	return server
 }
 
-// addTool registers a tool whose handler receives its arguments as raw
-// strings (see withingsapi.ArgString) and returns a CallToolResult directly.
-// Tool-level failures ride inside the result (IsError), never as an MCP
-// protocol error, so the model always sees them and can self-correct.
 func addTool(s *mcp.Server, name, desc string, schema map[string]any, readOnly bool,
 	run func(ctx context.Context, in map[string]string) *mcp.CallToolResult) {
 	destructive := !readOnly
@@ -133,8 +107,6 @@ func addTool(s *mcp.Server, name, desc string, schema map[string]any, readOnly b
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: readOnly, DestructiveHint: &destructive},
 	}
 	s.AddTool(tool, func(ctx context.Context, req *mcp.CallToolRequest) (res *mcp.CallToolResult, err error) {
-		// A panic in one tool call must not take the whole session down; it
-		// becomes that call's internal-error envelope.
 		defer func() {
 			if r := recover(); r != nil {
 				res, err = errorResult(envelope.New(envelope.KindInternal, "panic",
@@ -146,13 +118,11 @@ func addTool(s *mcp.Server, name, desc string, schema map[string]any, readOnly b
 		if raw := bytes.TrimSpace(req.Params.Arguments); len(raw) > 0 && !bytes.Equal(raw, []byte("null")) {
 			var args map[string]any
 			dec := json.NewDecoder(bytes.NewReader(raw))
-			dec.UseNumber() // ids can exceed 2^53
+			dec.UseNumber()
 			if err := dec.Decode(&args); err != nil {
 				return errorResult(envelope.New(envelope.KindUsage, "bad_arguments",
 					"tool arguments must be a JSON object: "+err.Error(), "send an object keyed by parameter name")), nil
 			}
-			// additionalProperties is false: hold every tool to its declared
-			// arguments rather than silently ignoring (or acting on) extras.
 			for _, k := range slices.Sorted(maps.Keys(args)) {
 				if _, declared := props[k]; !declared {
 					valid := strings.Join(slices.Sorted(maps.Keys(props)), ", ")
@@ -174,11 +144,6 @@ func addTool(s *mcp.Server, name, desc string, schema map[string]any, readOnly b
 	})
 }
 
-// inputSchema renders parameters as a JSON Schema object. Every date
-// parameter is a string accepting YYYY-MM-DD, RFC 3339 or unix seconds;
-// list and JSON parameters are strings, as on the CLI. dryRun adds the
-// dry_run argument, which every endpoint tool takes (read-only ones too: it
-// shows the request a call would send).
 func inputSchema(params []withingsapi.Param, dryRun bool) map[string]any {
 	props := map[string]any{}
 	required := []string{}
@@ -234,7 +199,6 @@ func inputSchema(params []withingsapi.Param, dryRun bool) map[string]any {
 	}
 }
 
-// enumDoc renders "value = meaning" pairs for documented enum values.
 func enumDoc(p withingsapi.Param) string {
 	parts := make([]string, len(p.Enum))
 	for i, e := range p.Enum {
@@ -260,8 +224,6 @@ func jsonResult(v any) *mcp.CallToolResult {
 	return textResult(strings.TrimRight(buf.String(), "\n"))
 }
 
-// errorResult renders any error as the standard {"error":{...}} envelope and
-// marks the result as an error.
 func errorResult(err error) *mcp.CallToolResult {
 	var buf bytes.Buffer
 	envelope.From(err).Write(&buf)

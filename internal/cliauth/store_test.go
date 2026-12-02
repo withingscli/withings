@@ -11,8 +11,6 @@ import (
 	"time"
 )
 
-// newTestFileStore returns a fileStore rooted at a fresh temp dir, bypassing
-// Open() entirely so these tests never touch the real OS keyring.
 func newTestFileStore(t *testing.T) fileStore {
 	t.Helper()
 	return fileStore{dir: t.TempDir()}
@@ -77,12 +75,9 @@ func TestFileStoreBackend(t *testing.T) {
 
 func TestFileStoreCorruptCredentialsFile(t *testing.T) {
 	fs := newTestFileStore(t)
-	// Establish the key first (Save would create it, but we want to write a
-	// bogus ciphertext directly).
 	if err := fs.Save(sampleCreds()); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
-	// Overwrite the encrypted blob with garbage shorter than a valid nonce+tag.
 	if err := os.WriteFile(fs.credPath(), []byte("not-encrypted-data"), 0o600); err != nil {
 		t.Fatalf("corrupting credentials file: %v", err)
 	}
@@ -96,8 +91,6 @@ func TestFileStoreCorruptKeyFile(t *testing.T) {
 	if err := os.MkdirAll(fs.dir, 0o700); err != nil {
 		t.Fatalf("MkdirAll: %v", err)
 	}
-	// A key file that isn't 32 bytes is corrupt and must be rejected rather
-	// than silently used (which would produce cipher.NewCipher errors anyway).
 	if err := os.WriteFile(fs.keyPath(), []byte("too-short"), 0o600); err != nil {
 		t.Fatalf("writing bogus key: %v", err)
 	}
@@ -170,7 +163,6 @@ func TestOpenHonorsFileBackendOverride(t *testing.T) {
 	if store.Backend() != "encrypted-file" {
 		t.Errorf("Open with WITHINGS_KEYRING_BACKEND=file: Backend() = %q, want %q", store.Backend(), "encrypted-file")
 	}
-	// Sanity: it actually persists under dir.
 	if err := store.Save(sampleCreds()); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
@@ -179,8 +171,6 @@ func TestOpenHonorsFileBackendOverride(t *testing.T) {
 	}
 }
 
-// Two processes saving for the first time must agree on one key: if the loser
-// overwrote the key file, the winner's credentials could never be decrypted.
 func TestFileStoreConcurrentFirstSaveSharesOneKey(t *testing.T) {
 	for round := 0; round < 20; round++ {
 		fs := newTestFileStore(t)
@@ -210,8 +200,6 @@ func TestFileStoreConcurrentFirstSaveSharesOneKey(t *testing.T) {
 	}
 }
 
-// A key that cannot be read must be reported, not replaced: replacing it
-// destroys the only way to decrypt the stored refresh token.
 func TestFileStoreUnreadableKeyIsNotReplaced(t *testing.T) {
 	if runtime.GOOS == "windows" || os.Getuid() == 0 {
 		t.Skip("needs enforced Unix permission bits")
@@ -242,7 +230,6 @@ func TestFileStoreUnreadableKeyIsNotReplaced(t *testing.T) {
 	}
 }
 
-// Reading never creates a key.
 func TestFileStoreLoadDoesNotCreateAKey(t *testing.T) {
 	fs := newTestFileStore(t)
 	if err := fs.Save(sampleCreds()); err != nil {
@@ -259,8 +246,6 @@ func TestFileStoreLoadDoesNotCreateAKey(t *testing.T) {
 	}
 }
 
-// Delete removes the key along with the credentials it sealed, so logout
-// leaves nothing in the config directory.
 func TestFileStoreDeleteRemovesTheKeyToo(t *testing.T) {
 	fs := newTestFileStore(t)
 	if err := fs.Save(sampleCreds()); err != nil {
@@ -274,7 +259,6 @@ func TestFileStoreDeleteRemovesTheKeyToo(t *testing.T) {
 			t.Errorf("%s still exists after Delete (err %v)", filepath.Base(p), err)
 		}
 	}
-	// An orphaned key (credentials already gone) is cleaned up as well.
 	if _, err := fs.loadOrCreateKey(); err != nil {
 		t.Fatal(err)
 	}
@@ -284,7 +268,6 @@ func TestFileStoreDeleteRemovesTheKeyToo(t *testing.T) {
 	if _, err := os.Stat(fs.keyPath()); !os.IsNotExist(err) {
 		t.Error("orphaned key survived Delete")
 	}
-	// Saving again creates a fresh key and round-trips.
 	if err := fs.Save(sampleCreds()); err != nil {
 		t.Fatal(err)
 	}
@@ -293,9 +276,7 @@ func TestFileStoreDeleteRemovesTheKeyToo(t *testing.T) {
 	}
 }
 
-// The backend is named as prose in messages ("saved to the encrypted file"),
-// not as the machine identifier ("in the encrypted-file.").
-func TestBackendLabel(t *testing.T) {
+func TestBackendLabelIsProseNotTheMachineIdentifier(t *testing.T) {
 	if got := BackendLabel(fileStore{}); got != "encrypted file" {
 		t.Errorf("file backend label = %q", got)
 	}
@@ -304,22 +285,19 @@ func TestBackendLabel(t *testing.T) {
 	}
 }
 
-// A re-login hint must keep the scopes the user already has.
-func TestScopesWith(t *testing.T) {
+func TestScopesWithKeepsGrantedScopesAndAddsTheMissingOnes(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv(EnvConfigDir, dir)
 	t.Setenv(EnvKeyringBackend, "file")
 	t.Setenv(EnvToken, "")
 	join := func(s []string) string { return strings.Join(s, ",") }
 
-	// Nothing stored: the full default set plus what is missing.
 	if got := join(ScopesWith([]string{"user.metrics"}, false)); got != "user.info,user.metrics,user.activity" {
 		t.Errorf("logged out: %s", got)
 	}
 	if got := join(ScopesWith([]string{"user.sleepevents"}, false)); got != "user.info,user.metrics,user.activity,user.sleepevents" {
 		t.Errorf("logged out, opt-in scope: %s", got)
 	}
-	// Stored grant: its scopes are kept, the missing one is appended.
 	c := sampleCreds()
 	c.Scopes = []string{"user.activity", "user.sleepevents"}
 	if err := Open(dir).Save(c); err != nil {

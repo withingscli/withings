@@ -15,9 +15,6 @@ import (
 	"github.com/withingscli/withings/internal/output"
 )
 
-// newMCPCmd builds the `withings mcp` command group. Its serve subcommand
-// turns the CLI into an MCP server so an agent runtime can call the Withings
-// API as tools over stdio.
 func newMCPCmd() *cobra.Command {
 	mcpCmd := &cobra.Command{
 		Use:         "mcp",
@@ -51,8 +48,7 @@ func newMCPServeCmd() *cobra.Command {
 			"a tool result goes into the model's context. Tool results carry Withings' body\n" +
 			"as JSON; failures carry the same error envelope the CLI emits, with isError\n" +
 			"set. stdout is owned by the MCP protocol; human progress goes to stderr.",
-		Args: cobra.NoArgs,
-		// stdout is owned by the MCP transport, so it has no JSON/NDJSON shape.
+		Args:        cobra.NoArgs,
 		Annotations: map[string]string{annStdout: "", annExitCodes: "0,1"},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runMCPServe(cmd, opts)
@@ -71,23 +67,12 @@ func runMCPServe(cmd *cobra.Command, opts mcpserver.Options) error {
 	server := mcpserver.New(mcpserver.BuildInfo{Version: version, Commit: commit, Date: date}, opts, apiClient)
 	err := server.Run(cmd.Context(), &mcp.StdioTransport{})
 	if err == nil || isCleanShutdown(err) {
-		// The host closing stdin (EOF) or cancelling the context is the normal
-		// end of an MCP session: exit 0 without printing anything, since stdout
-		// belongs to the transport.
 		return nil
 	}
-	// stdout belongs to the MCP transport for the whole session; surfacing the
-	// envelope as an stderrOnlyError keeps the failure off the protocol channel
-	// (where a client could mis-parse it as a JSON-RPC message) while still
-	// exiting non-zero. The error goes to stderr instead.
 	return &stderrOnlyError{env: envelope.New(envelope.KindInternal, "mcp_serve", err.Error(),
 		"restart 'withings mcp serve'; run 'withings doctor' if it persists")}
 }
 
-// isCleanShutdown reports whether err is the ordinary end of an MCP session.
-// The SDK signals a closed stdio stream with an unexported "server is closing"
-// error that carries the underlying EOF only in its message, so match on that
-// text in addition to the context/EOF sentinels.
 func isCleanShutdown(err error) bool {
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, io.EOF) {
 		return true

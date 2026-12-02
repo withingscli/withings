@@ -1,12 +1,3 @@
-# GoReleaser v2 config. Triggered by .github/workflows/release.yml on v* tags,
-# or by `make release-local` from a maintainer laptop (see Makefile).
-#
-# Local dry run, no credentials or extra tools needed:
-#   make snapshot      (goreleaser release --snapshot --clean)
-#
-# Supply-chain extras (SBOMs via syft, keyless cosign signature over
-# checksums.txt) are OFF unless WITHINGS_RELEASE_ATTEST=1 is set. CI sets it;
-# a laptop without syft/cosign (or without a GitHub OIDC identity) does not.
 version: 2
 
 project_name: withings
@@ -38,18 +29,6 @@ builds:
     ignore:
       - goos: windows
         goarch: arm64
-    # Hook point for macOS Developer ID signing + notarization. There are no
-    # Apple credentials for this project yet, so the darwin binaries ship
-    # unsigned and the cask strips the quarantine attribute instead (see
-    # homebrew_casks below). When credentials exist, add a script that no-ops
-    # for non-darwin targets and when credentials are absent, then enable:
-    #
-    # hooks:
-    #   post:
-    #     - cmd: bash scripts/macos-sign.sh "{{ .Os }}" "{{ .Path }}"
-    #       output: true
-    #
-    # ...and delete the quarantine-stripping postflight from the cask.
 
 archives:
   - id: default
@@ -78,20 +57,10 @@ changelog:
       - "^test:"
       - "^ci:"
 
-# One SPDX SBOM per archive. Needs syft on PATH, hence the gate.
 sboms:
   - artifacts: archive
     disable: '{{ if eq (index .Env "WITHINGS_RELEASE_ATTEST") "1" }}false{{ else }}true{{ end }}'
 
-# Keyless signing via cosign + GitHub OIDC. Signs checksums.txt only;
-# verifying checksums.txt transitively verifies every archive. The bundle
-# (.sigstore.json) carries signature + certificate in one file.
-#
-# `signs` has no disable/if field, so the gate lives in the wrapper script:
-# without WITHINGS_RELEASE_ATTEST=1 it writes nothing and the release simply
-# has no signature. GoReleaser 2.x logs "the signer did not write ..." for
-# that case and carries on; it says v3 will make it an error, so revisit this
-# gate before moving to GoReleaser v3.
 signs:
   - cmd: bash
     args:
@@ -102,11 +71,6 @@ signs:
     artifacts: checksum
     output: true
 
-# Homebrew cask, pushed to withingscli/homebrew-withings on every
-# non-prerelease release. (`brews:` formulas are deprecated in GoReleaser v2.)
-# The token is a short-lived GitHub App installation token minted in
-# release.yml, or the maintainer's own `gh auth token` for `make release-local`;
-# the default Actions token cannot push to a second repository.
 homebrew_casks:
   - name: withings
     binaries:
@@ -115,9 +79,6 @@ homebrew_casks:
     homepage: https://withingscli.com/
     description: Agent-first CLI and MCP server for the Withings API
     skip_upload: auto
-    # The darwin binaries are not Developer ID-signed or notarized, so strip
-    # the Gatekeeper quarantine attribute on macOS; without this, users get
-    # "withings is damaged and cannot be opened". No-op on Linux.
     hooks:
       post:
         install_steps: |

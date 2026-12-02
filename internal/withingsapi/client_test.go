@@ -18,8 +18,6 @@ import (
 	"github.com/withingscli/withings/internal/envelope"
 )
 
-// fake is an httptest Withings: it records every request and answers with
-// whatever the test's handler returns as the JSON wrapper.
 type fake struct {
 	t      *testing.T
 	srv    *httptest.Server
@@ -76,7 +74,8 @@ func (f *fake) client() *Client {
 		ClientCreds: func(context.Context) (string, string, error) {
 			return "client-abc", "secret-xyz", nil
 		},
-		Now: func() time.Time { return time.Unix(1700000000, 0) },
+		ClientID: func(context.Context) (string, error) { return "client-abc", nil },
+		Now:      func() time.Time { return time.Unix(1700000000, 0) },
 	}
 }
 
@@ -130,11 +129,6 @@ func TestCallPaths(t *testing.T) {
 	}
 }
 
-// TestSignedCallVector pins the signature scheme to fixed vectors computed
-// independently (HMAC-SHA256, hex, key = client secret):
-//
-//	getnonce: "getnonce,client-abc,1700000000"
-//	revoke:   "revoke,client-abc,nonce-123"
 func TestSignedCallVector(t *testing.T) {
 	const (
 		nonceSig  = "785eff7585134f5db51e23b7dd165d7a604fe5918d4ced21f9db61e8af97172f"
@@ -242,7 +236,7 @@ func TestStatusMapping(t *testing.T) {
 		{2552, envelope.KindAPI, 5, "upstream_error"},
 		{5000, envelope.KindAPI, 5, "upstream_error"},
 		{10000, envelope.KindAPI, 5, "upstream_error"},
-		{99999, envelope.KindAPI, 5, "upstream_error"}, // undocumented: generic
+		{99999, envelope.KindAPI, 5, "upstream_error"},
 	}
 	for _, tc := range cases {
 		t.Run(fmt.Sprint(tc.status), func(t *testing.T) {
@@ -270,8 +264,6 @@ func TestStatusMapping(t *testing.T) {
 	}
 }
 
-// TestEveryDocumentedStatusHasAFamily walks the family table from
-// docs/API-ENDPOINTS.md section 5 and checks each documented code lands in it.
 func TestEveryDocumentedStatusHasAFamily(t *testing.T) {
 	families := map[string]string{
 		"authentication_failed": "100..102, 200, 401",
@@ -320,8 +312,6 @@ func TestStatusHints(t *testing.T) {
 	if strings.Contains(public.Hint, "partner") {
 		t.Errorf("a public endpoint must not get the partner hint; hint = %q", public.Hint)
 	}
-	// A missing scope: the suggested login must keep every scope the user has
-	// (--scopes replaces the grant), not name the missing one alone.
 	scope := StatusError(MustFind("measure", "getmeas"), AuthBearer, 214, "")
 	if !strings.Contains(scope.Hint, "'withings auth login --scopes user.info,user.metrics,user.activity'") {
 		t.Errorf("logged out, the hint should give the full default set; hint = %q", scope.Hint)
@@ -371,7 +361,6 @@ func TestHTTPAndTransportErrors(t *testing.T) {
 		}
 	}
 
-	// A closed server is a network error, not an API one.
 	f := newFake(t, func(call) string { return ok(`{}`) })
 	c := f.client()
 	f.srv.Close()
@@ -380,7 +369,6 @@ func TestHTTPAndTransportErrors(t *testing.T) {
 		t.Errorf("closed server: got %s/%s, want network", env.Kind, env.Reason)
 	}
 
-	// A slow server trips the context timeout.
 	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-r.Context().Done():
@@ -464,7 +452,6 @@ func TestRejectedTokenIsRefreshedOnce(t *testing.T) {
 		t.Errorf("refreshes = %d, requests = %d, want 1 and 2", refreshes, f.count())
 	}
 
-	// A token that stays rejected is refreshed once, not in a loop.
 	c.Refresh = func(context.Context) (string, error) { refreshes++; return "tok-3", nil }
 	if _, err := c.Call(context.Background(), MustFind("measure", "getmeas"), nil); envelope.From(err).Kind != envelope.KindAuth {
 		t.Errorf("err = %v, want an auth envelope", err)
@@ -485,7 +472,6 @@ func TestMissingCredentialsAreReportedLazily(t *testing.T) {
 	if f.count() != 0 {
 		t.Error("nothing may be sent without credentials")
 	}
-	// A signed call does not need the user token at all.
 	f.handle = func(c call) string { return ok(`{"nonce":"n"}`) }
 	if _, err := c.Call(context.Background(), MustFind("signature", "getnonce"), nil); err != nil {
 		t.Errorf("signed call failed for lack of a user token: %v", err)
@@ -493,7 +479,6 @@ func TestMissingCredentialsAreReportedLazily(t *testing.T) {
 }
 
 func TestStreamPagination(t *testing.T) {
-	// getmeas reports `more` as 0/1; every other endpoint as a boolean.
 	pages := map[string]string{
 		"":   `{"measuregrps":[{"grpid":1},{"grpid":2}],"more":1,"offset":2}`,
 		"2":  `{"measuregrps":[{"grpid":3}],"more":1,"offset":3}`,
@@ -564,7 +549,6 @@ func TestStreamChunksWideWindows(t *testing.T) {
 	if requests != 2 || len(records) != 2 {
 		t.Fatalf("%d requests, %d records; want 2 and 2 (48 hours in 24-hour chunks)", requests, len(records))
 	}
-	// The object keyed by timestamp becomes records carrying that timestamp.
 	want := `{"steps":1,"timestamp":` + epoch(2026, 11, 1, 0, 0, 0) + `}`
 	if records[0] != want {
 		t.Errorf("record = %s, want %s", records[0], want)
@@ -674,8 +658,6 @@ func TestNewHonorsBaseURLOverride(t *testing.T) {
 	}
 }
 
-// A redirect must not be followed: Go re-sends the POST body (signature,
-// refresh token, client secret) on a 307/308 to whichever host is named.
 func TestRedirectsAreNotFollowed(t *testing.T) {
 	var leaked atomic.Int32
 	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -701,9 +683,6 @@ func TestRedirectsAreNotFollowed(t *testing.T) {
 	}
 }
 
-// Offsets that cycle (5, 9, 5, ...) advance on every page, so comparing with
-// the previous offset alone never notices; the walk must still stop instead
-// of looping to the page cap and re-emitting the same records.
 func TestStreamStopsWhenOffsetsCycle(t *testing.T) {
 	f := newFake(t, func(c call) string {
 		next := "5"
@@ -721,7 +700,6 @@ func TestStreamStopsWhenOffsetsCycle(t *testing.T) {
 		t.Errorf("made %d requests, want 3", f.count())
 	}
 
-	// The decoded measure walk (--latest, --all) has the same guard.
 	g := newFake(t, func(c call) string {
 		next := "5"
 		if c.form.Get("offset") == "5" {
@@ -736,8 +714,6 @@ func TestStreamStopsWhenOffsetsCycle(t *testing.T) {
 	}
 }
 
-// Values pass through this package as JSON text more than once (MCP arguments,
-// intraday records, the authorize URL); none of those steps may HTML-escape.
 func TestJSONIsNeverHTMLEscaped(t *testing.T) {
 	if got := ArgString([]any{"a&b", "<c>"}); got != `["a&b","<c>"]` {
 		t.Errorf("ArgString = %s", got)
@@ -754,7 +730,6 @@ func TestJSONIsNeverHTMLEscaped(t *testing.T) {
 	}
 }
 
-// Stream's count includes the call that failed.
 func TestStreamCountsTheFailedRequest(t *testing.T) {
 	f := newFake(t, func(c call) string {
 		if c.form.Get("offset") == "" {
@@ -766,5 +741,36 @@ func TestStreamCountsTheFailedRequest(t *testing.T) {
 		func(json.RawMessage) error { return nil })
 	if err == nil || n != 2 || f.count() != 2 {
 		t.Errorf("Stream = %d requests, %v (the fake saw %d); want 2", n, err, f.count())
+	}
+}
+
+func TestAuthorizeURLAsksForTheClientIDAndNeverTheSecret(t *testing.T) {
+	c := New("test", time.Second)
+	c.ClientID = func(context.Context) (string, error) { return "cid-only", nil }
+	c.ClientCreds = func(context.Context) (string, string, error) {
+		t.Error("the authorize URL asked for the client secret")
+		return "", "", nil
+	}
+	body, err := c.Call(context.Background(), MustFind("oauth2", "authorize2"),
+		url.Values{"state": {"s"}, "scope": {"user.info"}, "redirect_uri": {"http://localhost:8989/callback"}})
+	if err != nil || !strings.Contains(string(body), "client_id=cid-only&") {
+		t.Errorf("authorize URL = %s, %v", body, err)
+	}
+}
+
+func TestAuthorizeURLWithoutAClientIDSourceIsAnAuthError(t *testing.T) {
+	c := New("test", time.Second)
+	_, err := c.Call(context.Background(), MustFind("oauth2", "authorize2"), url.Values{"state": {"s"}})
+	if env := envelope.From(err); err == nil || env.Kind != envelope.KindAuth || env.Reason != "no_client_id" {
+		t.Errorf("err = %v, want auth/no_client_id", err)
+	}
+}
+
+func TestAuthorizeURLReportsTheClientIDLookupFailure(t *testing.T) {
+	c := New("test", time.Second)
+	lookup := envelope.New(envelope.KindAuth, "no_client_id", "none", "set it")
+	c.ClientID = func(context.Context) (string, error) { return "", lookup }
+	if _, err := c.Call(context.Background(), MustFind("oauth2", "authorize2"), url.Values{"state": {"s"}}); err != lookup {
+		t.Errorf("err = %v, want the lookup failure unchanged", err)
 	}
 }

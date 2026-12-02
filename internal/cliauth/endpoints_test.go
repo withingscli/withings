@@ -17,7 +17,6 @@ func TestEndpointOverrides(t *testing.T) {
 		t.Errorf("defaults rejected: %v", err)
 	}
 
-	// Login, refresh and revoke follow the same base as data calls.
 	t.Setenv(EnvAPIBase, "https://wbsapi.us.example.com/")
 	t.Setenv(EnvAuthorizeURL, "https://account.us.example.com/oauth2_user/authorize2")
 	if tokenEndpoint() != "https://wbsapi.us.example.com/v2/oauth2" || signatureEndpoint() != "https://wbsapi.us.example.com/v2/signature" {

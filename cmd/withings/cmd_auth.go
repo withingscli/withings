@@ -110,8 +110,6 @@ func runAuthLogin(cmd *cobra.Command, opts *authLoginOpts) error {
 			"run 'withings auth login --print-url' first, then 'withings auth login --code <redirected-url>'")
 	}
 
-	// A login begun with --print-url fixes the redirect URI, scopes and demo
-	// mode; --code must reuse them or Withings rejects the exchange.
 	pending, havePending := cliauth.Pending{}, false
 	if opts.code != "" {
 		pending, havePending = cliauth.LoadPending(dir)
@@ -131,9 +129,6 @@ func runAuthLogin(cmd *cobra.Command, opts *authLoginOpts) error {
 		scopes = cliauth.DefaultScopes
 	}
 
-	// Client credentials: flag, then environment (the off-argv path that also
-	// serves non-TTY automation), then a previous login's stored pair, then a
-	// prompt. The secret is never echoed and never written to stdout.
 	if opts.clientID == "" {
 		opts.clientID = os.Getenv(cliauth.EnvClientID)
 	}
@@ -227,8 +222,6 @@ func runAuthLogin(cmd *cobra.Command, opts *authLoginOpts) error {
 		if !opts.noBrowser {
 			lo.OpenBrowser = openInBrowser
 		}
-		// With a loopback redirect, stdin is only a fallback and only trusted
-		// when a human is typing; without one it is the sole way to finish.
 		if isTTY || !loopback {
 			lo.Paste = os.Stdin
 		}
@@ -260,8 +253,6 @@ func runAuthLogin(cmd *cobra.Command, opts *authLoginOpts) error {
 	return printResult(loginResult(creds, store.Backend()))
 }
 
-// runPrintURL is step one of the two-step headless login: it emits the
-// authorize URL as JSON and remembers the state for the --code step.
 func runPrintURL(dir string, opts *authLoginOpts, redirectURI string, scopes []string) error {
 	state, err := cliauth.NewState()
 	if err != nil {
@@ -309,7 +300,6 @@ func runTokenStdinLogin(store cliauth.Store) error {
 	return printResult(loginResult(creds, store.Backend()))
 }
 
-// loginResult is the secret-free summary printed after login and refresh.
 func loginResult(c cliauth.Credentials, backend string) map[string]any {
 	scopes := c.Scopes
 	if scopes == nil {
@@ -417,6 +407,7 @@ func runAuthLogout(cmd *cobra.Command, noRevoke bool) error {
 		return envelope.New(envelope.KindConfig, "credential_delete", err.Error(), "run 'withings doctor'")
 	}
 	cliauth.ClearPending(dir)
+	cliauth.RemoveRefreshLock(dir)
 	out["removed"] = err == nil
 	if os.Getenv(cliauth.EnvToken) != "" {
 		output.Progressf(os.Stderr, "note: %s is still set in the environment and will keep being used", cliauth.EnvToken)
@@ -424,17 +415,12 @@ func runAuthLogout(cmd *cobra.Command, noRevoke bool) error {
 	return printResult(out)
 }
 
-// parseScopes splits a comma- or whitespace-separated scope string.
 func parseScopes(s string) []string {
 	return strings.FieldsFunc(s, func(r rune) bool {
 		return r == ',' || r == ' ' || r == '\t' || r == '\n'
 	})
 }
 
-// readLine reads a single line from r one byte at a time, tolerating a missing
-// trailing newline. It is deliberately unbuffered: stdin may be read again
-// afterwards (client ID prompt, then the pasted redirect), and a buffered
-// reader would swallow the later input.
 func readLine(r io.Reader) (string, error) {
 	var b strings.Builder
 	buf := make([]byte, 1)
@@ -455,18 +441,18 @@ func readLine(r io.Reader) (string, error) {
 	}
 }
 
-// openInBrowser launches the platform's default handler for url, invoking the
-// opener directly (never via a shell) so url is not interpreted.
 func openInBrowser(url string) error {
-	var name string
-	var args []string
-	switch runtime.GOOS {
-	case "darwin":
-		name, args = "open", []string{url}
-	case "windows":
-		name, args = "rundll32", []string{"url.dll,FileProtocolHandler", url}
-	default:
-		name, args = "xdg-open", []string{url}
-	}
+	name, args := browserCommand(runtime.GOOS, url)
 	return exec.Command(name, args...).Start()
+}
+
+func browserCommand(goos, url string) (name string, args []string) {
+	switch goos {
+	case "darwin":
+		return "open", []string{url}
+	case "windows":
+		return "rundll32", []string{"url.dll,FileProtocolHandler", url}
+	default:
+		return "xdg-open", []string{url}
+	}
 }

@@ -14,10 +14,6 @@ import (
 	"github.com/withingscli/withings/internal/withingsapi"
 )
 
-// Regression tests for the pre-release defect list.
-
-// A command whose stdout carries tokens, a client secret or an authorization
-// code says so in its schema entry and in its help, and has no MCP tool.
 func TestSecretReturningCommandsAreFlagged(t *testing.T) {
 	isolate(t)
 	root := newRootCmd()
@@ -59,8 +55,6 @@ func TestSecretReturningCommandsAreFlagged(t *testing.T) {
 	}
 }
 
-// `withings schema weight` used to report withings_measure_getmeas, the tool
-// of the raw endpoint underneath it.
 func TestSchemaNamesEachCommandsOwnMCPTool(t *testing.T) {
 	isolate(t)
 	for path, want := range map[string]string{
@@ -125,8 +119,6 @@ func TestSchemaEnvListsEveryVariable(t *testing.T) {
 	}
 }
 
-// The summary's "requests" counts the call that failed, and a failure of the
-// very first call is the ordinary envelope, not a stream.
 func TestAllSummaryCountsTheFailedRequest(t *testing.T) {
 	isolate(t)
 	t.Setenv(cliauth.EnvToken, "tok")
@@ -178,9 +170,6 @@ func TestLastupdateWithWindowFlagNamesBothFlags(t *testing.T) {
 	}
 }
 
-// data_fields help states the behaviour once (it used to say both "all
-// available fields are returned" and "Withings otherwise returns almost
-// nothing") and does not point at a registry key.
 func TestDataFieldsHelpIsNotContradictory(t *testing.T) {
 	isolate(t)
 	root := newRootCmd()
@@ -202,7 +191,6 @@ func TestDataFieldsHelpIsNotContradictory(t *testing.T) {
 	}
 }
 
-// "&", "<" and ">" must come out as themselves everywhere on stdout.
 func TestStdoutIsNotHTMLEscaped(t *testing.T) {
 	isolate(t)
 	t.Setenv(cliauth.EnvClientID, "cid")
@@ -229,7 +217,6 @@ func TestStdoutIsNotHTMLEscaped(t *testing.T) {
 	out, _, _ = run(t, "auth", "login", "--print-url")
 	check("print-url", out, "'<that full redirected URL>'")
 
-	// The envelope main() prints, and the one embedded in an --all summary.
 	_, env, _ = run(t, "weight", "--start", "<&>")
 	var buf strings.Builder
 	env.Write(&buf)
@@ -249,7 +236,6 @@ func TestStdoutIsNotHTMLEscaped(t *testing.T) {
 	check("--all record", out, `"note":"a&b<c>"`)
 }
 
-// logout with the file backend used to leave credentials.key behind.
 func TestLogoutLeavesNoCredentialFiles(t *testing.T) {
 	isolate(t)
 	dir := os.Getenv(cliauth.EnvConfigDir)
@@ -269,12 +255,10 @@ func TestLogoutLeavesNoCredentialFiles(t *testing.T) {
 	if len(left) != 0 {
 		t.Errorf("logout left %v behind", left)
 	}
-	// A second logout has nothing to remove and still succeeds.
 	out, env, _ = run(t, "auth", "logout", "--no-revoke")
 	if env != nil || oneJSONLine(t, "logout", out)["removed"] != false {
 		t.Errorf("second logout: %s (%v)", out, env)
 	}
-	// And a new login after logout works with a fresh key.
 	if err := cliauth.Open(dir).Save(cliauth.Credentials{Method: cliauth.MethodToken, AccessToken: "tok2"}); err != nil {
 		t.Fatal(err)
 	}
@@ -283,8 +267,6 @@ func TestLogoutLeavesNoCredentialFiles(t *testing.T) {
 	}
 }
 
-// `completion` prints a shell script, so it is hidden: not in help's JSON,
-// not in the schema.
 func TestCompletionIsHidden(t *testing.T) {
 	isolate(t)
 	origStderr := os.Stderr

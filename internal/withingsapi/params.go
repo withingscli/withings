@@ -12,19 +12,11 @@ import (
 	"github.com/withingscli/withings/internal/envelope"
 )
 
-// BuildOpts tunes parameter normalization for the calling surface.
 type BuildOpts struct {
-	// Now is the reference time for default windows; zero means time.Now().
-	Now time.Time
-	// AllowWideWindow skips the max-window check (the caller will walk the
-	// window in chunks, see Client.Stream).
+	Now             time.Time
 	AllowWideWindow bool
-	// Label renders a parameter name the way the caller types it ("--data-fields"
-	// on the CLI, "data_fields" over MCP). Nil means the bare name.
-	Label func(name string) string
-	// WideWindowHint is appended to the window_too_large hint (the CLI points
-	// at --all there).
-	WideWindowHint string
+	Label           func(name string) string
+	WideWindowHint  string
 }
 
 func (o BuildOpts) label(name string) string {
@@ -53,12 +45,6 @@ func usageErr(reason, hint, format string, args ...any) *envelope.Error {
 	return envelope.New(envelope.KindUsage, reason, fmt.Sprintf(format, args...), hint)
 }
 
-// BuildParams validates and normalizes caller input (parameter name to raw
-// string) into the form fields for ep, without the action and credentials the
-// client adds. It is the single place where types, enums, required and
-// one-of rules, date conversion, default windows and the data_fields default
-// are applied, so the CLI and the MCP server behave identically. Every
-// failure is a usage envelope whose hint says how to fix the call.
 func (ep *Endpoint) BuildParams(in map[string]string, o BuildOpts) (url.Values, error) {
 	params := ep.UserParams()
 	form, err := NormalizeParams(params, in, o)
@@ -76,10 +62,9 @@ func (ep *Endpoint) BuildParams(in map[string]string, o BuildOpts) (url.Values, 
 		}
 		switch {
 		case p.Name == "data_fields" && len(p.Enum) > 0:
-			// Withings returns almost no metrics unless they are asked for.
 			form.Set(p.Name, strings.Join(p.EnumStrings(), ","))
 		case p.Required && len(p.Enum) == 1:
-			form.Set(p.Name, p.Enum[0].String()) // a constant, e.g. response_type=code
+			form.Set(p.Name, p.Enum[0].String())
 		case p.Required:
 			missing = append(missing, p.Name)
 		}
@@ -90,8 +75,6 @@ func (ep *Endpoint) BuildParams(in map[string]string, o BuildOpts) (url.Values, 
 			"%s: missing required parameter(s): %s", ep.Name(), o.labels(missing))
 	}
 
-	// Conflicts first: "--lastupdate with --startdateymd" must be reported as
-	// the two excluding each other, not as half of a start/end pair.
 	for _, p := range params {
 		if !has(p.Name) {
 			continue
@@ -135,7 +118,6 @@ func (ep *Endpoint) BuildParams(in map[string]string, o BuildOpts) (url.Values, 
 	return form, nil
 }
 
-// applyDefaultWindow fills the date window for endpoints that need one.
 func (ep *Endpoint) applyDefaultWindow(form url.Values, o BuildOpts) {
 	if ep.DefaultWindowSeconds <= 0 {
 		return
@@ -155,8 +137,6 @@ func (ep *Endpoint) applyDefaultWindow(form url.Values, o BuildOpts) {
 			if err != nil {
 				return
 			}
-			// Calendar days, not a duration: subtracting 168 hours from local
-			// midnight lands on the wrong date across a daylight-saving change.
 			form.Set("startdateymd", endT.AddDate(0, 0, -int(window/(24*time.Hour))).Format(time.DateOnly))
 		}
 		return
@@ -176,8 +156,6 @@ func (ep *Endpoint) applyDefaultWindow(form url.Values, o BuildOpts) {
 	}
 }
 
-// checkWindow rejects inverted windows and, unless the caller will chunk,
-// windows longer than the endpoint's documented maximum.
 func (ep *Endpoint) checkWindow(form url.Values, o BuildOpts) error {
 	if s, e := form.Get("startdateymd"), form.Get("enddateymd"); s != "" && e != "" && s > e {
 		return usageErr("bad_window", "swap them, or widen the window",
@@ -207,11 +185,6 @@ func (ep *Endpoint) checkWindow(form url.Values, o BuildOpts) error {
 	return nil
 }
 
-// NormalizeParams converts raw caller input into wire values according to each
-// parameter's type: dates become epoch seconds or YYYY-MM-DD, booleans the
-// literal the API expects, comma lists become JSON arrays where the API wants
-// JSON, and enum values are checked. Empty values count as absent. It does not
-// apply required/one-of rules; BuildParams does.
 func NormalizeParams(params []Param, in map[string]string, o BuildOpts) (url.Values, error) {
 	form := url.Values{}
 	known := map[string]Param{}
@@ -363,16 +336,9 @@ func splitCSV(s string) []string {
 	return out
 }
 
-// ParseTime accepts the three spellings every date parameter takes: unix
-// seconds, RFC 3339, or a plain YYYY-MM-DD date in the local zone. A plain
-// date means local midnight, or 23:59:59 when endOfDay is set (so an end date
-// includes that whole day). dateOnly reports the third form.
 func ParseTime(s string, endOfDay bool) (t time.Time, dateOnly bool, err error) {
 	s = strings.TrimSpace(s)
 	if n, perr := strconv.ParseInt(s, 10, 64); perr == nil && n >= 0 {
-		// 20261101 is a date somebody forgot the dashes in, not a moment in
-		// August 1970; reading it as seconds would silently query the wrong
-		// window and return nothing.
 		if _, cerr := time.Parse("20060102", s); cerr == nil && len(s) == 8 {
 			return time.Time{}, false, fmt.Errorf("ambiguous compact date %q", s)
 		}
@@ -391,9 +357,6 @@ func ParseTime(s string, endOfDay bool) (t time.Time, dateOnly bool, err error) 
 	return d, true, nil
 }
 
-// ArgString converts a decoded JSON argument (an MCP tool input) to the raw
-// string form BuildParams takes: scalars as their text, arrays and objects as
-// JSON. Decode with json.Decoder.UseNumber so large ids survive.
 func ArgString(v any) string {
 	switch v.(type) {
 	case []any, map[string]any:

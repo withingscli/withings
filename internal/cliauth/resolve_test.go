@@ -20,10 +20,7 @@ func TestConfigDirFallsBackWithoutEnv(t *testing.T) {
 	}
 }
 
-// TestResolveTokenPrecedence exercises WITHINGS_TOKEN > stored credentials, using
-// only the file-backed store (via WITHINGS_CONFIG_DIR + WITHINGS_KEYRING_BACKEND=file)
-// so it never touches a real OS keyring.
-func TestResolveTokenPrecedence(t *testing.T) {
+func TestResolveTokenPrefersEnvTokenOverStoredCredentials(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WITHINGS_CONFIG_DIR", dir)
 	t.Setenv("WITHINGS_KEYRING_BACKEND", "file")
