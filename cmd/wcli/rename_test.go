@@ -70,8 +70,9 @@ func TestBuildAndReleaseConfigShipABinaryNamedWcli(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		text := strings.ReplaceAll(string(body), "\r\n", "\n")
 		for _, want := range lines {
-			if !strings.Contains(string(body), want) {
+			if !strings.Contains(text, want) {
 				t.Errorf("%s: missing %q", file, want)
 			}
 		}
