@@ -15,8 +15,12 @@ the three cannot drift apart. The tables below were generated from
 withings mcp serve                          # public, read-only tools
 withings mcp serve --allow-write            # plus public mutating tools
 withings mcp serve --partner                # plus partner read-only tools
-withings mcp serve --allow-write --partner  # everything
+withings mcp serve --allow-write --partner  # every tool there is
 ```
+
+No flag combination exposes an endpoint whose response contains tokens, a
+client secret or an authorization code; see
+[Endpoints that are never tools](#endpoints-that-are-never-tools).
 
 The server uses the credentials stored by `withings auth login` (or
 `WITHINGS_TOKEN`); log in before starting it. stdout belongs to the MCP
@@ -55,13 +59,14 @@ client's `env` block for the server.
 
 | Flags | Tools | Contents |
 |-------|-------|----------|
-| (none) | 26 | 7 decoded tools, 2 diagnostic tools, 17 public read-only endpoints |
-| `--allow-write` | 31 | plus 5 public mutating endpoints |
-| `--partner` | 41 | plus 15 partner read-only endpoints |
-| `--allow-write --partner` | 72 | plus 26 partner mutating endpoints (they need both flags) |
+| (none) | 25 | 7 decoded tools, 2 diagnostic tools, 16 public read-only endpoints |
+| `--allow-write` | 29 | plus 4 public mutating endpoints |
+| `--partner` | 40 | plus 15 partner read-only endpoints |
+| `--allow-write --partner` | 66 | plus 22 partner mutating endpoints (they need both flags) |
 
-The default is deliberately small and safe: a session cannot change anything
-at Withings unless it was started with `--allow-write`. Partner endpoints need
+That is 9 fixed tools plus 57 of the 63 endpoints. The
+default is deliberately small and safe: a session cannot change anything at
+Withings unless it was started with `--allow-write`. Partner endpoints need
 a Withings partner or enterprise contract; an ordinary app is refused by them,
 so leave `--partner` off unless you have one.
 
@@ -99,36 +104,35 @@ make no network call and return no secrets.
 
 ### Endpoint tools
 
-One tool per Withings endpoint, named `withings_<service>_<action>`, grouped
-by the flags that expose them.
+One tool per Withings endpoint that returns no secrets, named
+`withings_<service>_<action>`, grouped by the flags that expose them. Every
+endpoint tool takes `dry_run`.
 
-#### Public read-only: always present (17)
-
-| Tool | CLI twin | Arguments (`*` = required) |
-|---|---|---|
-| `withings_oauth2_authorize2` | `withings oauth2 authorize2` | `mode`, `redirect_uri`*, `response_type`, `scope`*, `state`* |
-| `withings_oauth2_getdemoaccess` | `withings oauth2 getdemoaccess` | `scope_oauth2`* |
-| `withings_signature_getnonce` | `withings signature getnonce` | none |
-| `withings_measure_getmeas` | `withings measure getmeas` | `category`, `enddate`, `lastupdate`, `meastype`, `meastypes`, `offset`, `startdate` |
-| `withings_measure_getactivity` | `withings measure getactivity` | `data_fields`, `enddateymd`, `lastupdate`, `offset`, `startdateymd` |
-| `withings_measure_getintradayactivity` | `withings measure getintradayactivity` | `data_fields`, `enddate`, `startdate` |
-| `withings_measure_getworkouts` | `withings measure getworkouts` | `data_fields`, `enddateymd`, `lastupdate`, `offset`, `startdateymd` |
-| `withings_heart_get` | `withings heart get` | `signal_token`, `signalid`, `with_filtered`, `with_intervals` |
-| `withings_heart_list` | `withings heart list` | `enddate`, `offset`, `startdate` |
-| `withings_stetho_get` | `withings stetho get` | `signalid`* |
-| `withings_stetho_list` | `withings stetho list` | `enddate`, `offset`, `startdate` |
-| `withings_sleep_get` | `withings sleep get` | `data_fields`, `enddate`, `meastypes`, `startdate` |
-| `withings_sleep_getsummary` | `withings sleep getsummary` | `data_fields`, `enddateymd`, `lastupdate`, `offset`, `startdateymd` |
-| `withings_user_getdevice` | `withings user getdevice` | none |
-| `withings_user_getgoals` | `withings user getgoals` | none |
-| `withings_notify_get` | `withings notify get` | `appli`, `callbackurl`* |
-| `withings_notify_list` | `withings notify list` | `appli` |
-
-#### Public mutating: `--allow-write` (5)
+#### Public read-only: always present (16)
 
 | Tool | CLI twin | Arguments (`*` = required) |
 |---|---|---|
-| `withings_oauth2_requesttoken` | `withings oauth2 requesttoken` | `code`, `dry_run`, `grant_type`*, `redirect_uri`, `refresh_token` |
+| `withings_oauth2_authorize2` | `withings oauth2 authorize2` | `dry_run`, `mode`, `redirect_uri`*, `response_type`, `scope`*, `state`* |
+| `withings_signature_getnonce` | `withings signature getnonce` | `dry_run` |
+| `withings_measure_getmeas` | `withings measure getmeas` | `category`, `dry_run`, `enddate`, `lastupdate`, `meastype`, `meastypes`, `offset`, `startdate` |
+| `withings_measure_getactivity` | `withings measure getactivity` | `data_fields`, `dry_run`, `enddateymd`, `lastupdate`, `offset`, `startdateymd` |
+| `withings_measure_getintradayactivity` | `withings measure getintradayactivity` | `data_fields`, `dry_run`, `enddate`, `startdate` |
+| `withings_measure_getworkouts` | `withings measure getworkouts` | `data_fields`, `dry_run`, `enddateymd`, `lastupdate`, `offset`, `startdateymd` |
+| `withings_heart_get` | `withings heart get` | `dry_run`, `signal_token`, `signalid`, `with_filtered`, `with_intervals` |
+| `withings_heart_list` | `withings heart list` | `dry_run`, `enddate`, `offset`, `startdate` |
+| `withings_stetho_get` | `withings stetho get` | `dry_run`, `signalid`* |
+| `withings_stetho_list` | `withings stetho list` | `dry_run`, `enddate`, `offset`, `startdate` |
+| `withings_sleep_get` | `withings sleep get` | `data_fields`, `dry_run`, `enddate`, `meastypes`, `startdate` |
+| `withings_sleep_getsummary` | `withings sleep getsummary` | `data_fields`, `dry_run`, `enddateymd`, `lastupdate`, `offset`, `startdateymd` |
+| `withings_user_getdevice` | `withings user getdevice` | `dry_run` |
+| `withings_user_getgoals` | `withings user getgoals` | `dry_run` |
+| `withings_notify_get` | `withings notify get` | `appli`, `callbackurl`*, `dry_run` |
+| `withings_notify_list` | `withings notify list` | `appli`, `dry_run` |
+
+#### Public mutating: `--allow-write` (4)
+
+| Tool | CLI twin | Arguments (`*` = required) |
+|---|---|---|
 | `withings_oauth2_revoke` | `withings oauth2 revoke` | `dry_run`, `userid`* |
 | `withings_notify_revoke` | `withings notify revoke` | `appli`, `callbackurl`*, `dry_run` |
 | `withings_notify_subscribe` | `withings notify subscribe` | `appli`*, `callbackurl`*, `comment`, `dry_run` |
@@ -138,30 +142,27 @@ by the flags that expose them.
 
 | Tool | CLI twin | Arguments (`*` = required) |
 |---|---|---|
-| `withings_oauth2_listusers` | `withings oauth2 listusers` | `offset` |
-| `withings_user_get` | `withings user get` | `email`, `userid` |
-| `withings_rawdata_get` | `withings rawdata get` | `enddate`*, `hash_deviceid`*, `offset`, `rawdata_type`*, `startdate`* |
-| `withings_device_getfeatures` | `withings device getfeatures` | `model`*, `userid`* |
-| `withings_dropshipment_getorderstatus` | `withings dropshipment getorderstatus` | `customer_ref_ids`, `customerid`, `enrich`, `order_ids` |
-| `withings_order_getdetail` | `withings order getdetail` | `customer_ref_ids`, `customerid`, `order_ids` |
-| `withings_survey_get` | `withings survey get` | `lang`, `surveyid`* |
-| `withings_survey_list` | `withings survey list` | `offset` |
-| `withings_survey_listusers` | `withings survey listusers` | `surveyid`* |
-| `withings_answers_get` | `withings answers get` | `enddate`, `startdate`*, `surveyid`, `userid`* |
-| `withings_nudge_get` | `withings nudge get` | `nudgeid`* |
-| `withings_nudge_list` | `withings nudge list` | `offset` |
-| `withings_nudgecampaign_get` | `withings nudgecampaign get` | `nudgecampaignid`* |
-| `withings_nudgecampaign_list` | `withings nudgecampaign list` | `offset` |
-| `withings_nudgecampaign_listusers` | `withings nudgecampaign listusers` | `nudgecampaignid`*, `offset` |
+| `withings_oauth2_listusers` | `withings oauth2 listusers` | `dry_run`, `offset` |
+| `withings_user_get` | `withings user get` | `dry_run`, `email`, `userid` |
+| `withings_rawdata_get` | `withings rawdata get` | `dry_run`, `enddate`*, `hash_deviceid`*, `offset`, `rawdata_type`*, `startdate`* |
+| `withings_device_getfeatures` | `withings device getfeatures` | `dry_run`, `model`*, `userid`* |
+| `withings_dropshipment_getorderstatus` | `withings dropshipment getorderstatus` | `customer_ref_ids`, `customerid`, `dry_run`, `enrich`, `order_ids` |
+| `withings_order_getdetail` | `withings order getdetail` | `customer_ref_ids`, `customerid`, `dry_run`, `order_ids` |
+| `withings_survey_get` | `withings survey get` | `dry_run`, `lang`, `surveyid`* |
+| `withings_survey_list` | `withings survey list` | `dry_run`, `offset` |
+| `withings_survey_listusers` | `withings survey listusers` | `dry_run`, `surveyid`* |
+| `withings_answers_get` | `withings answers get` | `dry_run`, `enddate`, `startdate`*, `surveyid`, `userid`* |
+| `withings_nudge_get` | `withings nudge get` | `dry_run`, `nudgeid`* |
+| `withings_nudge_list` | `withings nudge list` | `dry_run`, `offset` |
+| `withings_nudgecampaign_get` | `withings nudgecampaign get` | `dry_run`, `nudgecampaignid`* |
+| `withings_nudgecampaign_list` | `withings nudgecampaign list` | `dry_run`, `offset` |
+| `withings_nudgecampaign_listusers` | `withings nudgecampaign listusers` | `dry_run`, `nudgecampaignid`*, `offset` |
 
-#### Partner mutating: `--allow-write --partner` (26)
+#### Partner mutating: `--allow-write --partner` (22)
 
 | Tool | CLI twin | Arguments (`*` = required) |
 |---|---|---|
-| `withings_oauth2_createclient` | `withings oauth2 createclient` | `description`*, `dry_run`, `intended_environment`*, `intended_integrations`*, `name`*, `redirect_uris`* |
-| `withings_oauth2_recoverauthorizationcode` | `withings oauth2 recoverauthorizationcode` | `dry_run`, `userid`* |
 | `withings_measure_confirmuser` | `withings measure confirmuser` | `dry_run`, `grpid`*, `is_confirmed`* |
-| `withings_user_activate` | `withings user activate` | `birthdate`*, `dry_run`, `email`*, `external_id`*, `firstname`, `gender`*, `goals`, `lastname`, `mac_addresses`*, `mailingpref`*, `measures`*, `phonenumber`, `preflang`*, `recovery_code`, `redirect_uri`, `shortname`*, `timezone`*, `unit_pref`* |
 | `withings_user_addtorpm` | `withings user addtorpm` | `assistance_onboarding`, `category`, `department`, `dry_run`, `external_ids`, `icdcodeids`, `programid`*, `sms_onboarding`, `userid`* |
 | `withings_user_link` | `withings user link` | `dry_run`, `mac_addresses`* |
 | `withings_user_unlink` | `withings user unlink` | `dry_run`, `mac_address`* |
@@ -171,7 +172,6 @@ by the flags that expose them.
 | `withings_device_enablefeature` | `withings device enablefeature` | `dry_run`, `feature_name`*, `model`*, `userid`* |
 | `withings_device_endpartnerprogram` | `withings device endpartnerprogram` | `dry_run`, `mac_address`*, `status`* |
 | `withings_dropshipment_createorder` | `withings dropshipment createorder` | `customerid`, `dry_run`, `order`*, `platformid`, `testmode` |
-| `withings_dropshipment_createuserorder` | `withings dropshipment createuserorder` | `birthdate`*, `dry_run`, `email`*, `external_id`*, `firstname`, `gender`*, `goals`, `lastname`, `mailingpref`*, `measures`*, `order`*, `phonenumber`, `preflang`*, `recovery_code`, `shortname`*, `testmode`, `timezone`*, `unit_pref`* |
 | `withings_dropshipment_delete` | `withings dropshipment delete` | `dry_run`, `order_id`* |
 | `withings_dropshipment_update` | `withings dropshipment update` | `dry_run`, `order`*, `order_id`* |
 | `withings_survey_activate` | `withings survey activate` | `dry_run`, `surveyid`*, `userids`* |
@@ -190,9 +190,10 @@ by the flags that expose them.
 - **Names** are the vendor parameter names in snake_case, which are the CLI
   flags with `-` replaced by `_` (`--data-fields` is `data_fields`,
   `--last-update` is `last_update`).
-- **Schemas are strict**: every tool's input schema has
+- **Schemas are strict, and enforced**: every tool's input schema has
   `additionalProperties: false`, lists `required` arguments and carries enums
-  where the registry has them. An unknown argument is rejected with an
+  where the registry has them. An argument the schema does not declare is
+  rejected by every tool, the argument-less ones included, with an
   `unknown_param` usage error whose hint lists the valid names.
 - **Dates** (`startdate`, `enddate`, `lastupdate`, `startdateymd`,
   `enddateymd`, `start`, `end`, `last_update`) are strings and accept
@@ -202,18 +203,21 @@ by the flags that expose them.
   days for `measure_getactivity`, `measure_getworkouts` and
   `sleep_getsummary`, 24 hours for `sleep_get`.
 - **`data_fields`** is a comma-separated string. When omitted, every
-  documented field is sent, because Withings otherwise returns almost
-  nothing.
-- **Pagination**: there is no `--all`. When a result has a truthy `more`, call
-  again with the same arguments plus `offset` set to the returned `offset`.
+  documented field is requested, because Withings otherwise returns almost
+  nothing for activity, workouts and sleep.
+- **Pagination**: there is no streaming over MCP (the CLI's `--all` has no
+  counterpart). When a result has a truthy `more`, call again with the same
+  arguments plus `offset` set to the returned `offset`.
   On the decoded measure tools, `latest: true` follows every page itself and
   returns the newest measure of each type.
 - **24-hour endpoints**: `withings_sleep_get` and
   `withings_measure_getintradayactivity` refuse a window longer than 24 hours
   (`window_too_large`); call once per 24-hour window.
-- **`dry_run`**: every mutating tool takes `dry_run: true`, which returns the
-  exact request (URL, action, parameters; secrets redacted) without sending
-  anything. Use it before the real call.
+- **`dry_run`**: every endpoint tool, read-only or mutating, takes
+  `dry_run: true`, which returns the exact request (URL, action, parameters;
+  secrets redacted) without sending anything and without needing credentials.
+  Use it before any mutating call. The decoded and diagnostic tools do not
+  declare `dry_run` and reject it like any other undeclared argument.
 - **Credentials are never arguments.** `client_id`, `nonce`, `signature` and
   the bearer token are added by the server.
 - **Annotations**: read-only tools carry `readOnlyHint: true`; mutating tools
@@ -225,6 +229,8 @@ Every tool returns a single `text` content block.
 
 - **Endpoint tools** return Withings' `body` as JSON text (the
   `{"status":0,"body":...}` wrapper is removed).
+- **JSON text is not HTML-escaped**: `&`, `<` and `>` appear as themselves, so
+  a URL in a result can be used as it is.
 - **Decoded tools** return the decoded document described above.
 - **A failure** returns the same envelope the CLI prints on stdout, with
   `isError: true`, so a model can read `kind` and `hint` and correct itself:
@@ -255,13 +261,33 @@ never are. A usage error raised by validation looks like this:
 {"content":[{"type":"text","text":"{\"error\":{\"kind\":\"usage\",\"code\":3,\"reason\":\"window_too_large\",\"message\":\"sleep get: the window is 119h59m59s but the endpoint returns at most 24 hours per call\",\"hint\":\"Withings silently returns only the first 24 hours after startdate; narrow the window to at most 24 hours, and call the tool once per window\"}}"}],"isError":true}
 ```
 
-## Tokens in tool results
+## Endpoints that are never tools
 
-Two endpoint tools return OAuth tokens in their result, because that is what
-the endpoints do: `withings_oauth2_getdemoaccess` (default set; tokens for
-Withings' demo account) and `withings_oauth2_requesttoken` (`--allow-write`).
-A model does not need either to read data; `withings auth login` on the
-command line is the managed way to obtain and store tokens.
+A tool result is handed to the model, so a token in a result is a token in a
+model's context. Six endpoints return credentials in their response and are
+therefore not MCP tools under any flag combination, `--allow-write --partner`
+included:
+
+| CLI command | Returns | Audience |
+|---|---|---|
+| `withings oauth2 createclient` | a client secret | partner |
+| `withings oauth2 getdemoaccess` | access and refresh tokens | public |
+| `withings oauth2 recoverauthorizationcode` | an authorization code | partner |
+| `withings oauth2 requesttoken` | access and refresh tokens | public |
+| `withings user activate` | an authorization code | partner |
+| `withings dropshipment createuserorder` | an authorization code | partner |
+
+The rule is an attribute of the endpoint registry (`returns_secrets` in
+`internal/withingsapi/data/endpoints.json`), not a list in the server, and
+`TestSecretReturningEndpointsAreNeverTools` fails if a marked endpoint is
+exposed or if an endpoint whose documented response holds a token, secret or
+code is left unmarked. Calling one of them is the same protocol error as any
+other unknown tool.
+
+They remain CLI commands (`withings schema` reports `"returns_secrets": true`
+and no `mcp_tool` for them, and their help carries a warning). A model does
+not need any of them to read data: `withings auth login` on the command line
+is the managed way to obtain and store tokens, and it prints none.
 
 ## Example session
 
@@ -290,7 +316,7 @@ Among the `tools/list` results, the entry for `withings_weight`:
     "idempotentHint": false,
     "readOnlyHint": true
   },
-  "description": "Weight history, decoded to kilograms.\nReads `measure getmeas` and flattens it to one record per measure:\n{time (RFC 3339), type (id), key (e.g. \"weight\"), value (raw value x 10^exponent, already applied),\nunit, grpid, deviceid, category, attrib, model, position?, meaning?, raw:{value,exponent}}.\nWithout --all the document is {measures:[...], count, more, offset, timezone, updatetime, window}.\nThe default window is the last 30 days; pass start/end or last_update to change it.\nTypes returned: weight.",
+  "description": "Weight history, decoded to kilograms.\nReads `measure getmeas` and flattens it to one record per measure:\n{time (RFC 3339), type (id), key (e.g. \"weight\"), value (raw value x 10^exponent, already applied),\nunit, grpid, deviceid, category, attrib, model, position?, meaning?, raw:{value,exponent}}.\nOne call returns one page: {measures:[...], count, more, offset, timezone, updatetime, window}.\nThe default window is the last 30 days; pass start/end or last_update to change it.\nTypes returned: weight.",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {

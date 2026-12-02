@@ -67,6 +67,15 @@ type Store interface {
 	Backend() string // "keyring" or "encrypted-file"
 }
 
+// BackendLabel is a store's backend as prose ("OS keyring", "encrypted file")
+// for messages to humans; Backend() is the machine-readable name.
+func BackendLabel(s Store) string {
+	if s.Backend() == "keyring" {
+		return "OS keyring"
+	}
+	return "encrypted file"
+}
+
 // Open returns the keyring store if the platform keyring works, otherwise
 // the encrypted-file fallback. Setting WITHINGS_KEYRING_BACKEND=file forces the
 // encrypted-file backend even where a keyring exists — useful for CI, headless
@@ -303,10 +312,19 @@ func (f fileStore) Load() (Credentials, error) {
 	return c, json.Unmarshal(plain, &c)
 }
 
+// Delete removes the credentials file and, once it is gone, the key that
+// sealed it: a key with nothing to decrypt is only litter in the config
+// directory, and the next Save creates a fresh one.
 func (f fileStore) Delete() error {
 	err := os.Remove(f.credPath())
-	if os.IsNotExist(err) {
+	if err != nil && !os.IsNotExist(err) {
+		return err // the credentials are still there; they still need their key
+	}
+	if kerr := os.Remove(f.keyPath()); kerr != nil && !os.IsNotExist(kerr) {
+		return kerr
+	}
+	if err != nil {
 		return ErrNotFound
 	}
-	return err
+	return nil
 }

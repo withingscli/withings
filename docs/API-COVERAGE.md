@@ -13,39 +13,51 @@ The tables in this file were generated from `withings schema` and an MCP
 ## Summary
 
 The CLI implements **all 63 vendor operations**: the 62 RPC actions plus the
-browser authorization URL. Each one is a `withings <service> <action>` command
-and a `withings_<service>_<action>` MCP tool.
+browser authorization URL. Each one is a `withings <service> <action>`
+command. 57 of them are also a `withings_<service>_<action>` MCP tool; the
+other 6 return tokens, a client secret or an authorization code and are
+deliberately never MCP tools (the "No MCP tool" column).
 
-| Service | Endpoints | Public read | Public mutating | Partner read | Partner mutating |
-|---|---|---|---|---|---|
-| `oauth2` | 7 | 2 | 2 | 1 | 2 |
-| `signature` | 1 | 1 | 0 | 0 | 0 |
-| `measure` | 5 | 4 | 0 | 0 | 1 |
-| `heart` | 2 | 2 | 0 | 0 | 0 |
-| `stetho` | 2 | 2 | 0 | 0 | 0 |
-| `sleep` | 2 | 2 | 0 | 0 | 0 |
-| `user` | 7 | 2 | 0 | 1 | 4 |
-| `notify` | 5 | 2 | 3 | 0 | 0 |
-| `rawdata` | 3 | 0 | 0 | 1 | 2 |
-| `device` | 4 | 0 | 0 | 1 | 3 |
-| `dropshipment` | 5 | 0 | 0 | 1 | 4 |
-| `order` | 1 | 0 | 0 | 1 | 0 |
-| `survey` | 5 | 0 | 0 | 3 | 2 |
-| `answers` | 1 | 0 | 0 | 1 | 0 |
-| `nudge` | 5 | 0 | 0 | 2 | 3 |
-| `nudgecampaign` | 8 | 0 | 0 | 3 | 5 |
-| **total** | **63** | **17** | **5** | **15** | **26** |
+| Service | Endpoints | Public read | Public mutating | Partner read | Partner mutating | No MCP tool |
+|---|---|---|---|---|---|---|
+| `oauth2` | 7 | 2 | 2 | 1 | 2 | 4 |
+| `signature` | 1 | 1 | 0 | 0 | 0 | 0 |
+| `measure` | 5 | 4 | 0 | 0 | 1 | 0 |
+| `heart` | 2 | 2 | 0 | 0 | 0 | 0 |
+| `stetho` | 2 | 2 | 0 | 0 | 0 | 0 |
+| `sleep` | 2 | 2 | 0 | 0 | 0 | 0 |
+| `user` | 7 | 2 | 0 | 1 | 4 | 1 |
+| `notify` | 5 | 2 | 3 | 0 | 0 | 0 |
+| `rawdata` | 3 | 0 | 0 | 1 | 2 | 0 |
+| `device` | 4 | 0 | 0 | 1 | 3 | 0 |
+| `dropshipment` | 5 | 0 | 0 | 1 | 4 | 1 |
+| `order` | 1 | 0 | 0 | 1 | 0 | 0 |
+| `survey` | 5 | 0 | 0 | 3 | 2 | 0 |
+| `answers` | 1 | 0 | 0 | 1 | 0 | 0 |
+| `nudge` | 5 | 0 | 0 | 2 | 3 | 0 |
+| `nudgecampaign` | 8 | 0 | 0 | 3 | 5 | 0 |
+| **total** | **63** | **17** | **5** | **15** | **26** | **6** |
 
 - **Audience.** "public" endpoints work with any app created in the
   self-serve developer dashboard. "partner" endpoints need a Withings
   contract (partner/enterprise plan, RPM, cellular devices, research); an
   ordinary app is refused.
-- **Mutating** endpoints change state at Withings. They are sent once, never
-  retried, and take `--dry-run` (CLI) or `dry_run` (MCP).
+- **Mutating** endpoints change state at Withings. They are sent once and
+  never retried. Every endpoint, mutating or not, takes `--dry-run` (CLI) or
+  `dry_run` (MCP), which shows the request without sending it.
+- **No MCP tool / "none: returns secrets".** The response of these endpoints
+  contains access and refresh tokens (`oauth2 requesttoken`,
+  `oauth2 getdemoaccess`), a client secret (`oauth2 createclient`) or an
+  authorization code (`oauth2 recoverauthorizationcode`, `user activate`,
+  `dropshipment createuserorder`). A tool result goes into a model's context,
+  so `withings mcp serve` never exposes them, under any flags. The registry
+  marks them `returns_secrets`; `withings schema` shows
+  `"returns_secrets": true` and their help carries a warning. They remain
+  available as CLI commands.
 - **Served with** is the `withings mcp serve` flag set that exposes the tool:
   none for public read-only tools, `--allow-write` for mutating ones,
-  `--partner` for partner ones, both for partner mutating ones. On the CLI
-  every command is always available.
+  `--partner` for partner ones, both for partner mutating ones, "never" for
+  the six above. On the CLI every command is always available.
 - **Auth.** "bearer" is the user's access token. "signed" is a nonce plus an
   HMAC made with the application's client ID and secret, with no user token.
   "none" is the authorization URL, which the CLI only builds.
@@ -56,11 +68,11 @@ and a `withings_<service>_<action>` MCP tool.
 | # | Vendor operation | Service | Action | CLI command | MCP tool | Served with | Audience | Mutating | Auth | Scopes | Paging |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Authorization URL | `oauth2` | `authorize2` | `withings oauth2 authorize2` | `withings_oauth2_authorize2` | default | public | no | none | - | - |
-| 2 | OAuth 2.0 - Create OAuth2.0 application | `oauth2` | `createclient` | `withings oauth2 createclient` | `withings_oauth2_createclient` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
-| 3 | OAuth 2.0 - Get access to demo account | `oauth2` | `getdemoaccess` | `withings oauth2 getdemoaccess` | `withings_oauth2_getdemoaccess` | default | public | no | signed | - | - |
+| 2 | OAuth 2.0 - Create OAuth2.0 application | `oauth2` | `createclient` | `withings oauth2 createclient` | none: returns secrets | never | partner | yes | signed | - | - |
+| 3 | OAuth 2.0 - Get access to demo account | `oauth2` | `getdemoaccess` | `withings oauth2 getdemoaccess` | none: returns secrets | never | public | no | signed | - | - |
 | 4 | OAuth 2.0 - Get user list | `oauth2` | `listusers` | `withings oauth2 listusers` | `withings_oauth2_listusers` | `--partner` | partner | no | signed | - | `more`/`offset` |
-| 5 | OAuth 2.0 - Retrieve a new authorization code | `oauth2` | `recoverauthorizationcode` | `withings oauth2 recoverauthorizationcode` | `withings_oauth2_recoverauthorizationcode` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
-| 6 | OAuth 2.0 - Request Access and Refresh Tokens | `oauth2` | `requesttoken` | `withings oauth2 requesttoken` | `withings_oauth2_requesttoken` | `--allow-write` | public | yes | signed | - | - |
+| 5 | OAuth 2.0 - Retrieve a new authorization code | `oauth2` | `recoverauthorizationcode` | `withings oauth2 recoverauthorizationcode` | none: returns secrets | never | partner | yes | signed | - | - |
+| 6 | OAuth 2.0 - Request Access and Refresh Tokens | `oauth2` | `requesttoken` | `withings oauth2 requesttoken` | none: returns secrets | never | public | yes | signed | - | - |
 | 7 | OAuth 2.0 - Revoke user access | `oauth2` | `revoke` | `withings oauth2 revoke` | `withings_oauth2_revoke` | `--allow-write` | public | yes | signed | - | - |
 | 8 | Signature v2 - Getnonce | `signature` | `getnonce` | `withings signature getnonce` | `withings_signature_getnonce` | default | public | no | signed | - | - |
 | 9 | Measure - Getmeas | `measure` | `getmeas` | `withings measure getmeas` | `withings_measure_getmeas` | default | public | no | bearer | user.metrics | `more`/`offset` |
@@ -74,7 +86,7 @@ and a `withings_<service>_<action>` MCP tool.
 | 17 | Stetho v2 - List | `stetho` | `list` | `withings stetho list` | `withings_stetho_list` | default | public | no | bearer | user.metrics | `more`/`offset` |
 | 18 | Sleep v2 - Get | `sleep` | `get` | `withings sleep get` | `withings_sleep_get` | default | public | no | bearer | user.activity | - |
 | 19 | Sleep v2 - Getsummary | `sleep` | `getsummary` | `withings sleep getsummary` | `withings_sleep_getsummary` | default | public | no | bearer | user.activity | `more`/`offset` |
-| 20 | User v2 - Activate | `user` | `activate` | `withings user activate` | `withings_user_activate` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 20 | User v2 - Activate | `user` | `activate` | `withings user activate` | none: returns secrets | never | partner | yes | signed | - | - |
 | 21 | User v2 - Addtorpm | `user` | `addtorpm` | `withings user addtorpm` | `withings_user_addtorpm` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
 | 22 | User v2 - Get | `user` | `get` | `withings user get` | `withings_user_get` | `--partner` | partner | no | signed | - | - |
 | 23 | User v2 - Getdevice | `user` | `getdevice` | `withings user getdevice` | `withings_user_getdevice` | default | public | no | bearer | user.info | - |
@@ -94,9 +106,9 @@ and a `withings_<service>_<action>` MCP tool.
 | 37 | Device v2 - Endpartnerprogram | `device` | `endpartnerprogram` | `withings device endpartnerprogram` | `withings_device_endpartnerprogram` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
 | 38 | Device v2 - Getfeatures | `device` | `getfeatures` | `withings device getfeatures` | `withings_device_getfeatures` | `--partner` | partner | no | signed | - | - |
 | 39 | Dropshipment v2 - Createorder | `dropshipment` | `createorder` | `withings dropshipment createorder` | `withings_dropshipment_createorder` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
-| 40 | Dropshipment v2 - Createuserorder | `dropshipment` | `createuserorder` | `withings dropshipment createuserorder` | `withings_dropshipment_createuserorder` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 40 | Dropshipment v2 - Createuserorder | `dropshipment` | `createuserorder` | `withings dropshipment createuserorder` | none: returns secrets | never | partner | yes | signed | - | - |
 | 41 | Dropshipment v2 - Delete | `dropshipment` | `delete` | `withings dropshipment delete` | `withings_dropshipment_delete` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
-| 42 | Dropshipment v2 - Getorderstatus | `dropshipment` | `getorderstatus` | `withings dropshipment getorderstatus` | `withings_dropshipment_getorderstatus` | `--partner` | partner | no | signed | - | - |
+| 42 | Dropshipment v2 - Getorderstatus (deprecated) | `dropshipment` | `getorderstatus` | `withings dropshipment getorderstatus` | `withings_dropshipment_getorderstatus` | `--partner` | partner | no | signed | - | - |
 | 43 | Dropshipment v2 - Update | `dropshipment` | `update` | `withings dropshipment update` | `withings_dropshipment_update` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
 | 44 | Order v2 - Getdetail | `order` | `getdetail` | `withings order getdetail` | `withings_order_getdetail` | `--partner` | partner | no | signed | - | - |
 | 45 | Survey v2 - Activate | `survey` | `activate` | `withings survey activate` | `withings_survey_activate` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
@@ -120,7 +132,7 @@ and a `withings_<service>_<action>` MCP tool.
 | 63 | Nudgecampaign v2 - Update | `nudgecampaign` | `update` | `withings nudgecampaign update` | `withings_nudgecampaign_update` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
 
 `dropshipment getorderstatus` is deprecated by Withings in favour of
-`order getdetail`.
+`order getdetail`; `withings schema` reports it with `"deprecated": true`.
 
 ## Decoded commands
 
@@ -155,13 +167,26 @@ and `auth logout` call `oauth2 requesttoken`, `signature getnonce` and
 - Parameter validation, date conversion, the 24-hour window rule, pagination,
   status-code mapping, retry rules and the MCP tool sets are covered by unit
   tests against a local fake server.
+- `TestSecretReturningEndpointsAreNeverTools` fails if an endpoint marked
+  `returns_secrets` is exposed over MCP under any flag combination, or if an
+  endpoint whose documented response holds a token, secret or code is not
+  marked.
+- `TestEndToEndLifecycle` drives login, data calls, refresh and logout through
+  the real binary code path against a strict in-process fake that rejects any
+  request the vendor spec would not accept.
 
 ## Limits of this audit
 
-- **No live account was used.** Requests and response handling are tested
-  against fakes built from the spec and the guide. Live behaviour was probed
-  only without authentication (invalid token, missing parameters) to confirm
-  the error envelope.
+- **No live account was used.** v0.1.0 is verified against the vendor OpenAPI
+  document and a strict in-process fake built from the spec and the guide,
+  not yet against a live Withings account. Live behaviour was probed only
+  without authentication (invalid token, missing parameters) to confirm the
+  error envelope.
+- **The loopback callback is unconfirmed.** Whether Withings accepts
+  `http://localhost:8989/callback` as the Callback URL of a given app has not
+  been confirmed against the developer dashboard. The headless
+  `withings auth login --print-url` / `--code` flow works with any callback
+  URL the app has registered and is the fallback.
 - **Partner endpoints are untested against Withings.** They are built from the
   spec; no partner contract was available.
 - **Points the spec leaves open** are marked UNVERIFIED in

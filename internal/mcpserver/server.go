@@ -16,6 +16,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -40,9 +42,12 @@ type Options struct {
 	Partner    bool // also expose partner-only endpoints
 }
 
-// Exposed reports whether an endpoint's tool is part of a session.
+// Exposed reports whether an endpoint's tool is part of a session. An
+// endpoint whose response carries credentials (Endpoint.ReturnsSecrets) never
+// is, under any options: a tool result is handed to the model, and tokens
+// must not reach a model's context.
 func (o Options) Exposed(ep *withingsapi.Endpoint) bool {
-	return (o.AllowWrite || !ep.Mutating) && (o.Partner || !ep.Partner())
+	return !ep.Secret() && (o.AllowWrite || !ep.Mutating) && (o.Partner || !ep.Partner())
 }
 
 const dryRunArg = "dry_run"
@@ -70,7 +75,7 @@ func New(build BuildInfo, opts Options, newClient func() *withingsapi.Client) *m
 		if !opts.Exposed(ep) {
 			continue
 		}
-		addTool(server, ep.ToolName(), ep.Doc(), inputSchema(ep.UserParams(), ep.Mutating), !ep.Mutating,
+		addTool(server, ep.ToolName(), ep.Doc(), inputSchema(ep.UserParams(), true), !ep.Mutating,
 			func(ctx context.Context, in map[string]string) *mcp.CallToolResult {
 				dryRun := in[dryRunArg] == "true"
 				delete(in, dryRunArg)
@@ -137,6 +142,7 @@ func addTool(s *mcp.Server, name, desc string, schema map[string]any, readOnly b
 			}
 		}()
 		in := map[string]string{}
+		props, _ := schema["properties"].(map[string]any)
 		if raw := bytes.TrimSpace(req.Params.Arguments); len(raw) > 0 && !bytes.Equal(raw, []byte("null")) {
 			var args map[string]any
 			dec := json.NewDecoder(bytes.NewReader(raw))
@@ -144,6 +150,19 @@ func addTool(s *mcp.Server, name, desc string, schema map[string]any, readOnly b
 			if err := dec.Decode(&args); err != nil {
 				return errorResult(envelope.New(envelope.KindUsage, "bad_arguments",
 					"tool arguments must be a JSON object: "+err.Error(), "send an object keyed by parameter name")), nil
+			}
+			// additionalProperties is false: hold every tool to its declared
+			// arguments rather than silently ignoring (or acting on) extras.
+			for _, k := range slices.Sorted(maps.Keys(args)) {
+				if _, declared := props[k]; !declared {
+					valid := strings.Join(slices.Sorted(maps.Keys(props)), ", ")
+					hint := "valid arguments: " + valid
+					if valid == "" {
+						hint = "this tool takes no arguments"
+					}
+					return errorResult(envelope.New(envelope.KindUsage, "unknown_param",
+						"unknown argument "+k+" for "+name, hint)), nil
+				}
 			}
 			for k, v := range args {
 				if v != nil {
@@ -157,7 +176,9 @@ func addTool(s *mcp.Server, name, desc string, schema map[string]any, readOnly b
 
 // inputSchema renders parameters as a JSON Schema object. Every date
 // parameter is a string accepting YYYY-MM-DD, RFC 3339 or unix seconds;
-// list and JSON parameters are strings, as on the CLI.
+// list and JSON parameters are strings, as on the CLI. dryRun adds the
+// dry_run argument, which every endpoint tool takes (read-only ones too: it
+// shows the request a call would send).
 func inputSchema(params []withingsapi.Param, dryRun bool) map[string]any {
 	props := map[string]any{}
 	required := []string{}

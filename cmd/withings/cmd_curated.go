@@ -25,6 +25,7 @@ func newCuratedCmd(cu *withingsapi.Curated) *cobra.Command {
 		annStdout:    "json",
 		annExitCodes: apiExitCodes,
 		annAudience:  withingsapi.AudiencePublic,
+		annTool:      cu.ToolName(),
 	}
 	if cu.Endpoint != "" {
 		ann[annEndpoint] = cu.Endpoint

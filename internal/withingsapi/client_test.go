@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/withingscli/withings/internal/cliauth"
 	"github.com/withingscli/withings/internal/envelope"
 )
 
@@ -319,9 +320,25 @@ func TestStatusHints(t *testing.T) {
 	if strings.Contains(public.Hint, "partner") {
 		t.Errorf("a public endpoint must not get the partner hint; hint = %q", public.Hint)
 	}
-	scope := StatusError(MustFind("user", "getdevice"), AuthBearer, 214, "")
-	if !strings.Contains(scope.Hint, "withings auth login --scopes user.info") {
-		t.Errorf("an unauthorized call should name the scopes to request; hint = %q", scope.Hint)
+	// A missing scope: the suggested login must keep every scope the user has
+	// (--scopes replaces the grant), not name the missing one alone.
+	scope := StatusError(MustFind("measure", "getmeas"), AuthBearer, 214, "")
+	if !strings.Contains(scope.Hint, "'withings auth login --scopes user.info,user.metrics,user.activity'") {
+		t.Errorf("logged out, the hint should give the full default set; hint = %q", scope.Hint)
+	}
+	t.Setenv(cliauth.EnvConfigDir, t.TempDir())
+	if err := cliauth.Open(cliauth.ConfigDir()).Save(cliauth.Credentials{
+		Method: cliauth.MethodOAuth, AccessToken: "a", Scopes: []string{"user.info", "user.activity", "user.sleepevents"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	scope = StatusError(MustFind("measure", "getmeas"), AuthBearer, 214, "")
+	if !strings.Contains(scope.Hint, "'withings auth login --scopes user.info,user.activity,user.sleepevents,user.metrics'") {
+		t.Errorf("the hint must carry the granted scopes plus the missing one; hint = %q", scope.Hint)
+	}
+	anyOf := StatusError(MustFind("user", "getgoals"), AuthBearer, 214, "")
+	if !strings.Contains(anyOf.Hint, "--scopes user.info,user.activity,user.sleepevents'") {
+		t.Errorf("an any-of scope that is already granted must not add another; hint = %q", anyOf.Hint)
 	}
 	rate := StatusError(MustFind("nudge", "list"), AuthSignature, 601, "")
 	if !strings.Contains(rate.Hint, "wait 60 seconds") || strings.Contains(rate.Hint, "partner") {
@@ -716,5 +733,38 @@ func TestStreamStopsWhenOffsetsCycle(t *testing.T) {
 	_, err = cu.Run(context.Background(), g.client(), map[string]string{"latest": "true"}, BuildOpts{})
 	if env := envelope.From(err); env.Reason != "pagination_stuck" || g.count() != 3 {
 		t.Errorf("weight --latest: err = %v after %d requests, want pagination_stuck after 3", err, g.count())
+	}
+}
+
+// Values pass through this package as JSON text more than once (MCP arguments,
+// intraday records, the authorize URL); none of those steps may HTML-escape.
+func TestJSONIsNeverHTMLEscaped(t *testing.T) {
+	if got := ArgString([]any{"a&b", "<c>"}); got != `["a&b","<c>"]` {
+		t.Errorf("ArgString = %s", got)
+	}
+	recs, err := Records(json.RawMessage(`{"series":{"10":{"note":"a&b<c>"}}}`), "series")
+	if err != nil || len(recs) != 1 || !strings.Contains(string(recs[0]), `"note":"a&b<c>"`) {
+		t.Errorf("Records = %s, %v", recs, err)
+	}
+	f := newFake(t, func(call) string { return "" })
+	body, err := f.client().Call(context.Background(), MustFind("oauth2", "authorize2"),
+		url.Values{"state": {"s"}, "scope": {"user.info"}, "redirect_uri": {"http://localhost:8989/callback"}})
+	if err != nil || strings.Contains(string(body), "\x5cu0026") || !strings.Contains(string(body), "&state=s") {
+		t.Errorf("authorize URL = %s, %v", body, err)
+	}
+}
+
+// Stream's count includes the call that failed.
+func TestStreamCountsTheFailedRequest(t *testing.T) {
+	f := newFake(t, func(c call) string {
+		if c.form.Get("offset") == "" {
+			return ok(`{"series":[{"id":1}],"more":true,"offset":5}`)
+		}
+		return `{"status":601,"error":"Too many request"}`
+	})
+	n, err := f.client().Stream(context.Background(), MustFind("sleep", "getsummary"), url.Values{},
+		func(json.RawMessage) error { return nil })
+	if err == nil || n != 2 || f.count() != 2 {
+		t.Errorf("Stream = %d requests, %v (the fake saw %d); want 2", n, err, f.count())
 	}
 }

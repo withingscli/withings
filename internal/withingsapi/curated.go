@@ -84,7 +84,7 @@ func measureParams(withTypes bool) []Param {
 const measuresLong = "Reads `measure getmeas` and flattens it to one record per measure:\n" +
 	"{time (RFC 3339), type (id), key (e.g. \"weight\"), value (raw value x 10^exponent, already applied),\n" +
 	"unit, grpid, deviceid, category, attrib, model, position?, meaning?, raw:{value,exponent}}.\n" +
-	"Without --all the document is {measures:[...], count, more, offset, timezone, updatetime, window}.\n" +
+	"One call returns one page: {measures:[...], count, more, offset, timezone, updatetime, window}.\n" +
 	"The default window is the last 30 days; pass start/end or last_update to change it."
 
 func measuresCommand(name, short string, types []int) Curated {
@@ -275,16 +275,17 @@ func measuresPage(ctx context.Context, c *Client, ep *Endpoint, params url.Value
 }
 
 // walkMeasures follows more/offset across every getmeas page, handing each
-// page's decoded measures to fn. It returns the number of pages fetched.
+// page's decoded measures to fn. It returns the number of calls made,
+// including one that failed.
 func walkMeasures(ctx context.Context, c *Client, ep *Endpoint, params url.Values, fn func(measuresHead, []Measure) error) (int, error) {
 	pages := 0
 	seen := map[string]bool{params.Get("offset"): true}
 	for {
+		pages++ // the request counts whether or not it succeeds
 		head, ms, err := measuresPage(ctx, c, ep, params)
 		if err != nil {
 			return pages, err
 		}
-		pages++
 		if err := fn(head, ms); err != nil {
 			return pages, err
 		}
@@ -381,7 +382,7 @@ func runWhoami(context.Context, *Client, url.Values, BuildOpts) (any, error) {
 		"demo":       st.Demo,
 		"expires_at": st.ExpiresAt,
 		"note": "Withings exposes no profile (name, email, birthdate) to public applications; " +
-			"the user id is the only identity. It is null when the token came from WITHINGS_TOKEN or --token.",
+			"the user id is the only identity. It is null when an explicitly supplied access token is in use instead of a stored login.",
 	}, nil
 }
 

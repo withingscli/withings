@@ -257,7 +257,8 @@ func checkTokenValid(ctx context.Context, token string) doctorCheck {
 		c.Hint = "wait a minute, then run 'withings doctor' again"
 	default:
 		c.Detail = fmt.Sprintf("Withings answered status %d to a user.info request; the token may lack the user.info scope", status)
-		c.Hint = "check granted scopes with 'withings auth status'; to change them run 'withings auth login --scopes user.info,user.metrics,user.activity'"
+		c.Hint = "check granted scopes with 'withings auth status'; to change them run 'withings auth login --scopes " +
+			strings.Join(cliauth.ScopesWith([]string{"user.info"}, false), ",") + "' (--scopes replaces the grant)"
 	}
 	return c
 }

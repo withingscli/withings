@@ -207,8 +207,16 @@ func TestSchemaManifest(t *testing.T) {
 		if strings.Join(c.Scopes, ",") != strings.Join(ep.Scopes, ",") {
 			t.Errorf("%s: scopes = %v, want %v", ep.Name(), c.Scopes, ep.Scopes)
 		}
-		if c.Endpoint == nil || c.Endpoint.URL != ep.URL || c.Endpoint.MCPTool != ep.ToolName() {
+		if c.Endpoint == nil || c.Endpoint.URL != ep.URL {
 			t.Errorf("%s: endpoint = %+v", ep.Name(), c.Endpoint)
+		}
+		// A command names its own MCP tool, and a secret-returning one has none.
+		wantTool := ep.ToolName()
+		if ep.Secret() {
+			wantTool = ""
+		}
+		if c.MCPTool != wantTool || c.ReturnsSecrets != ep.Secret() || c.Deprecated != ep.Deprecated {
+			t.Errorf("%s: mcp_tool=%q returns_secrets=%t deprecated=%t", ep.Name(), c.MCPTool, c.ReturnsSecrets, c.Deprecated)
 		}
 		wantStdout := "json"
 		if ep.Streamable() {
@@ -244,7 +252,7 @@ func TestSchemaManifest(t *testing.T) {
 	if !schemaFlagOf(sub, "callbackurl").Required || !schemaFlagOf(sub, "appli").Required || schemaFlagOf(sub, "comment").Required {
 		t.Errorf("notify subscribe required flags wrong: %+v", sub.Flags)
 	}
-	if f := schemaFlagOf(schemaFind(s.Commands, "sleep", "getsummary"), "data-fields"); f.Format != "csv" || len(f.Enum) != 46 || !strings.Contains(f.Description, "ALL documented fields") {
+	if f := schemaFlagOf(schemaFind(s.Commands, "sleep", "getsummary"), "data-fields"); f.Format != "csv" || len(f.Enum) != 46 || !strings.Contains(f.Description, "every documented field is requested") {
 		t.Errorf("data-fields flag = %+v", f)
 	}
 	if c := schemaFind(s.Commands, "user", "get"); fmt.Sprint(c.OneOf) != "[[email] [userid]]" || c.Audience != "partner" {

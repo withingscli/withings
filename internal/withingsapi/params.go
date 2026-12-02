@@ -90,6 +90,21 @@ func (ep *Endpoint) BuildParams(in map[string]string, o BuildOpts) (url.Values, 
 			"%s: missing required parameter(s): %s", ep.Name(), o.labels(missing))
 	}
 
+	// Conflicts first: "--lastupdate with --startdateymd" must be reported as
+	// the two excluding each other, not as half of a start/end pair.
+	for _, p := range params {
+		if !has(p.Name) {
+			continue
+		}
+		for _, other := range p.ConflictsWith {
+			if op, ok := ep.Param(other); ok && !op.AuthParam && has(other) {
+				return nil, usageErr("conflicting_params",
+					"pass only one of "+o.label(p.Name)+" and "+o.label(other),
+					"%s: %s and %s are mutually exclusive", ep.Name(), o.label(p.Name), o.label(other))
+			}
+		}
+	}
+
 	if groups := ep.OneOf(); len(groups) > 0 {
 		var alts []string
 		satisfied := false
@@ -111,18 +126,6 @@ func (ep *Endpoint) BuildParams(in map[string]string, o BuildOpts) (url.Values, 
 		if !satisfied {
 			return nil, usageErr("missing_one_of", "pass one of: "+strings.Join(alts, " | "),
 				"%s: one of these is required: %s", ep.Name(), strings.Join(alts, " | "))
-		}
-	}
-
-	for _, p := range params {
-		if !has(p.Name) {
-			continue
-		}
-		for _, other := range p.ConflictsWith {
-			if op, ok := ep.Param(other); ok && !op.AuthParam && has(other) {
-				return nil, usageErr("conflicting_params", "pass only one of them",
-					"%s: %s cannot be combined with %s", ep.Name(), o.label(p.Name), o.label(other))
-			}
 		}
 	}
 
@@ -304,7 +307,7 @@ func normalizeValue(p Param, raw string, o BuildOpts) (string, error) {
 					arr[i] = it
 				}
 			}
-			b, _ := json.Marshal(arr)
+			b, _ := marshalJSON(arr)
 			raw = string(b)
 		}
 		if !json.Valid([]byte(raw)) {
@@ -394,7 +397,7 @@ func ParseTime(s string, endOfDay bool) (t time.Time, dateOnly bool, err error) 
 func ArgString(v any) string {
 	switch v.(type) {
 	case []any, map[string]any:
-		b, err := json.Marshal(v)
+		b, err := marshalJSON(v)
 		if err != nil {
 			return ""
 		}

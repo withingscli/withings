@@ -256,7 +256,7 @@ func runAuthLogin(cmd *cobra.Command, opts *authLoginOpts) error {
 			"run 'withings doctor' to fix the credential store, then 'withings auth login' again")
 	}
 	cliauth.ClearPending(dir)
-	output.Progressf(os.Stderr, "Authorized. Credentials saved to the %s.", store.Backend())
+	output.Progressf(os.Stderr, "Authorized. Credentials saved to the %s.", cliauth.BackendLabel(store))
 	return printResult(loginResult(creds, store.Backend()))
 }
 
@@ -305,7 +305,7 @@ func runTokenStdinLogin(store cliauth.Store) error {
 	if err := store.Save(creds); err != nil {
 		return envelope.New(envelope.KindConfig, "credential_save", err.Error(), "run 'withings doctor'")
 	}
-	output.Progressf(os.Stderr, "Stored access token in the %s. It cannot be refreshed; Withings expires it after about 3 hours.", store.Backend())
+	output.Progressf(os.Stderr, "Stored access token in the %s. It cannot be refreshed; Withings expires it after about 3 hours.", cliauth.BackendLabel(store))
 	return printResult(loginResult(creds, store.Backend()))
 }
 
@@ -342,7 +342,7 @@ func newAuthStatusCmd() *cobra.Command {
 			"refreshable, demo, backend, env_override}. It never prints a token and never\n" +
 			"calls Withings; use 'withings doctor' to verify the token is accepted.",
 		Args:        cobra.NoArgs,
-		Annotations: map[string]string{annStdout: "json", annExitCodes: "0"},
+		Annotations: map[string]string{annStdout: "json", annExitCodes: "0", annTool: "withings_auth_status"},
 		RunE:        func(cmd *cobra.Command, args []string) error { return printResult(cliauth.CurrentStatus()) },
 	}
 }

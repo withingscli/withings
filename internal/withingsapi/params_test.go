@@ -178,7 +178,10 @@ func TestBuildParamsRejectsBadInput(t *testing.T) {
 		{"missing one-of", "user", "get", nil, "missing_one_of", "--email | --userid"},
 		{"heart get needs a signal reference", "heart", "get", nil, "missing_one_of", "--signalid | --signal-token"},
 		{"notify update needs a change", "notify", "update", map[string]string{"callbackurl": "https://e.com", "appli": "1"}, "missing_one_of", "--new-callbackurl"},
-		{"incomplete group", "measure", "getactivity", map[string]string{"lastupdate": "1", "startdateymd": "2026-11-01"}, "incomplete_params", "--enddateymd"},
+		// A window flag next to lastupdate is a conflict naming both flags, not
+		// "half of a start/end pair".
+		{"half a window with lastupdate", "measure", "getactivity", map[string]string{"lastupdate": "1", "startdateymd": "2026-11-01"}, "conflicting_params", "only one of --startdateymd and --lastupdate"},
+		{"end of a window with lastupdate", "sleep", "getsummary", map[string]string{"lastupdate": "1", "enddateymd": "2026-11-01"}, "conflicting_params", "only one of --enddateymd and --lastupdate"},
 		{"conflicting groups", "measure", "getactivity", map[string]string{"lastupdate": "1", "startdateymd": "2026-11-01", "enddateymd": "2026-11-02"}, "conflicting_params", "only one"},
 		{"getmeas window or lastupdate", "measure", "getmeas", map[string]string{"lastupdate": "1", "startdate": "2"}, "conflicting_params", "only one"},
 		{"inverted window", "measure", "getmeas", map[string]string{"startdate": "2026-11-02", "enddate": "2026-11-01"}, "bad_window", "swap"},

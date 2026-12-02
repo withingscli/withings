@@ -16,15 +16,18 @@ import (
 
 // Annotation keys consumed by the schema generator.
 const (
-	annStdout    = "stdout_format" // "json" | "json|ndjson(--all)" | ""
-	annExitCodes = "exit_codes"    // comma-separated ints
-	annAudience  = "audience"      // "public" | "partner"
-	annMutating  = "mutating"      // "true" when the command changes state
-	annAuth      = "auth"          // "bearer" | "client_signature" | "none"
-	annScopes    = "scopes"        // comma-separated OAuth scopes
-	annScopeMode = "scopes_mode"   // "all" | "any_of"
-	annEndpoint  = "endpoint"      // "<service> <action>" of the registry endpoint behind the command
-	annOneOf     = "one_of"        // JSON: alternative flag groups, one of which is required
+	annStdout     = "stdout_format"   // "json" | "json|ndjson(--all)" | ""
+	annExitCodes  = "exit_codes"      // comma-separated ints
+	annAudience   = "audience"        // "public" | "partner"
+	annMutating   = "mutating"        // "true" when the command changes state
+	annAuth       = "auth"            // "bearer" | "client_signature" | "none"
+	annScopes     = "scopes"          // comma-separated OAuth scopes
+	annScopeMode  = "scopes_mode"     // "all" | "any_of"
+	annEndpoint   = "endpoint"        // "<service> <action>" of the registry endpoint behind the command
+	annOneOf      = "one_of"          // JSON: alternative flag groups, one of which is required
+	annTool       = "mcp_tool"        // the MCP tool that is this command's twin, when it has one
+	annDeprecated = "deprecated"      // "true" when Withings has deprecated the endpoint
+	annSecrets    = "returns_secrets" // "true" when stdout carries tokens, a client secret or an authorization code
 )
 
 // Every exit code a command that calls Withings can produce.
@@ -85,7 +88,11 @@ func newRootCmd() *cobra.Command {
 	root.SetHelpFunc(helpAsJSON)
 	root.SetHelpCommand(newHelpCmd())
 	root.SetHelpCommandGroupID(groupTool)
-	root.SetCompletionCommandGroupID(groupTool)
+	// `withings completion <shell>` prints a shell script, the one stdout that
+	// is not JSON. It stays for humans who want tab completion but is hidden:
+	// absent from help, from the help JSON and from the schema, so an agent
+	// never meets it.
+	root.CompletionOptions.HiddenDefaultCmd = true
 
 	root.AddGroup(
 		&cobra.Group{ID: groupCurated, Title: "Decoded data:"},
@@ -205,7 +212,7 @@ func newVersionCmd() *cobra.Command {
 		Use:         "version",
 		Short:       "Print version, commit, and build date as JSON",
 		Args:        cobra.NoArgs,
-		Annotations: map[string]string{annStdout: "json", annExitCodes: "0"},
+		Annotations: map[string]string{annStdout: "json", annExitCodes: "0", annTool: "withings_version"},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return printResult(versionInfo())
 		},

@@ -93,6 +93,14 @@ func newEndpointCmd(ep *withingsapi.Endpoint) *cobra.Command {
 	if ep.Mutating {
 		ann[annMutating] = "true"
 	}
+	if ep.Deprecated {
+		ann[annDeprecated] = "true"
+	}
+	if ep.Secret() {
+		ann[annSecrets] = "true" // and no MCP tool: see mcpserver.Options.Exposed
+	} else {
+		ann[annTool] = ep.ToolName()
+	}
 	if len(ep.Scopes) > 0 {
 		ann[annScopes] = strings.Join(ep.Scopes, ",")
 		ann[annScopeMode] = ep.ScopesMode
@@ -154,6 +162,9 @@ func newEndpointCmd(ep *withingsapi.Endpoint) *cobra.Command {
 	dryHelp := "print the exact request (URL, action, parameters; secrets redacted) as JSON and send nothing"
 	if ep.Mutating {
 		dryHelp += "; recommended before running this mutating command"
+	}
+	if ep.Secret() {
+		dryHelp += "; without it this command prints " + ep.ReturnsSecrets + " on stdout"
 	}
 	f.BoolVar(&dryRun, "dry-run", false, dryHelp)
 	if ep.Streamable() {
@@ -248,8 +259,9 @@ func collectParams(cmd *cobra.Command, params []withingsapi.Param) map[string]st
 // rather than written as a competing stdout artifact: once the NDJSON stream
 // has started, stdout has committed to that shape. The failure is ALSO
 // returned as a stderrOnlyError so the process still exits with the error's
-// mapped code. A usage error raised before anything was emitted is returned
-// as a normal envelope instead.
+// mapped code. A failure before the first page (a usage error, or the first
+// request failing) is returned as a normal envelope instead. requests in the
+// summary is the number of calls made, including the one that failed.
 func streamAll(label string, run func(emit func(any) error) (requests int, err error)) error {
 	nd := output.NewNDJSON(stdout)
 	emitted := 0
@@ -270,7 +282,10 @@ func streamAll(label string, run func(emit func(any) error) (requests int, err e
 			return nd.Emit(rec)
 		})
 	}()
-	if runErr != nil && emitted == 0 && requests == 0 {
+	// requests counts the failed call too, so "nothing emitted and at most one
+	// request" means the first page never arrived: stdout is still empty and
+	// gets the ordinary envelope.
+	if runErr != nil && emitted == 0 && requests <= 1 {
 		return runErr
 	}
 	extra := map[string]any{"command": label, "requests": requests}

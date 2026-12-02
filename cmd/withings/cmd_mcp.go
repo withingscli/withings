@@ -43,8 +43,12 @@ func newMCPServeCmd() *cobra.Command {
 			"withings_whoami), one tool per endpoint (withings_<service>_<action>), plus\n" +
 			"withings_auth_status and withings_version.\n\n" +
 			"By default only public, read-only tools are exposed, so a session stays small\n" +
-			"and safe. --allow-write adds the mutating tools (each takes dry_run) and\n" +
-			"--partner adds the partner-only endpoints. Tool results carry Withings' body\n" +
+			"and safe. --allow-write adds the mutating tools and --partner adds the\n" +
+			"partner-only endpoints; every endpoint tool takes dry_run. Endpoints whose\n" +
+			"response contains tokens, a client secret or an authorization code (oauth2\n" +
+			"requesttoken, getdemoaccess, createclient, recoverauthorizationcode; user\n" +
+			"activate; dropshipment createuserorder) are never tools, whatever the flags:\n" +
+			"a tool result goes into the model's context. Tool results carry Withings' body\n" +
 			"as JSON; failures carry the same error envelope the CLI emits, with isError\n" +
 			"set. stdout is owned by the MCP protocol; human progress goes to stderr.",
 		Args: cobra.NoArgs,

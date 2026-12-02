@@ -9,6 +9,7 @@
 package envelope
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -93,14 +94,18 @@ type wire struct {
 
 // Write renders the envelope as one line of JSON to w.
 func (e *Error) Write(w io.Writer) {
-	b, err := json.Marshal(wire{Err: e})
-	if err != nil {
+	// No HTML escaping: hints carry URLs and '<placeholders>' that must stay
+	// readable as text.
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(wire{Err: e}); err != nil {
 		// Marshaling a flat struct of strings cannot realistically fail;
 		// emit a hand-built envelope rather than nothing.
 		fmt.Fprintf(w, `{"error":{"kind":"internal","code":1,"reason":"envelope_marshal","message":%q}}`+"\n", err.Error())
 		return
 	}
-	w.Write(append(b, '\n'))
+	w.Write(buf.Bytes())
 }
 
 // From coerces any error into an *Error, defaulting to KindInternal.

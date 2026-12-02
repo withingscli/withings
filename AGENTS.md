@@ -8,14 +8,18 @@ CLI, or its MCP twin (`withings mcp serve`). This is the terse contract;
 
 - **stdout is JSON, and only JSON.** Exactly one of: a single JSON document,
   an NDJSON stream ending in one `{"type":"summary",...}` line, or an error
-  envelope `{"error":{...}}`.
+  envelope `{"error":{...}}`. That holds for `--help` and `--version` too.
+  JSON is not HTML-escaped: `&`, `<` and `>` appear as themselves, so a URL in
+  the output can be used as it is.
 - **stderr is for humans**: progress, warnings and a readable copy of any
   error. It is sanitized (no ANSI, bidi or zero-width characters). You never
   need it to know whether a call worked.
 - **The exit code and `.error.kind` always agree.** 0 is success.
 - **Secrets are not your business.** Credentials sit in the OS keyring. Do not
   ask the user for tokens and do not print them. `withings auth status` tells
-  you whether you are logged in without revealing anything.
+  you whether you are logged in without revealing anything. Never run a
+  command whose schema entry says `"returns_secrets": true` (see
+  [Mutating commands](#mutating-commands-and---dry-run)).
 
 ## Start of session
 
@@ -26,14 +30,18 @@ withings schema measure getactivity
 withings auth status          # 3. logged in? which scopes?
 ```
 
-Do not load the full `withings schema` (about 175 KB) unless you need all of
+Do not load the full `withings schema` (about 180 KB) unless you need all of
 it, and do not scrape `--help`. A scoped entry gives each flag's `name`,
 `type`, `format`, `default`, `required`, `enum`, `enum_descriptions`, plus the
-command's `stdout`, `exit_codes`, `audience`, `mutating`, `auth`, `scopes`,
-`scopes_mode`, `one_of` and `endpoint`.
+command's `stdout`, `exit_codes`, `audience`, `mutating`, `deprecated`,
+`returns_secrets`, `mcp_tool` (the command's own MCP tool, when it has one),
+`auth`, `scopes`, `scopes_mode`, `one_of` and `endpoint` (the Withings
+endpoint it calls).
 
 In the summary, skip commands with `"audience":"partner"` unless the user has
-a Withings partner contract: an ordinary app is refused by them.
+a Withings partner contract: an ordinary app is refused by them. Skip commands
+with `"returns_secrets":true` always, and prefer the replacement named in the
+`short` of one with `"deprecated":true`.
 
 ## Which command
 
@@ -90,9 +98,9 @@ the valid values.
 | 3 | `usage` | a bad flag, value or date, caught client-side or reported by Withings as invalid params | fix the invocation; the hint lists valid values; check `withings schema <command>` |
 | 4 | `config` | config directory or keyring problem | run `withings doctor` and act on its hints |
 | 5 | `api` | Withings failed or refused for another reason (not implemented, bad state, generic error) | inspect `.error.reason` and `.error.status`; usually not fixed by retrying unchanged |
-| 6 | `network` | timeout, DNS or connection failure, or Withings status 522 | retry with backoff; consider `--timeout` |
+| 6 | `network` | timeout, DNS or connection failure, Withings status 522, or the command was interrupted (Ctrl-C/SIGTERM: reason `canceled`) | retry with backoff; consider `--timeout`. Do not retry a `canceled` one unprompted |
 | 7 | `ratelimit` | Withings status 601; 120 requests/minute per application on the free plan | wait 60 seconds, then retry with backoff. There is no `Retry-After` |
-| 8 | `forbidden` | missing OAuth scope, API plan or partner contract (Withings status 214, 277, 2553, 2555) | do not retry; tell the user. A missing scope needs a new `withings auth login` |
+| 8 | `forbidden` | missing OAuth scope, API plan or partner contract (Withings status 214, 277, 2553, 2555) | do not retry; tell the user. A missing scope needs a new login: give them the `withings auth login --scopes ...` command from the hint verbatim. It lists the scopes already granted plus the missing one, because `--scopes` replaces the grant |
 
 Reasons you will meet most:
 
@@ -102,23 +110,28 @@ Reasons you will meet most:
 | `no_client_credentials` | auth | a signed endpoint needs the app's client ID and secret and none are configured |
 | `invalid_token` | auth | Withings rejected the access token |
 | `bad_invocation` | usage | unknown command or flag |
+| `bad_timeout` | usage | `--timeout` is negative (0 disables the timeout) |
 | `bad_date` | usage | a date is not `YYYY-MM-DD`, RFC 3339 or unix seconds |
 | `invalid_value` | usage | a value is outside the flag's enum; the hint lists valid values |
 | `unknown_measure_type` | usage | `--types` has an unknown key; the hint lists them |
 | `missing_required`, `missing_one_of` | usage | a required flag, or one of a group, is missing |
-| `conflicting_params`, `incomplete_params` | usage | flags that exclude each other, or half of a pair |
+| `conflicting_params` | usage | flags that exclude each other; the message names both (`--startdateymd and --lastupdate are mutually exclusive`) |
 | `window_too_large` | usage | more than 24 hours asked from a 24-hour endpoint |
 | `invalid_params` | usage | Withings rejected the parameters |
 | `rate_limited` | ratelimit | status 601 |
 | `not_entitled` | forbidden | scope, plan or partner contract missing |
 | `not_implemented`, `bad_state`, `upstream_error` | api | Withings status 2554, 524, anything else |
-| `request_failed`, `upstream_timeout` | network | could not reach Withings; Withings timed out |
+| `request_failed`, `timeout`, `upstream_timeout` | network | could not reach Withings; no answer within `--timeout`; Withings timed out |
+| `canceled` | network | the command was interrupted by a signal |
+| `bad_endpoint_override` | config | `WITHINGS_API_BASE` or `WITHINGS_AUTHORIZE_URL` is not https (http is accepted for localhost only) |
 
 Unknown commands and flags come back in the same envelope (exit 3), so you
-never parse cobra's own error text. `--help` prints its text on stderr and a
-small JSON pointer to the schema on stdout; use `withings schema <command>`
-instead. `withings doctor` always exits 0: read its
-`"ok"` field and per-check hints.
+never parse cobra's own error text. `--help`, `-h` and `withings help
+[command]` print the help text on stderr and a small JSON pointer on stdout
+(`{"command","short","usage","subcommands"?,"schema"}`, where `schema` is the
+`withings schema ...` call for the same command); use that schema call
+instead. `--version` prints the same JSON as `withings version`.
+`withings doctor` always exits 0: read its `"ok"` field and per-check hints.
 
 ## Dates: read this before querying
 
@@ -190,10 +203,15 @@ Paged responses carry `more` and `offset`.
    {"command":"bp","count":3,"ok":true,"requests":2,"type":"summary"}
    ```
 
+   `requests` is the number of API calls made, including one that failed.
+
    If a later page fails you still get exactly one summary line, with
    `"ok":false` and an embedded `"error"`, and the error's exit code. **Check
-   `ok` before trusting `count`.** A stream with no summary line was cut off.
-   A failure before the first page prints the ordinary error envelope.
+   `ok` before trusting `count`.** An interrupt (Ctrl-C, SIGTERM) is handled
+   the same way: the stream ends with its summary line carrying a
+   `network`/`canceled` error, and the exit code is 6. A stream with no
+   summary line was cut off. A failure before the first page prints the
+   ordinary error envelope.
 
 `sleep get` and `measure getintradayactivity` are not paged; `--all` there
 walks the window in 24-hour chunks.
@@ -204,7 +222,7 @@ Commands with `"mutating": true` in the schema (`[mutating]` in their help)
 change state at Withings: `notify subscribe`, `notify update`,
 `notify revoke`, `oauth2 revoke`, `oauth2 requesttoken`, and most partner
 endpoints. `auth login`, `auth refresh` and `auth logout` change the stored
-credentials.
+credentials (`auth logout` also deletes the credential file and its key).
 
 - **Run `--dry-run` first** and show the user the request. It validates the
   flags, prints the exact request with secrets redacted, sends nothing and
@@ -225,8 +243,15 @@ credentials.
   decoded ones (they are read-only).
 - `withings auth logout` revokes the grant at Withings and removes that
   user's notification subscriptions. Do not run it unprompted.
-- `oauth2 requesttoken` and `oauth2 getdemoaccess` print tokens on stdout.
-  Avoid them; `withings auth login` is the managed path.
+- **Six raw commands print credentials on stdout** and are marked
+  `"returns_secrets": true` in the schema and `[prints secrets]` in their
+  help: `oauth2 requesttoken` and `oauth2 getdemoaccess` (access and refresh
+  tokens), `oauth2 createclient` (a client secret), and
+  `oauth2 recoverauthorizationcode`, `user activate` and
+  `dropshipment createuserorder` (an authorization code). Do not run them:
+  their output would land in your context. `withings auth login` is the
+  managed path and prints no token. `--dry-run` on them is safe. They have no
+  MCP tool.
 
 ## Logging in
 
@@ -262,12 +287,30 @@ plus `withings_auth_status` and `withings_version`.
   same kinds, same reactions as the table above.
 - **No `--all`:** each call returns one page; page with `offset`. For the
   24-hour endpoints call once per 24-hour window.
-- By default only public read-only tools exist. Mutating tools appear only if
-  the server was started with `--allow-write` (each takes `dry_run`), partner
-  tools only with `--partner`. Calling a tool that is not exposed is a
-  protocol error ("unknown tool"), not an envelope. `withings_version` reports
-  which classes the session exposes.
+- By default only public read-only tools exist (25). Mutating tools appear
+  only if the server was started with `--allow-write` (29), partner tools only
+  with `--partner` (40); both flags give 66. Calling a tool that is not
+  exposed is a protocol error ("unknown tool"), not an envelope.
+  `withings_version` reports which classes the session exposes.
+- **The six secret-returning endpoints above are never tools**, whatever the
+  flags, so a token cannot arrive in a tool result.
+- Every `withings_<service>_<action>` tool takes `dry_run: true` and then
+  returns the request without sending it. The decoded and diagnostic tools
+  take no `dry_run`. Schemas are strict: an argument a tool does not declare
+  is an `unknown_param` usage error whose hint lists the valid ones.
 - There is no schema tool: each tool's description and input schema carry the
   same text as `withings schema`.
 
 See `docs/MCP.md` for the full tool list.
+
+## Environment
+
+`WITHINGS_TOKEN` (an access token used as given, never refreshed),
+`WITHINGS_CLIENT_ID` / `WITHINGS_CLIENT_SECRET` (the app's credentials, for
+login and signed endpoints), `WITHINGS_CONFIG_DIR` (same as `--config`) and
+`WITHINGS_KEYRING_BACKEND=file`. `WITHINGS_API_BASE` and
+`WITHINGS_AUTHORIZE_URL` are endpoint overrides for testing against a local
+fake server: they must be `https://` (plain `http://` only for localhost),
+otherwise every command fails with a `config` error (exit 4). Do not set them
+when talking to the real Withings. `withings schema --summary` lists them all
+under `env`.

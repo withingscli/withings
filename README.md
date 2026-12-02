@@ -36,8 +36,26 @@ terminal:
 
 Humans are welcome too: add `--pretty` to any command for indented JSON.
 
+## Status
+
+v0.1.0 has been verified against Withings' OpenAPI document (every one of
+its 63 operations is covered, checked by a test) and against a strict
+in-process fake of the API that rejects requests the spec would not accept.
+**It has not yet been run against a live Withings account**, so treat real
+responses that differ from the documented ones as possible bugs and report
+them.
+
+One thing in particular is unconfirmed: whether Withings accepts an
+`http://localhost` Callback URL for a given app. The default login relies on
+`http://localhost:8989/callback`. If the developer dashboard refuses it, or
+the redirect never reaches the CLI, register the callback URL Withings does
+accept and use the headless flow, `withings auth login --print-url` followed
+by `withings auth login --code`, which works with any registered callback
+(see [Headless and remote machines](#headless-and-remote-machines)).
+
 ## Contents
 
+- [Status](#status)
 - [Install](#install)
 - [Look around without credentials](#look-around-without-credentials)
 - [Connect your Withings account](#connect-your-withings-account)
@@ -92,6 +110,11 @@ withings version
 {"commit":"70fa108","date":"2026-12-01T00:00:00Z","version":"0.1.0"}
 ```
 
+`withings --version` prints the same JSON. For shell tab completion, run
+`withings completion bash|zsh|fish|powershell` and follow your shell's
+instructions; that hidden command prints a shell script and is the only one
+whose stdout is not JSON.
+
 ## Look around without credentials
 
 Withings has no public sandbox, but everything that does not need your data
@@ -99,7 +122,7 @@ works before you log in:
 
 ```sh
 withings schema --summary --pretty      # every command, one line each
-withings measure getactivity --help     # one command's flags and notes (text, on stderr)
+withings measure getactivity --help     # one command's flags and notes: text on stderr, a JSON pointer on stdout
 withings measure getactivity --dry-run --pretty   # the exact request, not sent
 withings doctor --pretty                # config, keyring, network, clock
 ```
@@ -158,7 +181,10 @@ app's client ID and secret.
    ```
 
    It must match character for character. It points at your own computer;
-   nothing is exposed to the internet.
+   nothing is exposed to the internet. (Whether the dashboard accepts a
+   localhost URL for your app is unconfirmed, see [Status](#status); if it
+   does not, register an HTTPS URL you control and log in with the
+   [headless flow](#headless-and-remote-machines).)
 4. Save. The dashboard shows a **Client ID** and a **Client Secret**.
 
 **The 10-user caveat.** Withings puts an application whose callback URL uses
@@ -242,8 +268,10 @@ CLI's listener:
   verified.
 
 If your app's Callback URL is a public HTTPS address, pass it with
-`--redirect-uri https://your.domain/path`. The CLI cannot receive that
-redirect, so it always uses the paste or `--code` path.
+`--redirect-uri https://your.domain/path` (to `--print-url` as well; `--code`
+then reuses it). The CLI cannot receive that redirect, so it always uses the
+paste or `--code` path. This is also the fallback if Withings does not accept
+the localhost callback for your app.
 
 ### Demo user
 
@@ -257,8 +285,8 @@ withings auth login --demo
 This adds `mode=demo` to the authorize URL: the consent page opens already
 signed in as the demo user. `auth status` and `whoami` then report
 `"demo": true`. (`withings oauth2 getdemoaccess --scope-oauth2 user.metrics`
-is the raw signed endpoint for the same thing; it prints the tokens instead of
-storing them.)
+is the raw signed endpoint for the same thing; it prints the tokens on stdout
+instead of storing them, so keep it away from logs and agents.)
 
 ### Check it
 
@@ -273,8 +301,14 @@ withings whoami            # user id, scopes, demo flag
 `clock_skew`, `token_valid`, `token_expiry` and `version`.
 
 `withings auth logout` revokes the grant at Withings (which also removes the
-app's notification subscriptions for you) and deletes the stored credentials;
+app's notification subscriptions for you) and deletes the stored credentials
+(the keyring entry, or `credentials.enc` together with its `credentials.key`);
 `--no-revoke` only deletes the local copy.
+
+To change scopes later, log in again with the complete list: `--scopes`
+replaces the grant, it does not add to it. When a call fails for a missing
+scope, the error's hint gives the full command (your current scopes plus the
+missing one).
 
 ### When login goes wrong
 
@@ -516,16 +550,22 @@ withings bp --all
 finished" from "the process died mid-stream". On raw commands `--all` streams
 the records of the endpoint's list (`measuregrps`, `activities`, `series`,
 ...). `--all` exists on every command whose `stdout` in `withings schema` is
-`json|ndjson(--all)`.
+`json|ndjson(--all)`. `requests` is the number of API calls made, including
+one that failed.
 
 If a later page fails, the stream still ends with one summary line carrying
 `"ok":false` and the error, and the exit code is the error's:
 
 ```json
-{"command":"weight","count":2,"error":{"kind":"api","code":5,"reason":"not_implemented","message":"measure getmeas: Withings status 2554 (not implemented): Not implemented","hint":"Withings does not know this service/action for your application; check WITHINGS_API_BASE if it is set","status":2554},"ok":false,"requests":1,"type":"summary"}
+{"command":"weight","count":2,"error":{"kind":"api","code":5,"reason":"not_implemented","message":"measure getmeas: Withings status 2554 (not implemented): Not implemented","hint":"Withings does not know this service/action for your application; check WITHINGS_API_BASE if it is set","status":2554},"ok":false,"requests":2,"type":"summary"}
 ```
 
 A failure before the first page prints the ordinary error envelope instead.
+
+Ctrl-C (or SIGTERM) does not cut the stream off: the request in flight is
+canceled, the stream still ends with its summary line (`"ok":false` with a
+`network`/`canceled` error) and the exit code is 6. Without `--all`, an
+interrupted command prints the `network`/`canceled` envelope and exits 6.
 
 ## Mutating commands and `--dry-run`
 
@@ -566,6 +606,13 @@ withings notify subscribe --callbackurl https://example.com/hook --appli 1 --dry
 
 `--dry-run` needs no credentials. The decoded commands (`weight`, `body`, ...)
 are read-only and have no `--dry-run`.
+
+Six raw commands print credentials on stdout, because that is what their
+endpoints return: `oauth2 requesttoken` and `oauth2 getdemoaccess` (tokens),
+`oauth2 createclient` (a client secret) and `oauth2 recoverauthorizationcode`,
+`user activate` and `dropshipment createuserorder` (an authorization code).
+They are tagged `[prints secrets]` in help and `"returns_secrets": true` in
+the schema; see [Security model](#security-model).
 
 ## Errors and exit codes
 
@@ -610,17 +657,34 @@ The short version:
 withings schema --summary          # compact index: path, short, audience, mutating, stdout
 withings schema weight             # one command in full
 withings schema measure getactivity
-withings schema                    # everything (about 175 KB)
+withings schema                    # everything (about 180 KB)
 ```
 
 A scoped schema entry lists each flag with its type, default, `required`,
 `enum` and `enum_descriptions`, plus the command's `stdout` shape,
-`exit_codes`, `audience`, `mutating`, `auth`, `scopes` and the underlying
-`endpoint`. The top level adds `global_flags`, `exit_code_docs` and `env`.
+`exit_codes`, `audience`, `mutating`, `deprecated`, `returns_secrets`,
+`mcp_tool` (the command's own MCP tool: `withings_weight` for `weight`),
+`auth`, `scopes` and the underlying `endpoint`. The top level adds
+`global_flags`, `exit_code_docs` and `env`.
 
-Global flags: `--pretty`, `--timeout` (seconds, default 30), `--config`
-(config directory) and `--token` (access token override; prefer
-`WITHINGS_TOKEN`).
+Global flags: `--pretty`, `--timeout` (seconds, default 30, 0 for none; a
+negative value is a usage error), `--config` (config directory) and `--token`
+(access token override; prefer `WITHINGS_TOKEN`).
+
+`--help`, `-h` and `withings help [command]` keep the stdout contract: the
+help text goes to stderr and stdout gets one JSON document pointing at the
+schema entry for the same command.
+
+```sh
+withings measure getactivity --help 2>/dev/null
+```
+
+```json
+{"command":"withings measure getactivity","help":"the help text was printed to stderr; the machine-readable description of this command is the schema","schema":"withings schema measure getactivity","short":"Daily activity aggregates (steps, distance, calories, heart-rate zones)","usage":"withings measure getactivity [flags]"}
+```
+
+JSON output is never HTML-escaped, so URLs such as the one from
+`withings auth login --print-url` contain a literal `&`.
 
 ## MCP
 
@@ -656,10 +720,18 @@ it:
 
 | Flags | Tools | What is added |
 |-------|-------|---------------|
-| (none) | 26 | the 7 decoded tools, `withings_auth_status`, `withings_version` and the 17 public read-only endpoints |
-| `--allow-write` | 31 | the 5 public mutating endpoints (`notify subscribe/update/revoke`, `oauth2 revoke`, `oauth2 requesttoken`); each takes `dry_run` |
-| `--partner` | 41 | the 15 partner read-only endpoints |
-| `--allow-write --partner` | 72 | everything, including the 26 partner mutating endpoints |
+| (none) | 25 | the 7 decoded tools, `withings_auth_status`, `withings_version` and the 16 public read-only endpoints |
+| `--allow-write` | 29 | the 4 public mutating endpoints (`notify subscribe/update/revoke`, `oauth2 revoke`) |
+| `--partner` | 40 | the 15 partner read-only endpoints |
+| `--allow-write --partner` | 66 | also the 22 partner mutating endpoints |
+
+Tokens never reach the model: the six endpoints whose response contains
+tokens, a client secret or an authorization code (`oauth2 requesttoken`,
+`oauth2 getdemoaccess`, `oauth2 createclient`,
+`oauth2 recoverauthorizationcode`, `user activate`,
+`dropshipment createuserorder`) are not MCP tools under any flag combination.
+Every endpoint tool takes `dry_run`, and a tool rejects any argument its
+schema does not declare.
 
 ```sh
 claude mcp add withings-rw -- withings mcp serve --allow-write
@@ -752,16 +824,26 @@ These are Withings' rules, summarized from
   without putting them in argv. Environment variables are visible to the
   process and its children; prefer the keyring on a shared machine.
 - **Nothing sensitive on stdout.** `auth login`, `auth status`, `auth refresh`
-  and `whoami` never print a token. `--dry-run` redacts the bearer token and
-  the signature. stderr is stripped of ANSI, bidi and zero-width characters.
-- **Exception: the raw OAuth endpoints.** `withings oauth2 requesttoken` and
-  `withings oauth2 getdemoaccess` print the tokens Withings returns, because
-  that is what those endpoints do. Use `withings auth login` instead unless
-  you want exactly that. Over MCP, `withings_oauth2_getdemoaccess` is in the
-  default tool set and `withings_oauth2_requesttoken` appears with
-  `--allow-write`.
-- **Requests** go only to `wbsapi.withings.net` (or `WITHINGS_API_BASE`) and,
-  in your browser, `account.withings.com`. There is no telemetry.
+  and `whoami` never print a token. `--dry-run` redacts the bearer token, the
+  signature and secret parameters. stderr is stripped of ANSI, bidi and
+  zero-width characters.
+- **Exception: six raw endpoints return credentials.** `oauth2 requesttoken`
+  and `oauth2 getdemoaccess` print access and refresh tokens,
+  `oauth2 createclient` a client secret, and
+  `oauth2 recoverauthorizationcode`, `user activate` and
+  `dropshipment createuserorder` an authorization code, because that is what
+  those endpoints answer. Their help says so (`[prints secrets]` and a
+  warning), `withings schema` marks them `"returns_secrets": true`, and
+  `--dry-run` on them prints nothing secret. Use `withings auth login` instead
+  unless you want exactly that output.
+- **Tokens never reach a model's context over MCP.** Those six endpoints are
+  not MCP tools under any flag combination, `--allow-write --partner`
+  included. The rule is an attribute in the endpoint registry and is enforced
+  by a test.
+- **Requests** go only to `wbsapi.withings.net` and, in your browser,
+  `account.withings.com`, unless you override them with `WITHINGS_API_BASE` /
+  `WITHINGS_AUTHORIZE_URL`. Redirects are never followed. There is no
+  telemetry.
 
 Report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
 
@@ -774,11 +856,16 @@ Report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
 | `WITHINGS_CLIENT_SECRET` | OAuth client secret, for `auth login` and signed endpoints |
 | `WITHINGS_CONFIG_DIR` | config directory holding stored credentials (same as `--config`) |
 | `WITHINGS_KEYRING_BACKEND` | set to `file` to force the encrypted-file credential store instead of the OS keyring |
-| `WITHINGS_API_BASE` | API base URL override (default `https://wbsapi.withings.net`); for tests and US-cloud partners |
+| `WITHINGS_API_BASE` | endpoint override: API base URL (default `https://wbsapi.withings.net`) for every call, including login, refresh and revoke |
+| `WITHINGS_AUTHORIZE_URL` | endpoint override: browser consent URL (default `https://account.withings.com/oauth2_user/authorize2`) |
 
-`WITHINGS_API_BASE` receives your tokens and client secret, so it must be an
-`https://` URL; plain `http://` is accepted for localhost only. Anything else
-is refused with a `config` error (`bad_endpoint_override`).
+The last two are endpoint overrides, useful for testing against a local fake
+server (the examples in this README were produced that way); contracted
+US-cloud partners can also point `WITHINGS_API_BASE` at their host. Leave them
+unset otherwise. They receive your tokens and client secret, so each must be
+an `https://` URL; plain `http://` is accepted for localhost only. Anything
+else makes every command fail with a `config` error (`bad_endpoint_override`,
+exit 4) before a request is sent.
 
 ## Documentation
 

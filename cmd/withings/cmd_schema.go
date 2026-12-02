@@ -48,7 +48,6 @@ type schemaEndpoint struct {
 	URL        string `json:"url"`
 	Pagination string `json:"pagination"`
 	ListKey    string `json:"list_key,omitempty"`
-	MCPTool    string `json:"mcp_tool"`
 }
 
 type schemaCommand struct {
@@ -71,15 +70,27 @@ type schemaCommand struct {
 	// Mutating commands change state (at Withings or in the credential
 	// store); everything else is read-only.
 	Mutating bool `json:"mutating"`
+	// Deprecated is true for an endpoint Withings has deprecated; its short
+	// description names the replacement.
+	Deprecated bool `json:"deprecated"`
+	// ReturnsSecrets is true when the command prints tokens, a client secret
+	// or an authorization code on stdout. Such a command has no MCP tool; do
+	// not run it where the output reaches a model or a log.
+	ReturnsSecrets bool `json:"returns_secrets"`
+	// MCPTool is the `withings mcp serve` tool that does what this command
+	// does; absent when there is none.
+	MCPTool string `json:"mcp_tool,omitempty"`
 	// Auth is how the command authenticates to Withings, when it calls it:
 	// "bearer" (user token) or "client_signature" (client id/secret).
 	Auth string `json:"auth,omitempty"`
 	// Scopes are the OAuth scopes the user token needs; ScopesMode says
 	// whether all or any one of them is required.
-	Scopes     []string        `json:"scopes"`
-	ScopesMode string          `json:"scopes_mode,omitempty"`
-	Endpoint   *schemaEndpoint `json:"endpoint,omitempty"`
-	Commands   []schemaCommand `json:"commands,omitempty"`
+	Scopes     []string `json:"scopes"`
+	ScopesMode string   `json:"scopes_mode,omitempty"`
+	// Endpoint is the Withings endpoint the command calls. For a decoded
+	// command (weight, devices, ...) that is the raw endpoint underneath it.
+	Endpoint *schemaEndpoint `json:"endpoint,omitempty"`
+	Commands []schemaCommand `json:"commands,omitempty"`
 }
 
 type schemaExitCodeDoc struct {
@@ -136,6 +147,9 @@ type schemaIndexEntry struct {
 	Audience string `json:"audience"`
 	Mutating bool   `json:"mutating"`
 	Stdout   string `json:"stdout"`
+	// Only present when true, to keep the index small.
+	Deprecated     bool `json:"deprecated,omitempty"`
+	ReturnsSecrets bool `json:"returns_secrets,omitempty"`
 }
 
 // schemaIndex flattens the runnable commands under cmds into index entries.
@@ -143,7 +157,7 @@ func schemaIndex(cmds []schemaCommand) []schemaIndexEntry {
 	var out []schemaIndexEntry
 	for _, c := range cmds {
 		if len(c.Commands) == 0 {
-			out = append(out, schemaIndexEntry{c.Path, c.Short, c.Audience, c.Mutating, c.Stdout})
+			out = append(out, schemaIndexEntry{c.Path, c.Short, c.Audience, c.Mutating, c.Stdout, c.Deprecated, c.ReturnsSecrets})
 		}
 		out = append(out, schemaIndex(c.Commands)...)
 	}
@@ -211,7 +225,7 @@ func findCommand(root *cobra.Command, path []string) *cobra.Command {
 	for _, name := range path {
 		var next *cobra.Command
 		for _, c := range cur.Commands() {
-			if c.Name() == name {
+			if c.Name() == name && !c.Hidden {
 				next = c
 				break
 			}
@@ -227,7 +241,7 @@ func findCommand(root *cobra.Command, path []string) *cobra.Command {
 func describeChildren(c *cobra.Command) []schemaCommand {
 	var out []schemaCommand
 	for _, sub := range c.Commands() {
-		if sub.Hidden || sub.Name() == "help" || sub.Name() == "completion" {
+		if sub.Hidden || sub.Name() == "help" {
 			continue
 		}
 		out = append(out, describeCommand(sub))
@@ -238,20 +252,23 @@ func describeChildren(c *cobra.Command) []schemaCommand {
 func describeCommand(c *cobra.Command) schemaCommand {
 	path := strings.TrimPrefix(c.CommandPath(), c.Root().Name()+" ")
 	sc := schemaCommand{
-		Name:       c.Name(),
-		Path:       path,
-		Short:      c.Short,
-		Long:       c.Long,
-		Flags:      describeFlagSet(c.LocalNonPersistentFlags()),
-		Args:       parseUseArgs(c.Use),
-		Stdout:     c.Annotations[annStdout],
-		ExitCodes:  parseExitCodes(c.Annotations[annExitCodes]),
-		Audience:   c.Annotations[annAudience],
-		Mutating:   c.Annotations[annMutating] == "true" || localMutating[path],
-		Auth:       c.Annotations[annAuth],
-		Scopes:     []string{},
-		ScopesMode: c.Annotations[annScopeMode],
-		Commands:   describeChildren(c),
+		Name:           c.Name(),
+		Path:           path,
+		Short:          c.Short,
+		Long:           c.Long,
+		Flags:          describeFlagSet(c.LocalNonPersistentFlags()),
+		Args:           parseUseArgs(c.Use),
+		Stdout:         c.Annotations[annStdout],
+		ExitCodes:      parseExitCodes(c.Annotations[annExitCodes]),
+		Audience:       c.Annotations[annAudience],
+		Mutating:       c.Annotations[annMutating] == "true" || localMutating[path],
+		Deprecated:     c.Annotations[annDeprecated] == "true",
+		MCPTool:        c.Annotations[annTool],
+		ReturnsSecrets: c.Annotations[annSecrets] == "true",
+		Auth:           c.Annotations[annAuth],
+		Scopes:         []string{},
+		ScopesMode:     c.Annotations[annScopeMode],
+		Commands:       describeChildren(c),
 	}
 	if sc.Audience == "" {
 		sc.Audience = withingsapi.AudiencePublic
@@ -267,7 +284,7 @@ func describeCommand(c *cobra.Command) schemaCommand {
 			if ep, found := withingsapi.Find(service, action); found {
 				sc.Endpoint = &schemaEndpoint{
 					Service: ep.Service, Action: ep.Action, Method: ep.HTTPMethod, URL: ep.URL,
-					Pagination: ep.Pagination.Style, ListKey: ep.ListKey, MCPTool: ep.ToolName(),
+					Pagination: ep.Pagination.Style, ListKey: ep.ListKey,
 				}
 			}
 		}

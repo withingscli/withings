@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -255,5 +256,82 @@ func TestFileStoreLoadDoesNotCreateAKey(t *testing.T) {
 	}
 	if _, err := os.Stat(fs.keyPath()); !os.IsNotExist(err) {
 		t.Error("Load created a new key file")
+	}
+}
+
+// Delete removes the key along with the credentials it sealed, so logout
+// leaves nothing in the config directory.
+func TestFileStoreDeleteRemovesTheKeyToo(t *testing.T) {
+	fs := newTestFileStore(t)
+	if err := fs.Save(sampleCreds()); err != nil {
+		t.Fatal(err)
+	}
+	if err := fs.Delete(); err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+	for _, p := range []string{fs.credPath(), fs.keyPath()} {
+		if _, err := os.Stat(p); !os.IsNotExist(err) {
+			t.Errorf("%s still exists after Delete (err %v)", filepath.Base(p), err)
+		}
+	}
+	// An orphaned key (credentials already gone) is cleaned up as well.
+	if _, err := fs.loadOrCreateKey(); err != nil {
+		t.Fatal(err)
+	}
+	if err := fs.Delete(); err != ErrNotFound {
+		t.Errorf("Delete with no credentials = %v, want ErrNotFound", err)
+	}
+	if _, err := os.Stat(fs.keyPath()); !os.IsNotExist(err) {
+		t.Error("orphaned key survived Delete")
+	}
+	// Saving again creates a fresh key and round-trips.
+	if err := fs.Save(sampleCreds()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fs.Load(); err != nil {
+		t.Errorf("Load after Delete and Save: %v", err)
+	}
+}
+
+// The backend is named as prose in messages ("saved to the encrypted file"),
+// not as the machine identifier ("in the encrypted-file.").
+func TestBackendLabel(t *testing.T) {
+	if got := BackendLabel(fileStore{}); got != "encrypted file" {
+		t.Errorf("file backend label = %q", got)
+	}
+	if got := BackendLabel(keyringStore{}); got != "OS keyring" {
+		t.Errorf("keyring backend label = %q", got)
+	}
+}
+
+// A re-login hint must keep the scopes the user already has.
+func TestScopesWith(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(EnvConfigDir, dir)
+	t.Setenv(EnvKeyringBackend, "file")
+	t.Setenv(EnvToken, "")
+	join := func(s []string) string { return strings.Join(s, ",") }
+
+	// Nothing stored: the full default set plus what is missing.
+	if got := join(ScopesWith([]string{"user.metrics"}, false)); got != "user.info,user.metrics,user.activity" {
+		t.Errorf("logged out: %s", got)
+	}
+	if got := join(ScopesWith([]string{"user.sleepevents"}, false)); got != "user.info,user.metrics,user.activity,user.sleepevents" {
+		t.Errorf("logged out, opt-in scope: %s", got)
+	}
+	// Stored grant: its scopes are kept, the missing one is appended.
+	c := sampleCreds()
+	c.Scopes = []string{"user.activity", "user.sleepevents"}
+	if err := Open(dir).Save(c); err != nil {
+		t.Fatal(err)
+	}
+	if got := join(ScopesWith([]string{"user.metrics"}, false)); got != "user.activity,user.sleepevents,user.metrics" {
+		t.Errorf("granted + missing: %s", got)
+	}
+	if got := join(ScopesWith([]string{"user.metrics", "user.info"}, true)); got != "user.activity,user.sleepevents,user.metrics" {
+		t.Errorf("any-of, none granted: %s", got)
+	}
+	if got := join(ScopesWith([]string{"user.metrics", "user.activity"}, true)); got != "user.activity,user.sleepevents" {
+		t.Errorf("any-of, one granted: %s", got)
 	}
 }

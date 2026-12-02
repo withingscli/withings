@@ -9,6 +9,7 @@
 package withingsapi
 
 import (
+	"bytes"
 	_ "embed"
 	"encoding/json"
 	"fmt"
@@ -141,31 +142,37 @@ type SignatureWhen struct {
 
 // Endpoint is one Withings service action.
 type Endpoint struct {
-	ID               string         `json:"id"` // the vendor operationId
-	Service          string         `json:"service"`
-	Path             string         `json:"path"` // "measure", "v2/sleep", ...; empty for the browser authorize URL
-	Action           string         `json:"action"`
-	HTTPMethod       string         `json:"http_method"`
-	URL              string         `json:"url"`
-	Summary          string         `json:"summary"` // the vendor's title, e.g. "Measure - Getmeas"
-	Short            string         `json:"short"`   // curated one-line description
-	Description      string         `json:"description"`
-	Auth             string         `json:"auth"`
-	AuthAlternatives []string       `json:"auth_alternatives"`
-	Scopes           []string       `json:"oauth_scopes"`
-	ScopesMode       string         `json:"oauth_scopes_mode"` // "all", "any_of" or "n/a"
-	Audience         string         `json:"audience"`
-	AudienceReason   string         `json:"audience_reason"`
-	Deprecated       bool           `json:"deprecated"`
-	Mutating         bool           `json:"mutating"`
-	Params           []Param        `json:"params"`
-	ParamOneOf       [][]string     `json:"param_one_of"`
-	Pagination       Pagination     `json:"pagination"`
-	ListKey          string         `json:"response_list_key"`
-	ResponseShape    string         `json:"response_body_shape"`
-	Notes            string         `json:"notes"`
-	SignatureInputs  []string       `json:"signature_inputs"`
-	SignatureWhen    *SignatureWhen `json:"signature_when"`
+	ID               string   `json:"id"` // the vendor operationId
+	Service          string   `json:"service"`
+	Path             string   `json:"path"` // "measure", "v2/sleep", ...; empty for the browser authorize URL
+	Action           string   `json:"action"`
+	HTTPMethod       string   `json:"http_method"`
+	URL              string   `json:"url"`
+	Summary          string   `json:"summary"` // the vendor's title, e.g. "Measure - Getmeas"
+	Short            string   `json:"short"`   // curated one-line description
+	Description      string   `json:"description"`
+	Auth             string   `json:"auth"`
+	AuthAlternatives []string `json:"auth_alternatives"`
+	Scopes           []string `json:"oauth_scopes"`
+	ScopesMode       string   `json:"oauth_scopes_mode"` // "all", "any_of" or "n/a"
+	Audience         string   `json:"audience"`
+	AudienceReason   string   `json:"audience_reason"`
+	Deprecated       bool     `json:"deprecated"`
+	Mutating         bool     `json:"mutating"`
+	// ReturnsSecrets names the credential the response body carries (access
+	// and refresh tokens, a client secret, an authorization code); empty for
+	// every other endpoint. Such an endpoint is never an MCP tool, whatever
+	// flags the server is started with: a tool result goes straight into a
+	// model's context. The raw CLI command stays, tagged with a warning.
+	ReturnsSecrets  string         `json:"returns_secrets"`
+	Params          []Param        `json:"params"`
+	ParamOneOf      [][]string     `json:"param_one_of"`
+	Pagination      Pagination     `json:"pagination"`
+	ListKey         string         `json:"response_list_key"`
+	ResponseShape   string         `json:"response_body_shape"`
+	Notes           string         `json:"notes"`
+	SignatureInputs []string       `json:"signature_inputs"`
+	SignatureWhen   *SignatureWhen `json:"signature_when"`
 	// MaxWindowSeconds is the documented maximum startdate..enddate span; the
 	// API silently truncates beyond it, so it is enforced client-side.
 	MaxWindowSeconds int64 `json:"max_window_seconds"`
@@ -204,6 +211,10 @@ func (ep *Endpoint) RPC() bool { return ep.Auth != AuthNone }
 
 // Partner reports whether the endpoint needs a partner/enterprise contract.
 func (ep *Endpoint) Partner() bool { return ep.Audience == AudiencePartner }
+
+// Secret reports whether the response body carries credentials (see
+// ReturnsSecrets).
+func (ep *Endpoint) Secret() bool { return ep.ReturnsSecrets != "" }
 
 // Paginated reports whether the endpoint pages with more/offset.
 func (ep *Endpoint) Paginated() bool { return ep.Pagination.Style == "more+offset" }
@@ -266,6 +277,9 @@ func (ep *Endpoint) Tags() string {
 	if ep.Deprecated {
 		tags = append(tags, "[deprecated]")
 	}
+	if ep.Secret() {
+		tags = append(tags, "[prints secrets]")
+	}
 	return strings.Join(tags, " ")
 }
 
@@ -285,6 +299,16 @@ func (ep *Endpoint) Doc() string {
 	fmt.Fprintf(&b, "\nWithings: %s, action=%s (%s %s).", ep.Summary, ep.Action, ep.HTTPMethod, ep.URL)
 	if ep.Partner() {
 		b.WriteString("\nAudience: partner. Needs a Withings partner/enterprise plan (a signed contract); a self-serve developer app is rejected.")
+	}
+	if ep.Deprecated {
+		b.WriteString("\nDeprecated by Withings: prefer the replacement named above.")
+	}
+	if ep.Secret() {
+		fmt.Fprintf(&b, "\nWARNING: the response contains %s, printed on stdout as received. Keep the output out of logs "+
+			"and out of a model's context; this endpoint is never exposed as an MCP tool.", ep.ReturnsSecrets)
+		if !ep.Partner() {
+			b.WriteString(" 'withings auth login' is the managed path: it stores tokens in the keyring and prints none.")
+		}
 	}
 	if ep.Mutating {
 		b.WriteString("\nMutating: changes state at Withings and is never retried. Use dry-run to see the exact request first.")
@@ -365,9 +389,22 @@ func scalarString(v any) string {
 		}
 		return "false"
 	}
-	b, err := json.Marshal(v)
+	b, err := marshalJSON(v)
 	if err != nil {
 		return fmt.Sprint(v)
 	}
 	return string(b)
+}
+
+// marshalJSON is json.Marshal without HTML escaping: nothing this tool emits
+// is embedded in HTML, and an escaped "&" corrupts URLs for anyone who reads
+// the output as text.
+func marshalJSON(v any) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	return bytes.TrimRight(buf.Bytes(), "\n"), nil
 }

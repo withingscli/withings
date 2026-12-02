@@ -251,6 +251,7 @@
   "response_body_shape": "body: {client_id, client_secret, name, desc, img, is_restricted, organization_id}",
   "notes": "redirect_uris and intended_integrations are JSON arrays encoded as strings. The spec curl sample also sends `organization_id`, which is absent from the parameter list (UNVERIFIED). intended_environment: dev|stage|prod. intended_integrations: app_to_app|sdk|cellular|logistics.",
   "mutating": true,
+  "returns_secrets": "a client secret",
   "short": "Create a new OAuth2 application"
  },
  {
@@ -323,6 +324,7 @@
   "response_body_shape": "body: {access_token, refresh_token, expires_in} (no userid/scope keys in the spec)",
   "notes": "The scope parameter is named `scope_oauth2` here (comma separated), not `scope`. Alternative to the browser `mode=demo` flow: no browser needed, so it is the easiest smoke test for a CLI.",
   "mutating": false,
+  "returns_secrets": "access and refresh tokens",
   "short": "Get access and refresh tokens for the Withings demo account (dummy data)"
  },
  {
@@ -465,6 +467,7 @@
   "response_body_shape": "body: {user: {code}}",
   "notes": "Returns a fresh authorization code when the refresh token is invalid. Standard apps must send the user through the web flow again.",
   "mutating": true,
+  "returns_secrets": "an authorization code",
   "short": "Get a new authorization code for a user whose refresh token is invalid"
  },
  {
@@ -595,6 +598,7 @@
   "response_body_shape": "body: {userid, access_token, refresh_token, expires_in (10800), scope (comma separated), csrf_token, token_type (\"Bearer\")}",
   "notes": "Two interchangeable ways to authenticate the client: (a) client_id+client_secret, or (b) client_id+nonce+signature (no client_secret on the wire). grant_type=authorization_code needs code+redirect_uri; grant_type=refresh_token needs refresh_token. Every successful refresh returns a NEW refresh_token that must replace the stored one. Persist body.userid: it is the only stable user key and is required by oauth2 revoke. userid is typed integer in the spec but shown as a string in the vendor llms.md example: decode tolerantly.",
   "mutating": true,
+  "returns_secrets": "access and refresh tokens",
   "short": "Exchange an authorization code or refresh token for tokens (prints them; 'withings auth' is the managed way)"
  },
  {
@@ -765,7 +769,7 @@
     "type": "integer",
     "required": false,
     "spec_required": false,
-    "description": "Single requested measure type id. See enum_values.",
+    "description": "Single requested measure type id.",
     "enum_values": [
      {
       "value": 1,
@@ -1113,7 +1117,7 @@
     "required": false,
     "spec_required": true,
     "format": "YYYY-MM-DD",
-    "description": "Start date. CLI default: 7 days before enddateymd (unless lastupdate is given).",
+    "description": "Start date. Default here: 7 days before enddateymd (unless lastupdate is given).",
     "default": null,
     "conflicts_with": [
      "lastupdate"
@@ -1126,7 +1130,7 @@
     "required": false,
     "spec_required": true,
     "format": "YYYY-MM-DD",
-    "description": "End date. CLI default: today (unless lastupdate is given).",
+    "description": "End date. Default here: today (unless lastupdate is given).",
     "default": null,
     "conflicts_with": [
      "lastupdate"
@@ -1162,7 +1166,7 @@
     "required": false,
     "spec_required": false,
     "format": "comma-separated field names",
-    "description": "List of requested data fields, separated by a comma. See enum_values. When omitted, this CLI sends ALL documented fields (Withings otherwise returns almost nothing).",
+    "description": "Fields to include in the response, separated by a comma. When omitted, every documented field is requested (Withings itself returns almost none unless they are asked for).",
     "enum_values": [
      {
       "value": "steps",
@@ -1297,7 +1301,7 @@
     "required": false,
     "spec_required": false,
     "format": "comma-separated field names",
-    "description": "Optional filter to restrict the fields included in the response. When omitted, all available fields are returned. When provided, only the specified fields are included in the response. Multiple fields can be specified separated by a comma. See enum_values. When omitted, this CLI sends ALL documented fields (Withings otherwise returns almost nothing).",
+    "description": "Fields to include in the response, separated by a comma. When omitted, every documented field is requested.",
     "enum_values": [
      {
       "value": "steps",
@@ -1399,7 +1403,7 @@
     "required": false,
     "spec_required": true,
     "format": "YYYY-MM-DD",
-    "description": "Start date. CLI default: 7 days before enddateymd (unless lastupdate is given).",
+    "description": "Start date. Default here: 7 days before enddateymd (unless lastupdate is given).",
     "default": null,
     "conflicts_with": [
      "lastupdate"
@@ -1412,7 +1416,7 @@
     "required": false,
     "spec_required": true,
     "format": "YYYY-MM-DD",
-    "description": "End date. Required if startdateymd is provided. CLI default: today (unless lastupdate is given).",
+    "description": "End date. Required if startdateymd is provided. Default here: today (unless lastupdate is given).",
     "default": null,
     "conflicts_with": [
      "lastupdate"
@@ -1448,7 +1452,7 @@
     "required": false,
     "spec_required": false,
     "format": "comma-separated field names",
-    "description": "List of requested data fields, separated by a comma. See enum_values. When omitted, this CLI sends ALL documented fields (Withings otherwise returns almost nothing).",
+    "description": "Fields to include in the response, separated by a comma. When omitted, every documented field is requested (Withings itself returns almost none unless they are asked for).",
     "enum_values": [
      {
       "value": "calories",
@@ -1893,7 +1897,7 @@
     "required": false,
     "spec_required": true,
     "format": "unix_epoch_seconds",
-    "description": "Data start date as a unix timestamp. CLI default: 24 hours before enddate.",
+    "description": "Data start date as a unix timestamp. Default here: 24 hours before enddate.",
     "default": null
    },
    {
@@ -1903,7 +1907,7 @@
     "required": false,
     "spec_required": true,
     "format": "unix_epoch_seconds",
-    "description": "Data end date as a unix timestamp. CLI default: now (or startdate + 24 hours).",
+    "description": "Data end date as a unix timestamp. Default here: now (or startdate + 24 hours).",
     "default": null
    },
    {
@@ -1913,7 +1917,7 @@
     "required": false,
     "spec_required": false,
     "format": "comma-separated field names",
-    "description": "List of requested data fields, separated by a comma. See enum_values. When omitted, this CLI sends ALL documented fields (Withings otherwise returns almost nothing).",
+    "description": "Fields to include in the response, separated by a comma. When omitted, every documented field is requested (Withings itself returns almost none unless they are asked for).",
     "enum_values": [
      {
       "value": "hr",
@@ -2006,7 +2010,7 @@
     "required": false,
     "spec_required": true,
     "format": "YYYY-MM-DD",
-    "description": "Start date. Required if no lastupdate. CLI default: 7 days before enddateymd (unless lastupdate is given).",
+    "description": "Start date. Required if no lastupdate. Default here: 7 days before enddateymd (unless lastupdate is given).",
     "default": null,
     "conflicts_with": [
      "lastupdate"
@@ -2019,7 +2023,7 @@
     "required": false,
     "spec_required": true,
     "format": "YYYY-MM-DD",
-    "description": "End date. Required if startdateymd is provided. CLI default: today (unless lastupdate is given).",
+    "description": "End date. Required if startdateymd is provided. Default here: today (unless lastupdate is given).",
     "default": null,
     "conflicts_with": [
      "lastupdate"
@@ -2046,7 +2050,7 @@
     "required": false,
     "spec_required": false,
     "format": "comma-separated field names",
-    "description": "List of requested data fields, separated by a comma. See enum_values. When omitted, this CLI sends ALL documented fields (Withings otherwise returns almost nothing).",
+    "description": "Fields to include in the response, separated by a comma. When omitted, every documented field is requested (Withings itself returns almost none unless they are asked for).",
     "enum_values": [
      {
       "value": "total_timeinbed",
@@ -2494,6 +2498,7 @@
   "response_body_shape": "body: {user: {code, external_id}, devices: [{mac_address, type, model, model_id, battery, deviceid, timezone, last_session_date, serial_number}]}",
   "notes": "Creates a Withings user, links devices by MAC and starts cellular service + invoicing. body.user.code is an authorization code valid 10 minutes. mac_addresses is a JSON array string. measures/unit_pref/goals are JSON strings (see Models).",
   "mutating": true,
+  "returns_secrets": "an authorization code",
   "short": "Create a Withings user, link devices by MAC address and start cellular service"
  },
  {
@@ -4112,6 +4117,7 @@
   "response_body_shape": "body: {user: {code, external_id}, orders: [{order_id, customer_ref_id, dropshipmentorderid, status, products: [...]}], dropshipmentorderid, invalid_address_customer_ref_ids: [string]}",
   "notes": "Creates a Withings user AND an order. body.user.code is an authorization code valid 10 minutes (exchange via requesttoken). Same email => same user within the app. measures/unit_pref/goals/order are JSON strings (see Models).",
   "mutating": true,
+  "returns_secrets": "an authorization code",
   "short": "Create a Withings user and a dropshipment order for them"
  },
  {

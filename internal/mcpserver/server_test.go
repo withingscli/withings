@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -94,10 +95,10 @@ func TestToolListPerFlagCombination(t *testing.T) {
 		opts Options
 		want int
 	}{
-		{Options{}, 26},                                // 9 fixed + 17 public read-only endpoints
-		{Options{AllowWrite: true}, 31},                // + 5 public mutating
-		{Options{Partner: true}, 41},                   // + 15 partner read-only
-		{Options{AllowWrite: true, Partner: true}, 72}, // 9 fixed + all 63 endpoints
+		{Options{}, 25},                                // 9 fixed + 16 public read-only endpoints
+		{Options{AllowWrite: true}, 29},                // + 4 public mutating
+		{Options{Partner: true}, 40},                   // + 15 partner read-only
+		{Options{AllowWrite: true, Partner: true}, 66}, // 9 fixed + the 57 endpoints that return no secrets
 	}
 	for _, tc := range cases {
 		t.Run(fmt.Sprintf("write=%t,partner=%t", tc.opts.AllowWrite, tc.opts.Partner), func(t *testing.T) {
@@ -113,7 +114,7 @@ func TestToolListPerFlagCombination(t *testing.T) {
 			for i := range withingsapi.Endpoints {
 				ep := &withingsapi.Endpoints[i]
 				tool := tools[ep.ToolName()]
-				want := (tc.opts.AllowWrite || !ep.Mutating) && (tc.opts.Partner || !ep.Partner())
+				want := !ep.Secret() && (tc.opts.AllowWrite || !ep.Mutating) && (tc.opts.Partner || !ep.Partner())
 				if (tool != nil) != want {
 					t.Errorf("%s (mutating=%t, audience=%s): exposed=%t, want %t", ep.ToolName(), ep.Mutating, ep.Audience, tool != nil, want)
 					continue
@@ -125,8 +126,8 @@ func TestToolListPerFlagCombination(t *testing.T) {
 					t.Errorf("%s: readOnlyHint must be %t", ep.ToolName(), !ep.Mutating)
 				}
 				props := tool.InputSchema.(map[string]any)["properties"].(map[string]any)
-				if _, has := props[dryRunArg]; has != ep.Mutating {
-					t.Errorf("%s: dry_run argument present=%t, want %t", ep.ToolName(), has, ep.Mutating)
+				if _, has := props[dryRunArg]; !has {
+					t.Errorf("%s: every endpoint tool declares dry_run", ep.ToolName())
 				}
 				for _, p := range ep.UserParams() {
 					if props[p.Name] == nil {
@@ -197,7 +198,7 @@ func TestInputSchemaComesFromTheRegistry(t *testing.T) {
 	}
 
 	props, _ = schema("withings_sleep_getsummary")
-	if d := prop(props, "data_fields")["description"].(string); !strings.Contains(d, "sends ALL documented fields") || !strings.Contains(d, "sleep_score") {
+	if d := prop(props, "data_fields")["description"].(string); !strings.Contains(d, "every documented field is requested") || !strings.Contains(d, "sleep_score") {
 		t.Errorf("data_fields description = %q", d)
 	}
 
@@ -343,5 +344,108 @@ func TestToolPanicIsAnErrorResult(t *testing.T) {
 	// The session is still alive.
 	if text, isError = call(t, cs, "withings_version", nil); isError || !strings.Contains(text, `"version":"t"`) {
 		t.Errorf("after the panic: %s (isError=%t)", text, isError)
+	}
+}
+
+// Tokens, client secrets and authorization codes must never reach a model's
+// context: an endpoint the registry marks returns_secrets is not a tool under
+// any flag combination, and the registry marks every endpoint whose documented
+// response carries one.
+func TestSecretReturningEndpointsAreNeverTools(t *testing.T) {
+	want := []string{
+		"dropshipment createuserorder", "oauth2 createclient", "oauth2 getdemoaccess",
+		"oauth2 recoverauthorizationcode", "oauth2 requesttoken", "user activate",
+	}
+	var marked []string
+	for i := range withingsapi.Endpoints {
+		ep := &withingsapi.Endpoints[i]
+		if ep.Secret() {
+			marked = append(marked, ep.Name())
+		}
+		// The registry attribute is the mechanism; this is the safety net for
+		// an entry somebody forgets to mark.
+		shape := strings.ToLower(ep.ResponseShape)
+		for _, word := range []string{"access_token", "refresh_token", "client_secret", "{code", "password"} {
+			if strings.Contains(shape, word) && !ep.Secret() {
+				t.Errorf("%s returns %q but is not marked returns_secrets", ep.Name(), word)
+			}
+		}
+	}
+	slices.Sort(marked)
+	if !slices.Equal(marked, want) {
+		t.Errorf("returns_secrets endpoints = %v, want %v", marked, want)
+	}
+	for _, opts := range []Options{{}, {AllowWrite: true}, {Partner: true}, {AllowWrite: true, Partner: true}} {
+		cs := session(t, opts)
+		tools := listTools(t, cs)
+		for i := range withingsapi.Endpoints {
+			ep := &withingsapi.Endpoints[i]
+			if !ep.Secret() {
+				continue
+			}
+			if opts.Exposed(ep) || tools[ep.ToolName()] != nil {
+				t.Errorf("%+v: %s is exposed", opts, ep.ToolName())
+			}
+			if _, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: ep.ToolName()}); err == nil {
+				t.Errorf("%+v: %s is callable", opts, ep.ToolName())
+			}
+		}
+	}
+}
+
+// dry_run is declared on every endpoint tool and works on read-only ones;
+// tools that do not declare an argument reject it instead of ignoring it.
+func TestDeclaredArgumentsAreTheOnlyOnesAccepted(t *testing.T) {
+	cs := session(t, Options{})
+	text, isErr := call(t, cs, "withings_measure_getmeas", map[string]any{"dry_run": true})
+	if isErr || !strings.Contains(text, `"dry_run":true`) || !strings.Contains(text, `"sent":false`) {
+		t.Errorf("dry_run on a read-only tool: isError=%t %s", isErr, text)
+	}
+	for _, name := range []string{"withings_weight", "withings_whoami", "withings_auth_status", "withings_version", "withings_measure_getmeas"} {
+		arg := "dry_run"
+		if name == "withings_measure_getmeas" {
+			arg = "nope"
+		}
+		text, isErr := call(t, cs, name, map[string]any{arg: true})
+		if !isErr {
+			t.Errorf("%s accepted the undeclared argument %s: %s", name, arg, text)
+			continue
+		}
+		if env := envelopeOf(t, text); env.Kind != envelope.KindUsage || env.Reason != "unknown_param" {
+			t.Errorf("%s: env = %+v", name, env)
+		}
+	}
+	for name, tool := range listTools(t, cs) {
+		if tool.InputSchema.(map[string]any)["additionalProperties"] != false {
+			t.Errorf("%s: additionalProperties must be false", name)
+		}
+	}
+}
+
+// MCP text is read by a model that has no CLI: descriptions must not point at
+// flags, and JSON text must not be HTML-escaped.
+func TestDescriptionsAndResultsAreMCPNative(t *testing.T) {
+	cs := session(t, Options{AllowWrite: true, Partner: true})
+	flag := regexp.MustCompile(`(^|[\s'"(])--[a-z]`)
+	for name, tool := range listTools(t, cs) {
+		if m := flag.FindString(tool.Description); m != "" {
+			t.Errorf("%s: description refers to a CLI flag (%q): %s", name, m, tool.Description)
+		}
+		for arg, prop := range tool.InputSchema.(map[string]any)["properties"].(map[string]any) {
+			if d, _ := prop.(map[string]any)["description"].(string); flag.MatchString(d) {
+				t.Errorf("%s.%s: description refers to a CLI flag: %s", name, arg, d)
+			}
+		}
+	}
+	t.Setenv(cliauth.EnvClientID, "cid")
+	t.Setenv(cliauth.EnvClientSecret, "secret")
+	text, isErr := call(t, cs, "withings_oauth2_authorize2", map[string]any{
+		"redirect_uri": "http://localhost:8989/callback", "scope": "user.info", "state": "s"})
+	if isErr || !strings.Contains(text, "client_id=cid&redirect_uri=") || strings.Contains(text, "\x5cu0026") {
+		t.Errorf("authorize URL is HTML-escaped or wrong: %s", text)
+	}
+	text, _ = call(t, cs, "withings_weight", map[string]any{"start": "<&>"})
+	if strings.Contains(text, "\x5cu003c") || strings.Contains(text, "\x5cu0026") || !strings.Contains(text, "<&>") {
+		t.Errorf("error envelope is HTML-escaped: %s", text)
 	}
 }

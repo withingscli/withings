@@ -9,13 +9,26 @@ import (
 	"time"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/withingscli/withings/internal/cliauth"
 )
 
 func TestMain(m *testing.M) {
 	// Date-only inputs are interpreted in the local zone; pin it so expected
 	// epochs are stable wherever the tests run.
 	time.Local = time.UTC
-	os.Exit(m.Run())
+	// Error hints consult the stored grant (cliauth.ScopesWith); keep that
+	// away from the developer's own keyring and config directory.
+	dir, err := os.MkdirTemp("", "withingsapi-test-")
+	if err != nil {
+		panic(err)
+	}
+	os.Setenv(cliauth.EnvKeyringBackend, "file")
+	os.Setenv(cliauth.EnvConfigDir, dir)
+	os.Unsetenv(cliauth.EnvToken)
+	code := m.Run()
+	os.RemoveAll(dir)
+	os.Exit(code)
 }
 
 var actionRe = regexp.MustCompile("Must take the (?:string )?value ```([a-z0-9]+)```")

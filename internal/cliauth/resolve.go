@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/withingscli/withings/internal/envelope"
@@ -230,4 +231,32 @@ func CurrentStatus() Status {
 		st.Scopes = []string{}
 	}
 	return st
+}
+
+// ScopesWith returns the scope list a new `withings auth login --scopes ...`
+// should carry so that the grant gains needed without losing anything: the
+// scopes stored now (DefaultScopes when none are known, e.g. logged out or a
+// raw token) plus the missing ones. A new login replaces the grant, so naming
+// only the missing scope would drop all the others. With anyOf, one of needed
+// is enough and the first is added only when none is present.
+func ScopesWith(needed []string, anyOf bool) []string {
+	base := CurrentStatus().Scopes
+	if len(base) == 0 {
+		base = DefaultScopes
+	}
+	out := slices.Clone(base)
+	if anyOf {
+		for _, n := range needed {
+			if slices.Contains(out, n) {
+				return out
+			}
+		}
+		needed = needed[:min(1, len(needed))]
+	}
+	for _, n := range needed {
+		if !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	return out
 }

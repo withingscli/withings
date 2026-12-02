@@ -311,7 +311,7 @@ func (c *Client) authorizeURL(ctx context.Context, ep *Endpoint, params url.Valu
 		return nil, err
 	}
 	q.Set("client_id", id)
-	return json.Marshal(map[string]string{
+	return marshalJSON(map[string]string{
 		"url":  ep.requestURL(c.BaseURL) + "?" + q.Encode(),
 		"note": "open this URL in a browser; the redirect carries ?code=...&state=... and the code is valid for 30 seconds",
 	})
@@ -320,7 +320,7 @@ func (c *Client) authorizeURL(ctx context.Context, ep *Endpoint, params url.Valu
 // Stream walks every page (and, for window-limited endpoints, every window)
 // of ep and passes each record of its list key to emit. Endpoints without a
 // list key emit one record per page: the body itself. It returns the number
-// of requests made.
+// of calls made, including one that failed.
 func (c *Client) Stream(ctx context.Context, ep *Endpoint, params url.Values, emit func(json.RawMessage) error) (int, error) {
 	pages := 0
 	for _, win := range ep.windows(params) {
@@ -330,11 +330,11 @@ func (c *Client) Stream(ctx context.Context, ep *Endpoint, params url.Values, em
 				return pages, envelope.New(envelope.KindAPI, "pagination_runaway",
 					fmt.Sprintf("%s: stopped after %d pages", ep.Name(), pages), "narrow the date window")
 			}
+			pages++ // the request counts whether or not it succeeds
 			body, err := c.Call(ctx, ep, win)
 			if err != nil {
 				return pages, err
 			}
-			pages++
 			records, err := Records(body, ep.ListKey)
 			if err != nil {
 				return pages, err
@@ -469,7 +469,7 @@ func Records(body json.RawMessage, listKey string) ([]json.RawMessage, error) {
 			} else {
 				rec["value"] = keyed[k]
 			}
-			b, _ := json.Marshal(rec)
+			b, _ := marshalJSON(rec)
 			out = append(out, b)
 		}
 		return out, nil
@@ -613,14 +613,17 @@ func StatusError(ep *Endpoint, mode string, status int, detail string) *envelope
 		kind, reason, label = envelope.KindForbidden, "not_entitled", "unauthorized"
 		hint = "the token's scopes or the application's plan do not allow this call; retrying will not help"
 		if len(ep.Scopes) > 0 {
-			sep := ","
 			need := "all of"
 			if ep.ScopesMode == "any_of" {
 				need = "one of"
 			}
-			hint = fmt.Sprintf("this call needs %s the scopes %s: re-authorize with 'withings auth login --scopes %s'. "+
+			// --scopes replaces the grant, so the command has to carry the
+			// scopes the user already has, not only the missing one.
+			hint = fmt.Sprintf("this call needs %s the scopes %s: re-authorize with 'withings auth login --scopes %s' "+
+				"(the scopes granted now plus the missing one; --scopes replaces the grant, it does not add to it). "+
 				"If the scope is already granted, the data needs a higher Withings API plan",
-				need, strings.Join(ep.Scopes, ", "), strings.Join(ep.Scopes, sep))
+				need, strings.Join(ep.Scopes, ", "),
+				strings.Join(cliauth.ScopesWith(ep.Scopes, ep.ScopesMode == "any_of"), ","))
 		}
 	case "too_many_requests":
 		kind, reason, label, hint = envelope.KindRateLimit, "rate_limited", "too many requests", rateHint

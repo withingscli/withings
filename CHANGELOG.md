@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 First release.
 
+### Status
+
+Verified against the vendor OpenAPI document and a strict in-process fake of
+the Withings API, not yet against a live Withings account. Whether Withings
+accepts an `http://localhost` Callback URL for a given app is unconfirmed;
+the headless `auth login --print-url` / `--code` flow is the fallback.
+
 ### Added
 
 - **Decoded commands** for everyday data: `measures`, `weight`, `body` and
@@ -23,46 +30,73 @@ First release.
   all 63 operations of the vendor OpenAPI document (62 RPC actions plus the
   authorization URL), generated from one embedded registry. 22 are usable by
   a self-serve developer app; 41 are partner-only and marked `[partner]`.
+  The six whose response is itself a credential (tokens, a client secret or
+  an authorization code) are marked `[prints secrets]` with a warning in
+  their help.
 - **Parameter normalization**: every date flag accepts `YYYY-MM-DD`, RFC 3339
   or unix seconds and is converted to what the endpoint wants; default
   windows; `data_fields` defaults to every documented field; enums, required
-  parameters, one-of groups and conflicts are checked client-side; windows
+  parameters, one-of groups and conflicts are checked client-side (mutually
+  exclusive flags are reported as such, naming both); windows
   longer than 24 hours are refused on `sleep get` and
   `measure getintradayactivity`, which Withings would silently truncate.
 - **Pagination**: `--offset` for manual paging and `--all` to follow
   `more`/`offset` (or walk a window in 24-hour chunks) and stream NDJSON
-  ending in one `{"type":"summary"}` line.
+  ending in one `{"type":"summary"}` line, also when a later page fails or
+  the command is interrupted; `requests` counts every call made, the failed
+  one included.
 - **`--dry-run`** on every raw command: prints the exact request with secrets
   redacted and sends nothing. Mutating commands are marked and never retried.
 - **Typed error envelope** `{"error":{kind,code,reason,message,hint,status?}}`
   on stdout with a stable exit-code enum: `internal` 1, `auth` 2, `usage` 3,
   `config` 4, `api` 5, `network` 6, `ratelimit` 7, `forbidden` 8. Withings'
-  in-body status numbers are mapped to these kinds.
+  in-body status numbers are mapped to these kinds. A missing-scope error
+  (status 214) hints a complete `auth login --scopes` command: the scopes
+  already granted plus the missing one.
+- **A stdout contract without exceptions**: `--help`, `-h` and `help` print
+  their text on stderr and a JSON pointer to the schema on stdout; `--version`
+  prints the version JSON; a panic is an `internal` envelope; Ctrl-C and
+  SIGTERM cancel the command, which exits 6 (`network`/`canceled`); a negative
+  `--timeout` is a usage error. JSON is never HTML-escaped. The shell
+  `completion` command is hidden, being the one output that is not JSON.
 - **`withings schema`**: a JSON manifest of every command, flag, enum, scope
   and exit code reflected off the live command tree; `--summary` for a compact
-  index and `schema <command>` for one entry.
+  index and `schema <command>` for one entry. Each entry carries `deprecated`,
+  `returns_secrets` and the command's own `mcp_tool`.
 - **OAuth2 login** against your own Withings developer app: loopback redirect
   on `http://localhost:8989/callback`, pasted redirect, a two-step
   `--print-url` / `--code` flow for headless use, `--demo` for the Withings
   demo user and `--token-stdin` for a raw token. `auth status`, `auth refresh`
-  and `auth logout` (which revokes the grant at Withings).
+  and `auth logout` (which revokes the grant at Withings and removes the
+  stored credentials, including the encrypted file's key).
 - **Credential storage** in the OS keyring, with an AES-256-GCM encrypted file
   as fallback; access tokens are refreshed automatically and rotated refresh
   tokens persisted. `WITHINGS_TOKEN`, `WITHINGS_CLIENT_ID` and
   `WITHINGS_CLIENT_SECRET` for environments without a store.
+- **Endpoint overrides** for testing: `WITHINGS_API_BASE` and
+  `WITHINGS_AUTHORIZE_URL`. They must be https (http is accepted for
+  localhost only); anything else is a `config` error, exit 4.
 - **Request signing** (nonce plus HMAC) for the endpoints that need the
   application's client ID and secret instead of a user token.
 - **`withings doctor`**: onboarding diagnostics as JSON (config directory,
   credential backend, credentials, network, clock skew, token validity).
 - **MCP server** (`withings mcp serve`) on stdio: the decoded commands, one
   tool per endpoint, `withings_auth_status` and `withings_version`. Public
-  read-only tools by default; `--allow-write` adds mutating tools (each takes
-  `dry_run`) and `--partner` adds partner-only ones.
+  read-only tools by default (25); `--allow-write` adds mutating tools (29)
+  and `--partner` adds partner-only ones (40; 66 with both). Every endpoint
+  tool takes `dry_run`, and undeclared arguments are rejected.
+- **Tokens never reach a model's context**: the six endpoints whose response
+  contains tokens, a client secret or an authorization code
+  (`oauth2 requesttoken`, `oauth2 getdemoaccess`, `oauth2 createclient`,
+  `oauth2 recoverauthorizationcode`, `user activate`,
+  `dropshipment createuserorder`) are not MCP tools under any flag
+  combination. This is a `returns_secrets` attribute in the endpoint
+  registry, enforced by a test.
 - **Distribution**: Homebrew cask (`brew install withingscli/withings/withings`),
   release archives for macOS, Linux and Windows with checksums and a cosign
   signature, and `go install`.
 - Documentation: README, AGENTS.md, docs/MCP.md, docs/API-COVERAGE.md,
-  docs/API-ENDPOINTS.md and docs/DESIGN.md.
+  docs/API-ENDPOINTS.md and docs/DESIGN.md. Built with Go 1.27.4.
 
 [Unreleased]: https://github.com/withingscli/withings/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/withingscli/withings/releases/tag/v0.1.0

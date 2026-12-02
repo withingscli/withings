@@ -8,7 +8,7 @@ or endorsed by Withings.
 
 ## Prerequisites
 
-- Go 1.27.3 or newer (the version in `go.mod`)
+- Go 1.27.4 or newer (the version in `go.mod`)
 - `make`
 - To run it against real data: a Withings account and your own developer app
   from <https://developer.withings.com> (see the README). Nothing in the test
@@ -33,6 +33,14 @@ Run what CI runs:
 make check      # go vet + gofmt check + go test -race
 ```
 
+The tests never touch the network or a real account, but credential tests
+would otherwise use your OS keyring; run them the way CI does, with the
+encrypted-file store:
+
+```sh
+WITHINGS_KEYRING_BACKEND=file go test -race ./...
+```
+
 Also useful:
 
 ```sh
@@ -55,6 +63,11 @@ Read [docs/DESIGN.md](docs/DESIGN.md) first. The short version:
   one entry per Withings operation. The `withings <service> <action>`
   commands, the `withings schema` manifest and the MCP tools are all generated
   from it. To add or change an endpoint, edit the registry, not three places.
+- An endpoint whose response contains a token, a client secret or an
+  authorization code must carry `"returns_secrets": "<what it returns>"` in
+  the registry. That one attribute keeps it out of the MCP server under every
+  flag combination and adds the warning to its help and schema entry.
+  `TestSecretReturningEndpointsAreNeverTools` fails if you forget.
 - `internal/withingsapi/testdata/withings-openapi.yaml` is the unmodified
   vendor spec. `TestRegistryCoversVendorSpec` fails when the registry and the
   spec disagree, and `TestEveryEndpointHasACommand` fails when an endpoint has
@@ -69,12 +82,20 @@ These are the public interface. Changing them is a breaking change:
 
 - stdout is JSON only: one document, an NDJSON stream ending in a
   `{"type":"summary"}` line, or an error envelope. Human text goes to stderr.
+  This includes `--help` (text on stderr, a JSON pointer on stdout),
+  `--version`, panics and interrupts. The single exception is the hidden
+  `withings completion <shell>`, which prints a shell script.
+- JSON is never HTML-escaped: use `output.JSON`/`output.PrettyJSON`, or an
+  encoder with `SetEscapeHTML(false)`, not bare `json.Marshal`, for anything
+  that reaches stdout or an MCP result.
 - The error envelope fields and the `kind` to exit-code mapping.
 - The `withings schema` shape, command paths and flag names.
 - MCP tool names and argument names.
 
 Never print a token, refresh token or client secret, and keep `--dry-run`
-output redacted.
+output redacted. Nothing that carries one may become an MCP tool result. MCP
+tool and argument descriptions are read by a model that has no CLI: they must
+not refer to flags such as `--all`.
 
 ## Tests and data
 
@@ -86,7 +107,10 @@ Examples in the docs are copied from the binary's real output. When a
 response is shown, it comes from the binary talking to a fake server and is
 labelled as illustrative. The tables in `docs/API-COVERAGE.md` and
 `docs/MCP.md` are generated from `withings schema` and an MCP `tools/list`
-call; regenerate them rather than editing rows by hand.
+call for each flag combination; regenerate them rather than editing rows by
+hand. A fake server only needs `WITHINGS_API_BASE=http://127.0.0.1:<port>`
+and `WITHINGS_TOKEN=anything` (`WITHINGS_AUTHORIZE_URL` overrides the consent
+URL); both overrides must be https except on localhost.
 
 ## Commit messages
 

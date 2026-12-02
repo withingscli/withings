@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -154,5 +155,19 @@ func TestErrorWriteOmitsEmptyHint(t *testing.T) {
 	}
 	if _, ok := inner["hint"]; ok {
 		t.Errorf("expected no \"hint\" key when Hint is empty, got %v", inner)
+	}
+}
+
+// Hints carry URLs and '<placeholders>': the envelope must not HTML-escape.
+func TestErrorWriteDoesNotEscapeHTML(t *testing.T) {
+	e := New(KindUsage, "x", "a&b", "run: withings auth login --code '<url>?code=1&state=2'")
+	var buf bytes.Buffer
+	e.Write(&buf)
+	out := buf.String()
+	if strings.Contains(out, "\x5cu00") || !strings.Contains(out, "'<url>?code=1&state=2'") || !strings.Contains(out, `"a&b"`) {
+		t.Errorf("envelope is HTML-escaped: %s", out)
+	}
+	if strings.Count(out, "\n") != 1 || !strings.HasSuffix(out, "\n") {
+		t.Errorf("envelope must be exactly one line: %q", out)
 	}
 }
