@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/withingscli/withings/internal/envelope"
+	"github.com/withingscli/withings/internal/withingsapi"
 )
 
 func TestOrdinaryEndsOfAnMCPSessionAreCleanShutdowns(t *testing.T) {
@@ -106,5 +107,14 @@ func TestStderrOnlyErrorReadsAsItsEnvelope(t *testing.T) {
 	env := envelope.New(envelope.KindNetwork, "canceled", "the operation was canceled", "run it again")
 	if got := (&stderrOnlyError{env: env}).Error(); got != env.Error() {
 		t.Errorf("Error() = %q, want %q", got, env.Error())
+	}
+}
+
+func TestMCPServeHelpNamesEveryDecodedTool(t *testing.T) {
+	help := newMCPServeCmd().Long
+	for i := range withingsapi.CuratedCommands {
+		if tool := withingsapi.CuratedCommands[i].ToolName(); !strings.Contains(help, tool) {
+			t.Errorf("mcp serve help does not mention %s", tool)
+		}
 	}
 }

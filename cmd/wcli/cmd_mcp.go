@@ -13,6 +13,7 @@ import (
 	"github.com/withingscli/withings/internal/envelope"
 	"github.com/withingscli/withings/internal/mcpserver"
 	"github.com/withingscli/withings/internal/output"
+	"github.com/withingscli/withings/internal/withingsapi"
 )
 
 func newMCPCmd() *cobra.Command {
@@ -35,9 +36,8 @@ func newMCPServeCmd() *cobra.Command {
 		Use:   "serve",
 		Short: "Serve the Withings API as MCP tools over stdio",
 		Long: "Runs an MCP server on stdio using the official Go SDK. Tools are generated from\n" +
-			"the same registry as the CLI: the decoded commands (withings_measures,\n" +
-			"withings_weight, withings_body, withings_bp, withings_devices, withings_goals,\n" +
-			"withings_whoami), one tool per endpoint (withings_<service>_<action>), plus\n" +
+			"the same registry as the CLI: the decoded commands\n(" + decodedToolNames() + "),\n" +
+			"one tool per endpoint (withings_<service>_<action>), plus\n" +
 			"withings_auth_status and withings_version.\n\n" +
 			"By default only public, read-only tools are exposed, so a session stays small\n" +
 			"and safe. --allow-write adds the mutating tools and --partner adds the\n" +
@@ -78,4 +78,12 @@ func isCleanShutdown(err error) bool {
 		return true
 	}
 	return strings.Contains(err.Error(), "server is closing")
+}
+
+func decodedToolNames() string {
+	names := make([]string, 0, len(withingsapi.CuratedCommands))
+	for i := range withingsapi.CuratedCommands {
+		names = append(names, withingsapi.CuratedCommands[i].ToolName())
+	}
+	return strings.Join(names, ",\n")
 }

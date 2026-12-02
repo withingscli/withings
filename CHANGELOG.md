@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `wcli mcp serve --help` lists every decoded tool; the list is generated from
+  the registry so it cannot fall behind again.
+
 ## [0.3.0] - 2026-12-02
 
 ### Added
