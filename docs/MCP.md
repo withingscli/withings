@@ -316,7 +316,7 @@ Among the `tools/list` results, the entry for `withings_weight`:
     "idempotentHint": false,
     "readOnlyHint": true
   },
-  "description": "Weight history, decoded to kilograms.\nReads `measure getmeas` and flattens it to one record per measure:\n{time (RFC 3339), type (id), key (e.g. \"weight\"), value (raw value x 10^exponent, already applied),\nunit, grpid, deviceid, category, attrib, model, position?, meaning?, raw:{value,exponent}}.\nOne call returns one page: {measures:[...], count, more, offset, timezone, updatetime, window}.\nThe default window is the last 30 days; pass start/end or last_update to change it.\nTypes returned: weight.",
+  "description": "Weight history, decoded to kilograms.\nReads `measure getmeas` and flattens it to one record per measure:\n{time (RFC 3339), type (id), key (e.g. \"weight\"), value (raw value x 10^exponent, already applied),\nunit, grpid, deviceid, category, attrib, model, position?, position_name? (e.g. \"left_arm\" for a body segment), meaning?, raw:{value,exponent}}.\nOne call returns one page: {measures:[...], count, more, offset, timezone, updatetime, window}.\nThe default window is the last 30 days; pass start/end or last_update to change it.\nTypes returned: weight.",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {

@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-02
+
+### Added
+
+- Decoded measure records carry `position_name` beside the numeric
+  `position` (`right_arm`, `left_arm`, `left_leg`, `right_leg`, `torso`, ...),
+  so segmental body composition reads limb by limb without a lookup table.
+
+### Changed
+
+- `wcli body` (and the `withings_body` MCP tool) now requests all 16 readings
+  Withings lists for the BodyFit scale: standing heart rate, the three
+  segment types, vascular age and pulse wave velocity join the set.
+
 ## [0.2.0] - 2026-12-02
 
 ### Changed (breaking)

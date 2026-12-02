@@ -415,11 +415,20 @@ wcli body --latest --pretty
 |---|---|---|
 | `wcli measures` | every measure type, or the ones in `--types` (keys such as `weight,fat_ratio` or numeric ids) | `--types`, `--start`, `--end`, `--last-update`, `--latest`, `--category`, `--offset`, `--all` |
 | `wcli weight` | `weight` | same, without `--types` |
-| `wcli body` | `weight`, `fat_free_mass`, `fat_ratio`, `fat_mass_weight`, `muscle_mass`, `hydration`, `bone_mass`, `visceral_fat`, `basal_metabolic_rate`, `metabolic_age`, `extracellular_water`, `intracellular_water` | same |
+| `wcli body` | `weight`, `fat_free_mass`, `fat_ratio`, `fat_mass_weight`, `muscle_mass`, `hydration`, `bone_mass`, `heart_pulse`, `fat_free_mass_segments`, `fat_mass_segments`, `muscle_mass_segments`, `intracellular_water`, `extracellular_water`, `visceral_fat`, `basal_metabolic_rate`, `metabolic_age`, `vascular_age`, `pulse_wave_velocity` | same |
 | `wcli bp` | `diastolic_bp`, `systolic_bp`, `heart_pulse` | same |
 | `wcli devices` | `{devices:[...], count}`; each device gains `last_session_time` | none |
 | `wcli goals` | `{goals:{steps, sleep_seconds, weight:{value, unit, raw}}}` | none |
 | `wcli whoami` | user id, scopes, demo flag, from the stored credentials; no network call | none |
+
+`wcli body` asks for every reading Withings lists for the BodyFit scale (16
+of them) plus fat ratio and metabolic age. Segment readings (types 173, 174
+and 175) arrive as one record per limb, each with the vendor's `position`
+code and a `position_name`: `right_arm` (2), `left_arm` (3), `left_leg` (10),
+`right_leg` (11), `torso` (12). `--latest` keeps the newest record per type
+and per limb, so limbs never collapse into one value. Which of these your
+account actually returns depends on your scale and on Withings' plan rules
+(see "Plans, limits and missing data").
 
 `--latest` returns only the newest measure of each type in the window and
 follows every page itself. `--last-update` returns everything created or

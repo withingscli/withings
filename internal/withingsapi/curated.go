@@ -72,7 +72,7 @@ func measureParams(withTypes bool) []Param {
 
 const measuresLong = "Reads `measure getmeas` and flattens it to one record per measure:\n" +
 	"{time (RFC 3339), type (id), key (e.g. \"weight\"), value (raw value x 10^exponent, already applied),\n" +
-	"unit, grpid, deviceid, category, attrib, model, position?, meaning?, raw:{value,exponent}}.\n" +
+	"unit, grpid, deviceid, category, attrib, model, position?, position_name? (e.g. \"left_arm\" for a body segment), meaning?, raw:{value,exponent}}.\n" +
 	"One call returns one page: {measures:[...], count, more, offset, timezone, updatetime, window}.\n" +
 	"The default window is the last 30 days; pass start/end or last_update to change it."
 

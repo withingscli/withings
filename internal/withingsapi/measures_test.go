@@ -107,6 +107,9 @@ func TestMeasuresCommandDecodes(t *testing.T) {
 	if page.Measures[5]["position"] != float64(10) {
 		t.Errorf("segment position lost: %v", page.Measures[5])
 	}
+	if page.Measures[5]["position_name"] != "left_leg" {
+		t.Errorf("segment position is not named: %v", page.Measures[5])
+	}
 	if page.Measures[3]["deviceid"] != nil {
 		t.Errorf("a manual entry has no device: %v", page.Measures[3])
 	}
@@ -114,7 +117,7 @@ func TestMeasuresCommandDecodes(t *testing.T) {
 
 func TestMeasureShortcutsAndDefaults(t *testing.T) {
 	f := newFake(t, func(call) string { return ok(`{"measuregrps":[],"more":0,"offset":0}`) })
-	for name, wantTypes := range map[string]string{"weight": "1", "bp": "9,10,11", "body": "1,5,6,8,76,77,88,170,226,227,168,169"} {
+	for name, wantTypes := range map[string]string{"weight": "1", "bp": "9,10,11", "body": "1,5,6,8,76,77,88,11,173,174,175,169,168,170,226,227,155,91"} {
 		cu, found := FindCurated(name)
 		if !found {
 			t.Fatalf("no curated command %s", name)
@@ -224,5 +227,62 @@ func TestDecimalRefusesAbsurdExponents(t *testing.T) {
 	}
 	if got := Decimal(json.Number("12"), -64); !strings.HasPrefix(got.String(), "0.000") {
 		t.Errorf("Decimal(12, -64) = %s", got)
+	}
+}
+
+func TestBodyDecodesEveryBodyFitReadingByName(t *testing.T) {
+	bodyFitReadings := map[int]string{
+		1: "weight", 8: "fat_mass_weight", 5: "fat_free_mass", 76: "muscle_mass", 88: "bone_mass", 77: "hydration",
+		11: "heart_pulse", 173: "fat_free_mass_segments", 174: "fat_mass_segments", 175: "muscle_mass_segments",
+		169: "intracellular_water", 168: "extracellular_water", 170: "visceral_fat", 226: "basal_metabolic_rate",
+		155: "vascular_age", 91: "pulse_wave_velocity",
+	}
+	if len(bodyFitReadings) != 16 {
+		t.Fatalf("BodyFit lists 16 readings, the table has %d", len(bodyFitReadings))
+	}
+	inBody := map[int]bool{}
+	for _, id := range BodyTypes {
+		inBody[id] = true
+	}
+	for id, key := range bodyFitReadings {
+		if got := MeasureTypeByID(id).Key; got != key {
+			t.Errorf("type %d is named %q, want %q", id, got, key)
+		}
+		if !inBody[id] {
+			t.Errorf("body does not request type %d (%s)", id, key)
+		}
+	}
+}
+
+func TestSegmentsOfOneWeighInStayDistinctAndNamed(t *testing.T) {
+	group := `{"grpid":1,"attrib":0,"date":1764576000,"category":1,"deviceid":"d","measures":[` +
+		`{"value":3100,"type":175,"unit":-3,"position":2},{"value":3050,"type":175,"unit":-3,"position":3},` +
+		`{"value":9800,"type":175,"unit":-3,"position":10},{"value":9900,"type":175,"unit":-3,"position":11},` +
+		`{"value":27000,"type":175,"unit":-3,"position":12}]}`
+	records, err := flattenGroup(json.RawMessage(group), "UTC")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"right_arm", "left_arm", "left_leg", "right_leg", "torso"}
+	if len(records) != len(want) {
+		t.Fatalf("got %d records, want %d", len(records), len(want))
+	}
+	for i, name := range want {
+		if records[i].PositionName != name || records[i].Key != "muscle_mass_segments" {
+			t.Errorf("record %d = %s at %q, want muscle_mass_segments at %q", i, records[i].Key, records[i].PositionName, name)
+		}
+	}
+	if latest := latestPerType(records); len(latest) != len(want) {
+		t.Errorf("latest collapsed %d limbs into %d", len(want), len(latest))
+	}
+}
+
+func TestUnknownPositionKeepsItsNumberWithoutAName(t *testing.T) {
+	records, err := flattenGroup(json.RawMessage(`{"grpid":1,"date":1,"category":1,"measures":[{"value":1,"type":175,"unit":0,"position":99}]}`), "UTC")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if records[0].PositionName != "" || records[0].Position == nil || *records[0].Position != 99 {
+		t.Errorf("record = %+v", records[0])
 	}
 }

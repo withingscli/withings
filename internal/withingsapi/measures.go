@@ -68,9 +68,15 @@ var MeasureTypes = []MeasureType{
 
 var (
 	WeightTypes = []int{1}
-	BodyTypes   = []int{1, 5, 6, 8, 76, 77, 88, 170, 226, 227, 168, 169}
+	BodyTypes   = []int{1, 5, 6, 8, 76, 77, 88, 11, 173, 174, 175, 169, 168, 170, 226, 227, 155, 91}
 	BPTypes     = []int{9, 10, 11}
 )
+
+var positionNames = map[int]string{
+	0: "right_wrist", 1: "left_wrist", 2: "right_arm", 3: "left_arm", 4: "right_foot", 5: "left_foot",
+	6: "between_legs", 8: "left_body", 9: "right_body", 10: "left_leg", 11: "right_leg", 12: "torso",
+	13: "left_hand", 14: "right_hand",
+}
 
 var afibMeanings = map[int64]string{
 	0: "Negative", 1: "Positive", 2: "Inconclusive", 3: "No signal", 4: "Other", 5: "Noise",
@@ -119,19 +125,20 @@ type RawMeasure struct {
 }
 
 type Measure struct {
-	Time     string      `json:"time"`
-	Type     int         `json:"type"`
-	Key      string      `json:"key"`
-	Value    json.Number `json:"value"`
-	Unit     string      `json:"unit"`
-	Meaning  string      `json:"meaning,omitempty"`
-	GrpID    json.Number `json:"grpid"`
-	DeviceID any         `json:"deviceid"`
-	Category int         `json:"category"`
-	Attrib   *int        `json:"attrib,omitempty"`
-	Model    any         `json:"model,omitempty"`
-	Position *int        `json:"position,omitempty"`
-	Raw      RawMeasure  `json:"raw"`
+	Time         string      `json:"time"`
+	Type         int         `json:"type"`
+	Key          string      `json:"key"`
+	Value        json.Number `json:"value"`
+	Unit         string      `json:"unit"`
+	Meaning      string      `json:"meaning,omitempty"`
+	GrpID        json.Number `json:"grpid"`
+	DeviceID     any         `json:"deviceid"`
+	Category     int         `json:"category"`
+	Attrib       *int        `json:"attrib,omitempty"`
+	Model        any         `json:"model,omitempty"`
+	Position     *int        `json:"position,omitempty"`
+	PositionName string      `json:"position_name,omitempty"`
+	Raw          RawMeasure  `json:"raw"`
 
 	date int64
 }
@@ -233,6 +240,9 @@ func flattenGroup(raw json.RawMessage, fallbackTZ string) ([]Measure, error) {
 			Position: m.Position,
 			Raw:      RawMeasure{Value: m.Value, Exponent: m.Unit},
 			date:     g.Date,
+		}
+		if m.Position != nil {
+			rec.PositionName = positionNames[*m.Position]
 		}
 		if m.Type == 130 {
 			if code, err := rec.Value.Int64(); err == nil {

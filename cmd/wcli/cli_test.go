@@ -546,7 +546,7 @@ func TestCuratedCommandsAgainstFake(t *testing.T) {
 		!strings.Contains(out, `"key":"fat_ratio","value":21.5,"unit":"%"`) || !strings.Contains(out, `"count":2,"more":false`) {
 		t.Errorf("body = %s", out)
 	}
-	if got := f.last().Get("meastypes"); got != "1,5,6,8,76,77,88,170,226,227,168,169" {
+	if got := f.last().Get("meastypes"); got != "1,5,6,8,76,77,88,11,173,174,175,169,168,170,226,227,155,91" {
 		t.Errorf("meastypes = %q", got)
 	}
 	if out, env, _ = run(t, "devices"); env != nil || !strings.Contains(out, `"last_session_time":"2025-12-01T08:00:00Z"`) {
