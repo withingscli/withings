@@ -1,4 +1,5 @@
-/oura
+/withings
+/withings.exe
 /dist/
 *.test
 coverage.out

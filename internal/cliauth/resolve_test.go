@@ -6,30 +6,30 @@ import (
 )
 
 func TestConfigDirHonorsEnvOverride(t *testing.T) {
-	t.Setenv("OURA_CONFIG_DIR", "/tmp/some-ouracli-test-dir")
-	if got := ConfigDir(); got != "/tmp/some-ouracli-test-dir" {
-		t.Errorf("ConfigDir() = %q, want %q", got, "/tmp/some-ouracli-test-dir")
+	t.Setenv("WITHINGS_CONFIG_DIR", "/tmp/some-withings-test-dir")
+	if got := ConfigDir(); got != "/tmp/some-withings-test-dir" {
+		t.Errorf("ConfigDir() = %q, want %q", got, "/tmp/some-withings-test-dir")
 	}
 }
 
 func TestConfigDirFallsBackWithoutEnv(t *testing.T) {
-	t.Setenv("OURA_CONFIG_DIR", "")
+	t.Setenv("WITHINGS_CONFIG_DIR", "")
 	got := ConfigDir()
 	if got == "" {
-		t.Error("ConfigDir() returned empty string without OURA_CONFIG_DIR")
+		t.Error("ConfigDir() returned empty string without WITHINGS_CONFIG_DIR")
 	}
 }
 
-// TestResolveTokenPrecedence exercises OURA_TOKEN > stored credentials, using
-// only the file-backed store (via OURA_CONFIG_DIR + OURA_KEYRING_BACKEND=file)
+// TestResolveTokenPrecedence exercises WITHINGS_TOKEN > stored credentials, using
+// only the file-backed store (via WITHINGS_CONFIG_DIR + WITHINGS_KEYRING_BACKEND=file)
 // so it never touches a real OS keyring.
 func TestResolveTokenPrecedence(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("OURA_CONFIG_DIR", dir)
-	t.Setenv("OURA_KEYRING_BACKEND", "file")
+	t.Setenv("WITHINGS_CONFIG_DIR", dir)
+	t.Setenv("WITHINGS_KEYRING_BACKEND", "file")
 
 	t.Run("nothing configured yields empty token and source", func(t *testing.T) {
-		t.Setenv("OURA_TOKEN", "")
+		t.Setenv("WITHINGS_TOKEN", "")
 		token, source := ResolveToken()
 		if token != "" || source != "" {
 			t.Errorf("ResolveToken() = (%q, %q), want (\"\", \"\")", token, source)
@@ -37,10 +37,10 @@ func TestResolveTokenPrecedence(t *testing.T) {
 	})
 
 	t.Run("stored credentials are used when no env token", func(t *testing.T) {
-		t.Setenv("OURA_TOKEN", "")
+		t.Setenv("WITHINGS_TOKEN", "")
 		store := Open(dir)
 		if err := store.Save(Credentials{
-			Method:      MethodPAT,
+			Method:      MethodToken,
 			AccessToken: "stored-token",
 			SavedAt:     time.Now(),
 		}); err != nil {
@@ -56,7 +56,7 @@ func TestResolveTokenPrecedence(t *testing.T) {
 	})
 
 	t.Run("env token takes precedence over stored credentials", func(t *testing.T) {
-		t.Setenv("OURA_TOKEN", "env-token")
+		t.Setenv("WITHINGS_TOKEN", "env-token")
 		token, source := ResolveToken()
 		if token != "env-token" {
 			t.Errorf("token = %q, want %q", token, "env-token")

@@ -1,11 +1,12 @@
-// Package cliauth stores Oura credentials out-of-band from agent context.
+// Package cliauth obtains, stores and refreshes Withings credentials
+// out-of-band from agent context.
 //
 // Primary store is the OS keyring (macOS Keychain, Windows Credential
 // Manager, libsecret/Secret Service on Linux) via zalando/go-keyring. Where
 // no keyring is available (headless Linux, CI), it falls back to an
 // AES-256-GCM encrypted file under the user config dir, keyed by a random
 // key stored alongside with 0600 permissions — obfuscation-at-rest, clearly
-// weaker than a real keyring, and reported as such by `oura doctor`.
+// weaker than a real keyring, and reported as such by `withings doctor`.
 package cliauth
 
 import (
@@ -23,25 +24,32 @@ import (
 )
 
 const (
-	service = "ouracli"
-	account = "oura-credentials"
+	service = "withings"
+	account = "withings-credentials"
 )
 
 // Method distinguishes how the stored token was obtained.
 type Method string
 
 const (
-	MethodPAT   Method = "pat"
+	// MethodOAuth is a full OAuth2 grant: access + rotating refresh token plus
+	// the client credentials every refresh needs.
 	MethodOAuth Method = "oauth"
+	// MethodToken is a raw access token stored via --token-stdin. It cannot be
+	// refreshed and dies when Withings expires it (about three hours).
+	MethodToken Method = "token"
 )
 
 // Credentials is the JSON blob stored in the keyring.
 type Credentials struct {
 	Method       Method    `json:"method"`
+	UserID       string    `json:"userid,omitempty"` // Withings user id; never changes for a user
+	Demo         bool      `json:"demo,omitempty"`   // granted via mode=demo (Withings demo user)
 	AccessToken  string    `json:"access_token"`
 	RefreshToken string    `json:"refresh_token,omitempty"`
 	Expiry       time.Time `json:"expiry"`
 	Scopes       []string  `json:"scopes,omitempty"`
+	RedirectURI  string    `json:"redirect_uri,omitempty"`
 	ClientID     string    `json:"client_id,omitempty"`
 	ClientSecret string    `json:"client_secret,omitempty"`
 	SavedAt      time.Time `json:"saved_at"`
@@ -59,11 +67,11 @@ type Store interface {
 }
 
 // Open returns the keyring store if the platform keyring works, otherwise
-// the encrypted-file fallback. Setting OURA_KEYRING_BACKEND=file forces the
+// the encrypted-file fallback. Setting WITHINGS_KEYRING_BACKEND=file forces the
 // encrypted-file backend even where a keyring exists — useful for CI, headless
 // runs, and tests that must not touch (or prompt) the OS keyring.
 func Open(configDir string) Store {
-	if os.Getenv("OURA_KEYRING_BACKEND") == "file" {
+	if os.Getenv(EnvKeyringBackend) == "file" {
 		return fileStore{dir: configDir}
 	}
 	if keyringAvailable() {
@@ -159,7 +167,35 @@ func (f fileStore) Save(c Credentials) error {
 		return err
 	}
 	sealed := gcm.Seal(nonce, nonce, plain, nil)
-	return os.WriteFile(f.credPath(), sealed, 0o600)
+	return writeFileAtomic(f.credPath(), sealed)
+}
+
+// writeFileAtomic replaces path via a synced temp file and rename, so a crash
+// or a concurrent reader never observes a truncated credentials file. That
+// matters more here than usual: the file holds a single-use rotating refresh
+// token, and a torn write would strand the account until the next login.
+func writeFileAtomic(path string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name()) // no-op once renamed
+	if err := tmp.Chmod(0o600); err != nil {
+		tmp.Close()
+		return err
+	}
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }
 
 func (f fileStore) Load() (Credentials, error) {

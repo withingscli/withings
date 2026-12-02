@@ -162,11 +162,11 @@ func TestFileStoreKeyIsStableAcrossSaves(t *testing.T) {
 }
 
 func TestOpenHonorsFileBackendOverride(t *testing.T) {
-	t.Setenv("OURA_KEYRING_BACKEND", "file")
+	t.Setenv("WITHINGS_KEYRING_BACKEND", "file")
 	dir := t.TempDir()
 	store := Open(dir)
 	if store.Backend() != "encrypted-file" {
-		t.Errorf("Open with OURA_KEYRING_BACKEND=file: Backend() = %q, want %q", store.Backend(), "encrypted-file")
+		t.Errorf("Open with WITHINGS_KEYRING_BACKEND=file: Backend() = %q, want %q", store.Backend(), "encrypted-file")
 	}
 	// Sanity: it actually persists under dir.
 	if err := store.Save(sampleCreds()); err != nil {
