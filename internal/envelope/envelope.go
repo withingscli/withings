@@ -1,4 +1,4 @@
-// Package envelope defines the typed error contract for ouracli.
+// Package envelope defines the typed error contract for the withings CLI.
 //
 // Every failure the CLI reports is a single JSON object on stdout:
 //
@@ -18,40 +18,40 @@ import (
 type Kind string
 
 const (
-	KindOK           Kind = "ok"
-	KindInternal     Kind = "internal"
-	KindAuth         Kind = "auth"
-	KindUsage        Kind = "usage"
-	KindConfig       Kind = "config"
-	KindAPI          Kind = "api"
-	KindNetwork      Kind = "network"
-	KindRateLimit    Kind = "ratelimit"
-	KindSubscription Kind = "subscription"
+	KindOK        Kind = "ok"
+	KindInternal  Kind = "internal"
+	KindAuth      Kind = "auth"
+	KindUsage     Kind = "usage"
+	KindConfig    Kind = "config"
+	KindAPI       Kind = "api"
+	KindNetwork   Kind = "network"
+	KindRateLimit Kind = "ratelimit"
+	KindForbidden Kind = "forbidden"
 )
 
 // Exit codes, one per kind. Stable: agents key retry/escalation off these.
 const (
-	ExitOK           = 0
-	ExitInternal     = 1
-	ExitAuth         = 2
-	ExitUsage        = 3
-	ExitConfig       = 4
-	ExitAPI          = 5
-	ExitNetwork      = 6
-	ExitRateLimit    = 7
-	ExitSubscription = 8
+	ExitOK        = 0
+	ExitInternal  = 1
+	ExitAuth      = 2
+	ExitUsage     = 3
+	ExitConfig    = 4
+	ExitAPI       = 5
+	ExitNetwork   = 6
+	ExitRateLimit = 7
+	ExitForbidden = 8
 )
 
 var exitCodes = map[Kind]int{
-	KindOK:           ExitOK,
-	KindInternal:     ExitInternal,
-	KindAuth:         ExitAuth,
-	KindUsage:        ExitUsage,
-	KindConfig:       ExitConfig,
-	KindAPI:          ExitAPI,
-	KindNetwork:      ExitNetwork,
-	KindRateLimit:    ExitRateLimit,
-	KindSubscription: ExitSubscription,
+	KindOK:        ExitOK,
+	KindInternal:  ExitInternal,
+	KindAuth:      ExitAuth,
+	KindUsage:     ExitUsage,
+	KindConfig:    ExitConfig,
+	KindAPI:       ExitAPI,
+	KindNetwork:   ExitNetwork,
+	KindRateLimit: ExitRateLimit,
+	KindForbidden: ExitForbidden,
 }
 
 // ExitCode returns the exit code for a kind (ExitInternal for unknown kinds).
@@ -70,6 +70,10 @@ type Error struct {
 	Reason  string `json:"reason"`         // stable machine-readable slug, e.g. "token_invalid"
 	Message string `json:"message"`        // human-readable detail
 	Hint    string `json:"hint,omitempty"` // what to do next
+	// Status is the non-zero Withings wrapper status that caused the error
+	// (the API answers HTTP 200 with a status code in the JSON body). Omitted
+	// for errors that did not come from a Withings response.
+	Status int `json:"status,omitempty"`
 }
 
 func (e *Error) Error() string {

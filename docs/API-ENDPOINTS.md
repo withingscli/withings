@@ -1,6 +1,6 @@
 # Withings API endpoint reference
 
-Generated from the official OpenAPI document served by the Withings developer site plus the developer guide. Machine-readable twin: `internal/withingsapi/testdata/endpoints.json` (one object per endpoint, full params). Raw spec: `internal/withingsapi/testdata/withings-openapi.yaml`.
+Generated from the official OpenAPI document served by the Withings developer site plus the developer guide. Machine-readable twin: `internal/withingsapi/data/endpoints.json` (one object per endpoint, full params). Raw spec: `internal/withingsapi/testdata/withings-openapi.yaml`.
 
 Sources (retrieved 2026-12-01):
 

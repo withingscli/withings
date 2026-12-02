@@ -1,13 +1,16 @@
 package main
 
 import (
+	"encoding/json"
 	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/withingscli/withings/internal/cliauth"
 	"github.com/withingscli/withings/internal/envelope"
+	"github.com/withingscli/withings/internal/withingsapi"
 )
 
 // The schema manifest is derived reflectively from the cobra tree at runtime,
@@ -15,11 +18,22 @@ import (
 // drive the tool from it instead of parsing --help prose.
 
 type schemaFlag struct {
-	Name        string `json:"name"`
-	Shorthand   string `json:"shorthand,omitempty"`
-	Type        string `json:"type"`
+	Name      string `json:"name"`
+	Shorthand string `json:"shorthand,omitempty"`
+	// Type is the flag's value type: string, int, int64 or bool.
+	Type string `json:"type"`
+	// Format refines a string: "datetime" (YYYY-MM-DD, RFC 3339 or unix
+	// seconds), "csv" (comma-separated) or "json" (JSON text).
+	Format      string `json:"format,omitempty"`
 	Default     string `json:"default"`
+	Required    bool   `json:"required"`
 	Description string `json:"description"`
+	// Enum lists the valid values; EnumOpen means other values are accepted too.
+	Enum             []string          `json:"enum,omitempty"`
+	EnumOpen         bool              `json:"enum_open,omitempty"`
+	EnumDescriptions map[string]string `json:"enum_descriptions,omitempty"`
+	// Param is the Withings request parameter (and MCP argument) behind the flag.
+	Param string `json:"param,omitempty"`
 }
 
 type schemaArg struct {
@@ -27,20 +41,45 @@ type schemaArg struct {
 	Required bool   `json:"required"`
 }
 
+type schemaEndpoint struct {
+	Service    string `json:"service"`
+	Action     string `json:"action"`
+	Method     string `json:"method"`
+	URL        string `json:"url"`
+	Pagination string `json:"pagination"`
+	ListKey    string `json:"list_key,omitempty"`
+	MCPTool    string `json:"mcp_tool"`
+}
+
 type schemaCommand struct {
-	Name  string       `json:"name"`
+	Name string `json:"name"`
+	// Path is the full invocation after the binary name, e.g. "measure getmeas".
+	Path  string       `json:"path"`
 	Short string       `json:"short"`
 	Long  string       `json:"long,omitempty"`
 	Flags []schemaFlag `json:"flags"`
 	Args  []schemaArg  `json:"args"`
-	// Fields is the endpoint's valid --fields projection values (top-level
-	// document field names), present only on data commands that support the
-	// projection. Unknown names are rejected client-side because the API
-	// would silently ignore them.
-	Fields    []string        `json:"fields,omitempty"`
-	Stdout    string          `json:"stdout,omitempty"`
-	ExitCodes []int           `json:"exit_codes"`
-	Commands  []schemaCommand `json:"commands,omitempty"`
+	// OneOf lists alternative flag groups; exactly one group must be given.
+	OneOf [][]string `json:"one_of,omitempty"`
+	// Stdout is "json", "json|ndjson(--all)", or "" when stdout is not JSON
+	// (the MCP transport).
+	Stdout    string `json:"stdout"`
+	ExitCodes []int  `json:"exit_codes"`
+	// Audience is "public", or "partner" for commands that need a Withings
+	// partner/enterprise plan.
+	Audience string `json:"audience"`
+	// Mutating commands change state (at Withings or in the credential
+	// store); everything else is read-only.
+	Mutating bool `json:"mutating"`
+	// Auth is how the command authenticates to Withings, when it calls it:
+	// "bearer" (user token) or "client_signature" (client id/secret).
+	Auth string `json:"auth,omitempty"`
+	// Scopes are the OAuth scopes the user token needs; ScopesMode says
+	// whether all or any one of them is required.
+	Scopes     []string        `json:"scopes"`
+	ScopesMode string          `json:"scopes_mode,omitempty"`
+	Endpoint   *schemaEndpoint `json:"endpoint,omitempty"`
+	Commands   []schemaCommand `json:"commands,omitempty"`
 }
 
 type schemaExitCodeDoc struct {
@@ -50,63 +89,137 @@ type schemaExitCodeDoc struct {
 	AgentAction string `json:"agent_action"`
 }
 
+type schemaEnv struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
 type schemaRoot struct {
 	Tool         string              `json:"tool"`
 	Version      string              `json:"version"`
 	Commands     []schemaCommand     `json:"commands"`
 	GlobalFlags  []schemaFlag        `json:"global_flags"`
 	ExitCodeDocs []schemaExitCodeDoc `json:"exit_code_docs"`
+	Env          []schemaEnv         `json:"env"`
 }
 
 var exitCodeDocs = []schemaExitCodeDoc{
 	{envelope.ExitOK, string(envelope.KindOK), "success", "continue"},
 	{envelope.ExitInternal, string(envelope.KindInternal), "internal error (bug)", "surface to caller"},
-	{envelope.ExitAuth, string(envelope.KindAuth), "missing/invalid/expired credentials", "run 'oura auth login'"},
-	{envelope.ExitUsage, string(envelope.KindUsage), "bad flags, args, or dates", "fix the invocation via 'oura schema'"},
-	{envelope.ExitConfig, string(envelope.KindConfig), "config or keyring problem", "run 'oura doctor'"},
-	{envelope.ExitAPI, string(envelope.KindAPI), "Oura API rejected the request", "inspect .error.reason"},
-	{envelope.ExitNetwork, string(envelope.KindNetwork), "network failure reaching api.ouraring.com", "retry with backoff"},
-	{envelope.ExitRateLimit, string(envelope.KindRateLimit), "rate limited (HTTP 429)", "wait and retry"},
-	{envelope.ExitSubscription, string(envelope.KindSubscription), "data requires an active Oura subscription (HTTP 426)", "inform the user"},
+	{envelope.ExitAuth, string(envelope.KindAuth), "missing/invalid/expired credentials (Withings status 100-102, 200, 401)", "run 'withings auth login'; do not loop"},
+	{envelope.ExitUsage, string(envelope.KindUsage), "bad flags, values or dates, caught client-side or reported by Withings as invalid params", "fix the invocation via 'withings schema'"},
+	{envelope.ExitConfig, string(envelope.KindConfig), "config or keyring problem", "run 'withings doctor'"},
+	{envelope.ExitAPI, string(envelope.KindAPI), "Withings failed or refused the request for another reason (not implemented, bad state, generic error)", "inspect .error.reason and .error.status"},
+	{envelope.ExitNetwork, string(envelope.KindNetwork), "network failure or timeout reaching Withings (including status 522)", "retry with backoff"},
+	{envelope.ExitRateLimit, string(envelope.KindRateLimit), "rate limited (Withings status 601; 120 requests/minute per app on the free plan)", "wait 60 seconds, then retry with backoff"},
+	{envelope.ExitForbidden, string(envelope.KindForbidden), "not entitled: missing OAuth scope, API plan, or partner contract (Withings status 214, 277, 2553, 2555)", "do not retry; re-authorize with the needed scopes or tell the user"},
+}
+
+var envDocs = []schemaEnv{
+	{cliauth.EnvToken, "access token used as-is instead of stored credentials (never refreshed; tokens last 3 hours)"},
+	{cliauth.EnvClientID, "OAuth client id, for `auth login` and signed endpoints"},
+	{cliauth.EnvClientSecret, "OAuth client secret, for `auth login` and signed endpoints"},
+	{cliauth.EnvConfigDir, "config directory holding stored credentials (same as --config)"},
+	{cliauth.EnvKeyringBackend, "set to \"file\" to force the encrypted-file credential store instead of the OS keyring"},
+	{withingsapi.EnvAPIBase, "API base URL override (default " + withingsapi.DefaultBaseURL + "); for tests and US-cloud partners"},
+}
+
+// localMutating are the non-endpoint commands that change state.
+var localMutating = map[string]bool{"auth login": true, "auth logout": true, "auth refresh": true}
+
+// schemaIndexEntry is one line of `withings schema --summary`.
+type schemaIndexEntry struct {
+	Path     string `json:"path"`
+	Short    string `json:"short"`
+	Audience string `json:"audience"`
+	Mutating bool   `json:"mutating"`
+	Stdout   string `json:"stdout"`
+}
+
+// schemaIndex flattens the runnable commands under cmds into index entries.
+func schemaIndex(cmds []schemaCommand) []schemaIndexEntry {
+	var out []schemaIndexEntry
+	for _, c := range cmds {
+		if len(c.Commands) == 0 {
+			out = append(out, schemaIndexEntry{c.Path, c.Short, c.Audience, c.Mutating, c.Stdout})
+		}
+		out = append(out, schemaIndex(c.Commands)...)
+	}
+	return out
 }
 
 func newSchemaCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:   "schema [command]",
+	var summary bool
+	cmd := &cobra.Command{
+		Use:   "schema [command...]",
 		Short: "Emit the JSON tool manifest (all commands, flags, exit codes)",
-		Args:  cobra.MaximumNArgs(1),
+		Long: "Prints every command with its flags (name, type, default, enum, required,\n" +
+			"description), stdout shape, audience, whether it mutates, required OAuth scopes\n" +
+			"and exit codes, reflected off the live command tree. Pass a command path to\n" +
+			"scope it: `withings schema measure getmeas`.\n\n" +
+			"The full manifest is large (every Withings endpoint). --summary prints a compact\n" +
+			"index instead (path, short, audience, mutating, stdout per command); follow it\n" +
+			"with a scoped call for the commands you need.",
+		Args: cobra.ArbitraryArgs,
 		Annotations: map[string]string{
 			annStdout:    "json",
 			annExitCodes: "0,3",
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			root := cmd.Root()
-			if len(args) == 1 {
-				target := findCommand(root, args[0])
+			if len(args) > 0 {
+				target := findCommand(root, args)
 				if target == nil {
 					return envelope.New(envelope.KindUsage, "unknown_command",
-						"no such command: "+args[0], "run 'oura schema' for the full manifest")
+						"no such command: "+strings.Join(args, " "), "run 'withings schema' for the full manifest")
+				}
+				if summary {
+					return printResult(map[string]any{"commands": schemaIndex([]schemaCommand{describeCommand(target)})})
 				}
 				return printResult(describeCommand(target))
 			}
+			if summary {
+				return printResult(map[string]any{
+					"tool": "withings", "version": version,
+					"commands":       schemaIndex(describeChildren(root)),
+					"global_flags":   describeFlagSet(root.PersistentFlags()),
+					"exit_code_docs": exitCodeDocs,
+					"env":            envDocs,
+					"note":           "run 'withings schema <path>' for a command's flags, scopes and exit codes",
+				})
+			}
 			return printResult(schemaRoot{
-				Tool:         "oura",
+				Tool:         "withings",
 				Version:      version,
 				Commands:     describeChildren(root),
 				GlobalFlags:  describeFlagSet(root.PersistentFlags()),
 				ExitCodeDocs: exitCodeDocs,
+				Env:          envDocs,
 			})
 		},
 	}
+	cmd.Flags().BoolVar(&summary, "summary", false,
+		"print a compact index of commands (no flags) instead of the full manifest")
+	return cmd
 }
 
-func findCommand(root *cobra.Command, name string) *cobra.Command {
-	for _, c := range root.Commands() {
-		if c.Name() == name {
-			return c
+// findCommand walks a command path ("measure", "getmeas") down from root.
+func findCommand(root *cobra.Command, path []string) *cobra.Command {
+	cur := root
+	for _, name := range path {
+		var next *cobra.Command
+		for _, c := range cur.Commands() {
+			if c.Name() == name {
+				next = c
+				break
+			}
 		}
+		if next == nil {
+			return nil
+		}
+		cur = next
 	}
-	return nil
+	return cur
 }
 
 func describeChildren(c *cobra.Command) []schemaCommand {
@@ -121,18 +234,41 @@ func describeChildren(c *cobra.Command) []schemaCommand {
 }
 
 func describeCommand(c *cobra.Command) schemaCommand {
+	path := strings.TrimPrefix(c.CommandPath(), c.Root().Name()+" ")
 	sc := schemaCommand{
-		Name:      c.Name(),
-		Short:     c.Short,
-		Long:      c.Long,
-		Flags:     describeFlagSet(c.Flags()),
-		Args:      parseUseArgs(c.Use),
-		Stdout:    c.Annotations[annStdout],
-		ExitCodes: parseExitCodes(c.Annotations[annExitCodes]),
-		Commands:  describeChildren(c),
+		Name:       c.Name(),
+		Path:       path,
+		Short:      c.Short,
+		Long:       c.Long,
+		Flags:      describeFlagSet(c.LocalNonPersistentFlags()),
+		Args:       parseUseArgs(c.Use),
+		Stdout:     c.Annotations[annStdout],
+		ExitCodes:  parseExitCodes(c.Annotations[annExitCodes]),
+		Audience:   c.Annotations[annAudience],
+		Mutating:   c.Annotations[annMutating] == "true" || localMutating[path],
+		Auth:       c.Annotations[annAuth],
+		Scopes:     []string{},
+		ScopesMode: c.Annotations[annScopeMode],
+		Commands:   describeChildren(c),
 	}
-	if ann := c.Annotations[annFields]; ann != "" {
-		sc.Fields = strings.Split(ann, ",")
+	if sc.Audience == "" {
+		sc.Audience = withingsapi.AudiencePublic
+	}
+	if s := c.Annotations[annScopes]; s != "" {
+		sc.Scopes = strings.Split(s, ",")
+	}
+	if s := c.Annotations[annOneOf]; s != "" {
+		_ = json.Unmarshal([]byte(s), &sc.OneOf)
+	}
+	if name := c.Annotations[annEndpoint]; name != "" {
+		if service, action, ok := strings.Cut(name, " "); ok {
+			if ep, found := withingsapi.Find(service, action); found {
+				sc.Endpoint = &schemaEndpoint{
+					Service: ep.Service, Action: ep.Action, Method: ep.HTTPMethod, URL: ep.URL,
+					Pagination: ep.Pagination.Style, ListKey: ep.ListKey, MCPTool: ep.ToolName(),
+				}
+			}
+		}
 	}
 	return sc
 }
@@ -143,13 +279,34 @@ func describeFlagSet(fs *pflag.FlagSet) []schemaFlag {
 		if f.Hidden || f.Name == "help" || f.Name == "version" {
 			return
 		}
-		out = append(out, schemaFlag{
+		sf := schemaFlag{
 			Name:        f.Name,
 			Shorthand:   f.Shorthand,
 			Type:        f.Value.Type(),
 			Default:     f.DefValue,
 			Description: f.Usage,
-		})
+		}
+		ann := func(key string) []string { return f.Annotations[key] }
+		if v := ann(flagParam); len(v) == 1 {
+			sf.Param = v[0]
+		}
+		if v := ann(flagFormat); len(v) == 1 {
+			sf.Format = v[0]
+		}
+		sf.Required = len(ann(flagRequired)) > 0
+		sf.EnumOpen = len(ann(flagEnumOpen)) > 0
+		if values := ann(flagEnum); len(values) > 0 {
+			sf.Enum = values
+			for i, d := range ann(flagEnumDoc) {
+				if d != "" && i < len(values) {
+					if sf.EnumDescriptions == nil {
+						sf.EnumDescriptions = map[string]string{}
+					}
+					sf.EnumDescriptions[values[i]] = d
+				}
+			}
+		}
+		out = append(out, sf)
 	})
 	return out
 }
@@ -163,7 +320,7 @@ func parseUseArgs(use string) []schemaArg {
 		case strings.HasPrefix(tok, "<") && strings.HasSuffix(tok, ">"):
 			out = append(out, schemaArg{Name: strings.Trim(tok, "<>"), Required: true})
 		case strings.HasPrefix(tok, "[") && strings.HasSuffix(tok, "]"):
-			out = append(out, schemaArg{Name: strings.Trim(tok, "[]"), Required: false})
+			out = append(out, schemaArg{Name: strings.Trim(tok, "[].") + "", Required: false})
 		}
 	}
 	return out

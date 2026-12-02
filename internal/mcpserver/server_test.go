@@ -3,34 +3,47 @@ package mcpserver
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/withingscli/withings/internal/cliauth"
+	"github.com/withingscli/withings/internal/envelope"
 	"github.com/withingscli/withings/internal/withingsapi"
 )
 
-// session spins up the server under test and a client connected to it over
-// the SDK's in-memory transport. makeClient never touches the network in
-// these tests: the handlers under test fail validation before any request.
-func session(t *testing.T, build BuildInfo, sandbox bool) *mcp.ClientSession {
+// session starts a server with opts and returns a connected client session.
+// Credentials come from the real resolution path (environment / file store in
+// a temp dir), exactly as `withings mcp serve` wires them.
+func session(t *testing.T, opts Options) *mcp.ClientSession {
 	t.Helper()
-	server := New(build, sandbox, func(ctx context.Context) (*withingsapi.Client, error) {
-		return withingsapi.New("test-token", time.Second), nil
-	})
-	st, ct := mcp.NewInMemoryTransports()
-	ss, err := server.Connect(context.Background(), st, nil)
-	if err != nil {
-		t.Fatalf("server connect: %v", err)
+	t.Setenv(cliauth.EnvConfigDir, t.TempDir())
+	t.Setenv(cliauth.EnvKeyringBackend, "file")
+	newClient := func() *withingsapi.Client {
+		c := withingsapi.New("test", 5*time.Second)
+		c.Backoff = time.Millisecond
+		c.Token = func(ctx context.Context) (string, error) {
+			tok, err := cliauth.AccessToken(ctx)
+			return tok.AccessToken, err
+		}
+		c.ClientCreds = func(context.Context) (string, string, error) { return cliauth.ClientCredentials() }
+		return c
 	}
-	t.Cleanup(func() { _ = ss.Close() })
-
-	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, nil)
-	cs, err := client.Connect(context.Background(), ct, nil)
+	server := New(BuildInfo{Version: "1.2.3", Commit: "abc", Date: "today"}, opts, newClient)
+	st, ct := mcp.NewInMemoryTransports()
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	go func() { _ = server.Run(ctx, st) }()
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, nil).Connect(ctx, ct, nil)
 	if err != nil {
-		t.Fatalf("client connect: %v", err)
+		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = cs.Close() })
 	return cs
@@ -38,158 +51,273 @@ func session(t *testing.T, build BuildInfo, sandbox bool) *mcp.ClientSession {
 
 func listTools(t *testing.T, cs *mcp.ClientSession) map[string]*mcp.Tool {
 	t.Helper()
-	res, err := cs.ListTools(context.Background(), &mcp.ListToolsParams{})
-	if err != nil {
-		t.Fatalf("tools/list: %v", err)
-	}
-	tools := map[string]*mcp.Tool{}
-	for _, tool := range res.Tools {
-		tools[tool.Name] = tool
-	}
-	return tools
-}
-
-func textOf(t *testing.T, res *mcp.CallToolResult) string {
-	t.Helper()
-	if len(res.Content) != 1 {
-		t.Fatalf("want exactly 1 content block, got %d", len(res.Content))
-	}
-	tc, ok := res.Content[0].(*mcp.TextContent)
-	if !ok {
-		t.Fatalf("content block is %T, want *mcp.TextContent", res.Content[0])
-	}
-	return tc.Text
-}
-
-// TestToolListCoversRegistryAndDiagnostics pins the tool surface: one tool
-// per registry endpoint plus oura_auth_status and oura_version.
-func TestToolListCoversRegistryAndDiagnostics(t *testing.T) {
-	tools := listTools(t, session(t, BuildInfo{Version: "1.2.3"}, false))
-	for _, ep := range withingsapi.Endpoints {
-		if tools[ep.MCPTool] == nil {
-			t.Errorf("missing tool %q", ep.MCPTool)
-		}
-	}
-	for _, name := range []string{"oura_auth_status", "oura_version"} {
-		if tools[name] == nil {
-			t.Errorf("missing diagnostic tool %q", name)
-		}
-	}
-}
-
-// TestVersionTool pins the regression from 2026-07-07: an agent asked which
-// version the MCP server was running and had no way to find out.
-func TestVersionTool(t *testing.T) {
-	build := BuildInfo{Version: "1.2.3", Commit: "abc1234", Date: "2026-07-07T00:00:00Z"}
-	cs := session(t, build, true)
-	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "oura_version"})
-	if err != nil {
-		t.Fatalf("tools/call oura_version: %v", err)
-	}
-	if res.IsError {
-		t.Fatalf("oura_version errored: %s", textOf(t, res))
-	}
-	var got struct {
-		Version string `json:"version"`
-		Commit  string `json:"commit"`
-		Date    string `json:"date"`
-		Sandbox bool   `json:"sandbox"`
-	}
-	if err := json.Unmarshal([]byte(textOf(t, res)), &got); err != nil {
-		t.Fatalf("oura_version returned invalid JSON: %v", err)
-	}
-	if got.Version != build.Version || got.Commit != build.Commit || got.Date != build.Date {
-		t.Errorf("oura_version = %+v, want build %+v", got, build)
-	}
-	if !got.Sandbox {
-		t.Error("oura_version sandbox = false, want true for a --sandbox session")
-	}
-}
-
-// TestDateRangeToolDescriptionsWarnAboutExclusiveEnd pins the surfacing of
-// the live-probed end_date exclusivity (2026-07-07): every date-range tool's
-// description and its end_date argument schema must carry the warning, so an
-// agent that reads either one sees it before issuing a same-day query that
-// would silently return nothing.
-func TestDateRangeToolDescriptionsWarnAboutExclusiveEnd(t *testing.T) {
-	tools := listTools(t, session(t, BuildInfo{Version: "1.2.3"}, false))
-	for _, ep := range withingsapi.Endpoints {
-		if ep.Style != withingsapi.StyleDateRange {
-			continue
-		}
-		tool := tools[ep.MCPTool]
-		if tool == nil {
-			t.Fatalf("missing tool %q", ep.MCPTool)
-		}
-		if !strings.Contains(tool.Description, "EXCLUSIVE") {
-			t.Errorf("%s: description lacks the end_date EXCLUSIVE warning: %q", ep.MCPTool, tool.Description)
-		}
-		raw, err := json.Marshal(tool.InputSchema)
+	out := map[string]*mcp.Tool{}
+	for tool, err := range cs.Tools(context.Background(), nil) {
 		if err != nil {
-			t.Fatalf("%s: marshal input schema: %v", ep.MCPTool, err)
+			t.Fatal(err)
 		}
-		if !strings.Contains(string(raw), "EXCLUSIVE") {
-			t.Errorf("%s: end_date arg schema lacks the EXCLUSIVE warning", ep.MCPTool)
+		out[tool.Name] = tool
+	}
+	return out
+}
+
+func call(t *testing.T, cs *mcp.ClientSession, name string, args map[string]any) (text string, isError bool) {
+	t.Helper()
+	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: name, Arguments: args})
+	if err != nil {
+		t.Fatalf("CallTool(%s): protocol error %v (tool failures must ride in the result)", name, err)
+	}
+	if len(res.Content) != 1 {
+		t.Fatalf("%s: %d content blocks, want 1", name, len(res.Content))
+	}
+	return res.Content[0].(*mcp.TextContent).Text, res.IsError
+}
+
+func envelopeOf(t *testing.T, text string) *envelope.Error {
+	t.Helper()
+	var w struct {
+		Error *envelope.Error `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(text), &w); err != nil || w.Error == nil {
+		t.Fatalf("not an error envelope: %s", text)
+	}
+	return w.Error
+}
+
+var fixedTools = []string{
+	"withings_measures", "withings_weight", "withings_body", "withings_bp", "withings_devices",
+	"withings_goals", "withings_whoami", "withings_auth_status", "withings_version",
+}
+
+func TestToolListPerFlagCombination(t *testing.T) {
+	cases := []struct {
+		opts Options
+		want int
+	}{
+		{Options{}, 26},                                // 9 fixed + 17 public read-only endpoints
+		{Options{AllowWrite: true}, 31},                // + 5 public mutating
+		{Options{Partner: true}, 41},                   // + 15 partner read-only
+		{Options{AllowWrite: true, Partner: true}, 72}, // 9 fixed + all 63 endpoints
+	}
+	for _, tc := range cases {
+		t.Run(fmt.Sprintf("write=%t,partner=%t", tc.opts.AllowWrite, tc.opts.Partner), func(t *testing.T) {
+			tools := listTools(t, session(t, tc.opts))
+			if len(tools) != tc.want {
+				t.Errorf("%d tools, want %d", len(tools), tc.want)
+			}
+			for _, name := range fixedTools {
+				if tools[name] == nil {
+					t.Errorf("fixed tool %s is missing", name)
+				}
+			}
+			for i := range withingsapi.Endpoints {
+				ep := &withingsapi.Endpoints[i]
+				tool := tools[ep.ToolName()]
+				want := (tc.opts.AllowWrite || !ep.Mutating) && (tc.opts.Partner || !ep.Partner())
+				if (tool != nil) != want {
+					t.Errorf("%s (mutating=%t, audience=%s): exposed=%t, want %t", ep.ToolName(), ep.Mutating, ep.Audience, tool != nil, want)
+					continue
+				}
+				if tool == nil {
+					continue
+				}
+				if tool.Annotations == nil || tool.Annotations.ReadOnlyHint == ep.Mutating {
+					t.Errorf("%s: readOnlyHint must be %t", ep.ToolName(), !ep.Mutating)
+				}
+				props := tool.InputSchema.(map[string]any)["properties"].(map[string]any)
+				if _, has := props[dryRunArg]; has != ep.Mutating {
+					t.Errorf("%s: dry_run argument present=%t, want %t", ep.ToolName(), has, ep.Mutating)
+				}
+				for _, p := range ep.UserParams() {
+					if props[p.Name] == nil {
+						t.Errorf("%s: parameter %s is missing from the input schema", ep.ToolName(), p.Name)
+					}
+				}
+				for _, secret := range []string{"client_secret", "signature", "nonce"} {
+					if props[secret] != nil {
+						t.Errorf("%s: credential parameter %s is exposed", ep.ToolName(), secret)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestDefaultSessionIsReadOnlyAndPublic(t *testing.T) {
+	tools := listTools(t, session(t, Options{}))
+	for name, tool := range tools {
+		if !tool.Annotations.ReadOnlyHint {
+			t.Errorf("%s is not read-only but is in the default session", name)
+		}
+	}
+	for _, name := range []string{"withings_notify_subscribe", "withings_oauth2_revoke", "withings_user_get", "withings_nudge_list"} {
+		if tools[name] != nil {
+			t.Errorf("%s must not be in the default session", name)
+		}
+	}
+	for _, name := range []string{"withings_measure_getmeas", "withings_sleep_getsummary", "withings_user_getdevice", "withings_notify_list"} {
+		if tools[name] == nil {
+			t.Errorf("%s must be in the default session", name)
 		}
 	}
 }
 
-// TestFieldsSurfacedInToolDescriptions pins that every projecting tool
-// enumerates its valid field names where the agent reads them.
-func TestFieldsSurfacedInToolDescriptions(t *testing.T) {
-	tools := listTools(t, session(t, BuildInfo{Version: "1.2.3"}, false))
-	for _, ep := range withingsapi.Endpoints {
-		if !ep.HasFields {
+func TestInputSchemaComesFromTheRegistry(t *testing.T) {
+	tools := listTools(t, session(t, Options{AllowWrite: true}))
+	schema := func(tool string) (props map[string]any, required []any) {
+		s := tools[tool].InputSchema.(map[string]any)
+		if s["type"] != "object" || s["additionalProperties"] != false {
+			t.Errorf("%s: schema = %v", tool, s)
+		}
+		req, _ := s["required"].([]any)
+		return s["properties"].(map[string]any), req
+	}
+	prop := func(props map[string]any, name string) map[string]any { return props[name].(map[string]any) }
+
+	props, required := schema("withings_measure_getmeas")
+	if got := prop(props, "category")["enum"]; fmt.Sprint(got) != "[1 2]" || prop(props, "category")["type"] != "integer" {
+		t.Errorf("category = %v", prop(props, "category"))
+	}
+	if prop(props, "meastype")["enum"] != nil || !strings.Contains(prop(props, "meastype")["description"].(string), "1 = Weight (kg)") {
+		t.Errorf("meastype is an open enum: documented in the description, not enforced: %v", prop(props, "meastype"))
+	}
+	if d := prop(props, "startdate"); d["type"] != "string" || !strings.Contains(d["description"].(string), "YYYY-MM-DD, RFC 3339 or unix seconds") {
+		t.Errorf("startdate = %v", d)
+	}
+	if len(required) != 0 {
+		t.Errorf("getmeas required = %v, want none", required)
+	}
+
+	props, required = schema("withings_notify_subscribe")
+	if !slices.Contains(required, any("callbackurl")) || !slices.Contains(required, any("appli")) {
+		t.Errorf("notify subscribe required = %v", required)
+	}
+	if prop(props, "dry_run")["type"] != "boolean" {
+		t.Errorf("dry_run = %v", props["dry_run"])
+	}
+
+	props, _ = schema("withings_sleep_getsummary")
+	if d := prop(props, "data_fields")["description"].(string); !strings.Contains(d, "sends ALL documented fields") || !strings.Contains(d, "sleep_score") {
+		t.Errorf("data_fields description = %q", d)
+	}
+
+	props, _ = schema("withings_measures")
+	if fmt.Sprint(prop(props, "category")["enum"]) != "[real goals]" || prop(props, "latest")["type"] != "boolean" || props["types"] == nil {
+		t.Errorf("withings_measures properties = %v", props)
+	}
+	if props, _ = schema("withings_weight"); props["types"] != nil {
+		t.Error("withings_weight must not take types")
+	}
+}
+
+func TestErrorsAreEnvelopesWithIsError(t *testing.T) {
+	t.Setenv(cliauth.EnvToken, "")
+	t.Setenv(cliauth.EnvClientID, "")
+	t.Setenv(cliauth.EnvClientSecret, "")
+	cs := session(t, Options{AllowWrite: true, Partner: true})
+
+	cases := []struct {
+		tool   string
+		args   map[string]any
+		kind   envelope.Kind
+		reason string
+	}{
+		{"withings_measures", nil, envelope.KindAuth, "no_credentials"},
+		{"withings_measure_getmeas", nil, envelope.KindAuth, "no_credentials"},
+		{"withings_whoami", nil, envelope.KindAuth, "no_credentials"},
+		{"withings_nudge_list", nil, envelope.KindAuth, "no_client_credentials"},
+		{"withings_measure_getmeas", map[string]any{"category": 9}, envelope.KindUsage, "invalid_value"},
+		{"withings_measure_getmeas", map[string]any{"nope": 1}, envelope.KindUsage, "unknown_param"},
+		{"withings_measure_getmeas", map[string]any{"startdate": "soon"}, envelope.KindUsage, "bad_date"},
+		{"withings_notify_subscribe", map[string]any{"appli": 1}, envelope.KindUsage, "missing_required"},
+		{"withings_sleep_get", map[string]any{"startdate": "2026-11-01", "enddate": "2026-11-05"}, envelope.KindUsage, "window_too_large"},
+		{"withings_measures", map[string]any{"types": "wieght"}, envelope.KindUsage, "unknown_measure_type"},
+	}
+	for _, tc := range cases {
+		text, isError := call(t, cs, tc.tool, tc.args)
+		if !isError {
+			t.Errorf("%s %v: isError not set; result = %s", tc.tool, tc.args, text)
 			continue
 		}
-		tool := tools[ep.MCPTool]
-		if tool == nil {
-			t.Fatalf("missing tool %q", ep.MCPTool)
+		env := envelopeOf(t, text)
+		if env.Kind != tc.kind || env.Reason != tc.reason || env.Code != envelope.ExitCode(tc.kind) || env.Hint == "" {
+			t.Errorf("%s %v: envelope = %+v, want %s/%s with a hint", tc.tool, tc.args, env, tc.kind, tc.reason)
 		}
-		if !strings.Contains(tool.Description, "Valid fields: "+strings.Join(ep.Fields, ", ")) {
-			t.Errorf("%s: description does not enumerate valid fields: %q", ep.MCPTool, tool.Description)
-		}
+	}
+	// Parameters are named the MCP way in messages, not as CLI flags.
+	text, _ := call(t, cs, "withings_notify_subscribe", map[string]any{"appli": 1})
+	if env := envelopeOf(t, text); strings.Contains(env.Message, "--") || !strings.Contains(env.Message, "callbackurl") {
+		t.Errorf("message = %q", env.Message)
 	}
 }
 
-// TestUnknownFieldRejectedBeforeAnyRequest pins the client-side projection
-// validation over MCP: an unknown field name errors with the usage envelope
-// (the API would silently ignore it), and does so before any network call —
-// the fake token here would fail any real request.
-func TestUnknownFieldRejectedBeforeAnyRequest(t *testing.T) {
-	cs := session(t, BuildInfo{Version: "1.2.3"}, false)
-	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{
-		Name:      "oura_sleep",
-		Arguments: map[string]any{"fields": "bogus"},
-	})
-	if err != nil {
-		t.Fatalf("tools/call oura_sleep: %v", err)
+func TestToolsCallWithings(t *testing.T) {
+	var hits atomic.Int32
+	var lastForm atomic.Value
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		_ = r.ParseForm()
+		lastForm.Store(r.PostForm.Encode() + " auth=" + r.Header.Get("Authorization"))
+		switch r.PostForm.Get("action") {
+		case "getmeas":
+			fmt.Fprint(w, `{"status":0,"body":{"measuregrps":[{"grpid":1,"date":1764576000,"category":1,"measures":[{"value":72345,"type":1,"unit":-3}]}],"more":0,"offset":0}}`)
+		case "getdevice":
+			fmt.Fprint(w, `{"status":214,"body":{},"error":"Unauthorized"}`)
+		default:
+			fmt.Fprint(w, `{"status":0,"body":{"ok":true}}`)
+		}
+	}))
+	defer srv.Close()
+	t.Setenv(withingsapi.EnvAPIBase, srv.URL)
+	t.Setenv(cliauth.EnvToken, "env-token")
+	cs := session(t, Options{AllowWrite: true})
+
+	text, isError := call(t, cs, "withings_weight", map[string]any{"start": "2025-11-01", "end": "2025-12-02"})
+	if isError || !strings.Contains(text, `"key":"weight","value":72.345,"unit":"kg"`) {
+		t.Errorf("withings_weight = %s (isError=%t)", text, isError)
 	}
-	if !res.IsError {
-		t.Fatal("want IsError for an unknown field")
+	if got := lastForm.Load().(string); !strings.Contains(got, "meastypes=1") || !strings.HasSuffix(got, "auth=Bearer env-token") {
+		t.Errorf("request = %s", got)
 	}
-	text := textOf(t, res)
-	if !strings.Contains(text, "unknown_field") || !strings.Contains(text, "valid fields") {
-		t.Errorf("error envelope missing unknown_field reason or valid-fields hint: %s", text)
+
+	// A raw tool returns Withings' body as-is; a big id passes through exactly.
+	text, isError = call(t, cs, "withings_heart_get", map[string]any{"signalid": json.Number("9007199254740993"), "with_filtered": true})
+	if isError || text != `{"ok":true}` {
+		t.Errorf("withings_heart_get = %s (isError=%t)", text, isError)
+	}
+	if got := lastForm.Load().(string); !strings.Contains(got, "signalid=9007199254740993") || !strings.Contains(got, "with_filtered=true") {
+		t.Errorf("request = %s", got)
+	}
+
+	// A Withings status error keeps its status and the forbidden kind.
+	text, isError = call(t, cs, "withings_devices", nil)
+	if env := envelopeOf(t, text); !isError || env.Kind != envelope.KindForbidden || env.Status != 214 || env.Code != 8 {
+		t.Errorf("withings_devices = %s", text)
+	}
+
+	// dry_run on a mutating tool describes the request and sends nothing.
+	before := hits.Load()
+	text, isError = call(t, cs, "withings_notify_subscribe", map[string]any{"callbackurl": "https://example.com/h", "appli": 1, "dry_run": true})
+	var preview withingsapi.Preview
+	if err := json.Unmarshal([]byte(text), &preview); err != nil || isError {
+		t.Fatalf("dry run = %s", text)
+	}
+	if !preview.DryRun || preview.Sent || preview.Params["action"] != "subscribe" || preview.URL != srv.URL+"/notify" ||
+		strings.Contains(text, "env-token") || hits.Load() != before {
+		t.Errorf("dry run = %s (requests sent: %d)", text, hits.Load()-before)
 	}
 }
 
-// TestFieldsOnUnsupportedEndpointRejected pins the resilience special case:
-// the spec declares a fields param there but the live API ignores it, so the
-// tool must reject a projection outright instead of silently no-opping.
-func TestFieldsOnUnsupportedEndpointRejected(t *testing.T) {
-	cs := session(t, BuildInfo{Version: "1.2.3"}, false)
-	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{
-		Name:      "oura_resilience",
-		Arguments: map[string]any{"fields": "day"},
-	})
-	if err != nil {
-		t.Fatalf("tools/call oura_resilience: %v", err)
+func TestDiagnosticTools(t *testing.T) {
+	t.Setenv(cliauth.EnvToken, "")
+	cs := session(t, Options{Partner: true})
+	text, isError := call(t, cs, "withings_version", nil)
+	if isError || text != `{"version":"1.2.3","commit":"abc","date":"today","allow_write":false,"partner":true}` {
+		t.Errorf("withings_version = %s", text)
 	}
-	if !res.IsError {
-		t.Fatal("want IsError for fields on an endpoint that ignores them")
-	}
-	if text := textOf(t, res); !strings.Contains(text, "fields_not_supported") {
-		t.Errorf("error envelope missing fields_not_supported reason: %s", text)
+	text, isError = call(t, cs, "withings_auth_status", nil)
+	var st cliauth.Status
+	if err := json.Unmarshal([]byte(text), &st); err != nil || isError || st.Authenticated || st.Backend != "encrypted-file" {
+		t.Errorf("withings_auth_status = %s", text)
 	}
 }

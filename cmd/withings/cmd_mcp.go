@@ -15,39 +15,55 @@ import (
 	"github.com/withingscli/withings/internal/output"
 )
 
-// newMCPCmd builds the `oura mcp` command group. Its serve subcommand turns
-// the CLI into an MCP server so an agent runtime can call every Oura data type
-// as a tool over stdio.
+// newMCPCmd builds the `withings mcp` command group. Its serve subcommand
+// turns the CLI into an MCP server so an agent runtime can call the Withings
+// API as tools over stdio.
 func newMCPCmd() *cobra.Command {
 	mcpCmd := &cobra.Command{
-		Use:   "mcp",
-		Short: "Model Context Protocol server exposing every Oura data type as a tool",
+		Use:         "mcp",
+		Short:       "Model Context Protocol server exposing the Withings API as tools",
+		Args:        cobra.NoArgs,
+		Annotations: map[string]string{annStdout: "json", annExitCodes: "0,3"},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return printResult(map[string]any{"commands": []string{"withings mcp serve"}})
+		},
 	}
 	mcpCmd.AddCommand(newMCPServeCmd())
 	return mcpCmd
 }
 
 func newMCPServeCmd() *cobra.Command {
-	return &cobra.Command{
+	var opts mcpserver.Options
+	cmd := &cobra.Command{
 		Use:   "serve",
-		Short: "Serve every Oura data type as an MCP tool over stdio",
-		Long: "Runs an MCP server on stdio using the official Go SDK. Every entry in the\n" +
-			"endpoint registry becomes a tool (oura_sleep, oura_heartrate, ...), plus\n" +
-			"oura_auth_status for diagnosing credentials and oura_version for reporting\n" +
-			"the build serving the session. Tool results carry the raw Oura JSON;\n" +
-			"failures carry the same error envelope the CLI emits. --sandbox serves\n" +
-			"fake data with no credentials. stdout is owned by the MCP protocol; human\n" +
-			"progress goes to stderr.",
+		Short: "Serve the Withings API as MCP tools over stdio",
+		Long: "Runs an MCP server on stdio using the official Go SDK. Tools are generated from\n" +
+			"the same registry as the CLI: the decoded commands (withings_measures,\n" +
+			"withings_weight, withings_body, withings_bp, withings_devices, withings_goals,\n" +
+			"withings_whoami), one tool per endpoint (withings_<service>_<action>), plus\n" +
+			"withings_auth_status and withings_version.\n\n" +
+			"By default only public, read-only tools are exposed, so a session stays small\n" +
+			"and safe. --allow-write adds the mutating tools (each takes dry_run) and\n" +
+			"--partner adds the partner-only endpoints. Tool results carry Withings' body\n" +
+			"as JSON; failures carry the same error envelope the CLI emits, with isError\n" +
+			"set. stdout is owned by the MCP protocol; human progress goes to stderr.",
 		Args: cobra.NoArgs,
 		// stdout is owned by the MCP transport, so it has no JSON/NDJSON shape.
 		Annotations: map[string]string{annStdout: "", annExitCodes: "0,1"},
-		RunE:        runMCPServe,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return runMCPServe(cmd, opts)
+		},
 	}
+	cmd.Flags().BoolVar(&opts.AllowWrite, "allow-write", false,
+		"also expose mutating tools (notify subscribe/update/revoke, oauth2 revoke, ...)")
+	cmd.Flags().BoolVar(&opts.Partner, "partner", false,
+		"also expose partner-only endpoints (they need a Withings partner/enterprise plan)")
+	return cmd
 }
 
-func runMCPServe(cmd *cobra.Command, args []string) error {
-	output.Progressf(os.Stderr, "oura MCP server on stdio")
-	server := mcpserver.New(mcpserver.BuildInfo{Version: version, Commit: commit, Date: date}, globals.sandbox, apiClient)
+func runMCPServe(cmd *cobra.Command, opts mcpserver.Options) error {
+	output.Progressf(os.Stderr, "withings MCP server on stdio (allow-write=%t, partner=%t)", opts.AllowWrite, opts.Partner)
+	server := mcpserver.New(mcpserver.BuildInfo{Version: version, Commit: commit, Date: date}, opts, apiClient)
 	err := server.Run(cmd.Context(), &mcp.StdioTransport{})
 	if err == nil || isCleanShutdown(err) {
 		// The host closing stdin (EOF) or cancelling the context is the normal
@@ -60,7 +76,7 @@ func runMCPServe(cmd *cobra.Command, args []string) error {
 	// (where a client could mis-parse it as a JSON-RPC message) while still
 	// exiting non-zero. The error goes to stderr instead.
 	return &stderrOnlyError{env: envelope.New(envelope.KindInternal, "mcp_serve", err.Error(),
-		"restart 'oura mcp serve'; run 'oura doctor' if it persists")}
+		"restart 'withings mcp serve'; run 'withings doctor' if it persists")}
 }
 
 // isCleanShutdown reports whether err is the ordinary end of an MCP session.

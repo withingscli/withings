@@ -14,7 +14,7 @@ func TestClassifyCobraErrorNil(t *testing.T) {
 }
 
 func TestClassifyCobraErrorPassesThroughEnvelopeErrors(t *testing.T) {
-	orig := envelope.New(envelope.KindAuth, "token_invalid", "bad token", "run 'oura auth login'")
+	orig := envelope.New(envelope.KindAuth, "token_invalid", "bad token", "run 'withings auth login'")
 	got := classifyCobraError(orig)
 	if got != orig {
 		t.Errorf("classifyCobraError should pass an existing *envelope.Error through unchanged, got %v", got)
@@ -24,7 +24,7 @@ func TestClassifyCobraErrorPassesThroughEnvelopeErrors(t *testing.T) {
 func TestClassifyCobraErrorRecognizedPrefixes(t *testing.T) {
 	cases := []string{
 		"unknown flag: --bogus",
-		"unknown command \"frobnicate\" for \"oura\"",
+		"unknown command \"frobnicate\" for \"withings\"",
 		"unknown shorthand flag: 'z' in -z",
 		"invalid argument \"abc\" for \"--limit\" flag",
 		"flag needs an argument: --start",
@@ -49,7 +49,7 @@ func TestClassifyCobraErrorRecognizedPrefixes(t *testing.T) {
 				t.Errorf("Message = %q, want the original error text %q", envErr.Message, msg)
 			}
 			if envErr.Hint == "" {
-				t.Error("expected a non-empty hint pointing at 'oura schema'")
+				t.Error("expected a non-empty hint pointing at 'withings schema'")
 			}
 		})
 	}

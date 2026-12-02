@@ -1,4 +1,4 @@
-// Command oura is an agent-first CLI for the Oura Ring API v2.
+// Command withings is an agent-first CLI and MCP server for the Withings API.
 package main
 
 import (
@@ -62,7 +62,7 @@ func classifyCobraError(err error) error {
 	} {
 		if strings.HasPrefix(msg, prefix) {
 			return envelope.New(envelope.KindUsage, "bad_invocation", msg,
-				"run 'oura schema' for the full command manifest")
+				"run 'withings schema' for the full command manifest")
 		}
 	}
 	return err

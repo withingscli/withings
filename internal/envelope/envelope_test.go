@@ -20,7 +20,7 @@ func TestExitCode(t *testing.T) {
 		{KindAPI, 5},
 		{KindNetwork, 6},
 		{KindRateLimit, 7},
-		{KindSubscription, 8},
+		{KindForbidden, 8},
 		{Kind("bogus"), ExitInternal}, // unknown kind falls back to internal
 	}
 	for _, tc := range cases {
@@ -33,7 +33,7 @@ func TestExitCode(t *testing.T) {
 }
 
 func TestNew(t *testing.T) {
-	e := New(KindAuth, "token_invalid", "the token is bad", "run 'oura auth login'")
+	e := New(KindAuth, "token_invalid", "the token is bad", "run 'withings auth login'")
 	if e.Kind != KindAuth {
 		t.Errorf("Kind = %q, want %q", e.Kind, KindAuth)
 	}
@@ -46,8 +46,8 @@ func TestNew(t *testing.T) {
 	if e.Message != "the token is bad" {
 		t.Errorf("Message = %q, want %q", e.Message, "the token is bad")
 	}
-	if e.Hint != "run 'oura auth login'" {
-		t.Errorf("Hint = %q, want %q", e.Hint, "run 'oura auth login'")
+	if e.Hint != "run 'withings auth login'" {
+		t.Errorf("Hint = %q, want %q", e.Hint, "run 'withings auth login'")
 	}
 }
 

@@ -1,231 +1,131 @@
-# ouracli — Design
+# withings: design
 
-An agent-first CLI for the Oura Ring API v2, in Go. Binary name: `oura`.
+An agent-first CLI and MCP server for the Withings API, in Go. Binary name: `withings`.
 
 "Agent-first" means the primary caller is an LLM, not a human:
 
-- **JSON by default on stdout.** Every command emits machine-parseable JSON.
-  Humans opt in to pretty output with `--pretty`; agents never have to parse prose.
-- **Schema manifest.** `oura schema` emits a JSON description of every
-  subcommand: flags, args, stdout shape, exit codes. An agent loads it once and
-  drives the tool without guessing at `--help` text.
-- **Typed error envelopes.** Every failure prints
-  `{"error":{"kind","code","reason","message","hint"}}` on stdout and exits with
-  a code mapped 1:1 to `kind`. Agents branch on `.error.kind`.
-- **Exit codes as an enum.** Deterministic retry/escalate decisions.
-- **NDJSON streaming with terminator.** Paginated fetches with `--all` stream one
-  document per line, ending with `{"type":"summary",...}`.
-- **Secrets out-of-band.** Tokens live in the OS keyring (macOS Keychain,
-  Windows Credential Manager, libsecret) with an AES-256-GCM encrypted file
-  fallback. Nothing sensitive flows through an agent's context.
-- **Sanitized stderr.** Human progress on stderr, stripped of ANSI/bidi/zero-width
-  characters, safe to feed back into a model.
-- **MCP server built in.** `oura mcp serve` exposes the same operations as MCP
-  tools over stdio via the official Go SDK.
+- **JSON by default on stdout.** Every command emits machine-parseable JSON. Humans opt in to indented output with `--pretty`.
+- **Schema manifest.** `withings schema` describes every command: flags (name, type, default, enum, required), stdout shape, audience, whether it mutates, OAuth scopes, exit codes. It is reflected off the live command tree, so it cannot go stale. `withings schema --summary` is a small index; `withings schema <service> <action>` scopes to one command.
+- **Typed error envelopes.** Every failure prints `{"error":{"kind","code","reason","message","hint","status"?}}` on stdout and exits with a code mapped 1:1 to `kind`.
+- **NDJSON streaming with a terminator.** `--all` streams one record per line and ends with a `{"type":"summary",...}` line.
+- **Secrets out of band.** Tokens and the client secret live in the OS keyring, with an AES-256-GCM encrypted file as fallback. Nothing sensitive is printed, and `--dry-run` redacts.
+- **Sanitized stderr.** Human progress goes to stderr, stripped of ANSI, bidi and zero-width characters.
+- **MCP server built in.** `withings mcp serve` exposes the same operations as MCP tools over stdio.
 
-## Oura API v2 facts (OpenAPI 1.41 audit: 2026-10-08)
-
-- Base URL: `https://api.ouraring.com/v2`. OpenAPI spec:
-  https://cloud.ouraring.com/v2/static/json/openapi-1.41.json. Its `servers`
-  field now correctly points to api.ouraring.com. See [API coverage](API-COVERAGE.md).
-- Auth: `Authorization: Bearer <token>`. **Personal Access Tokens were
-  deprecated December 2025 and can no longer be created** — OAuth2
-  authorization-code is the only supported flow. We still accept raw tokens
-  via `OURA_TOKEN` / `auth login --token-stdin` for legacy tokens.
-- OAuth2 quirks ("the strange auth"):
-  - Authorize: `https://cloud.ouraring.com/oauth/authorize` (cloud host);
-    token exchange: `https://api.ouraring.com/oauth/token` (api host).
-  - App registration at developer.ouraring.com (client id +
-    secret; 10-user cap until Oura approves the app).
-  - Scopes, space-separated: email personal daily heartrate workout tag
-    session spo2 heart_health. Empty scope = request ALL. Users can untick individual
-    scopes on consent — the callback's `scope` param is the granted set.
-  - No PKCE, no device flow. Loopback redirect (http://localhost:PORT/callback)
-    is accepted; the redirect_uri must exactly match a registered one, and
-    must be symmetric between authorize and token calls.
-  - Auth code: single-use, 10-minute validity.
-  - **Refresh tokens are single-use and rotate** — persist the new refresh
-    token immediately after every refresh.
-  - Revoke: POST https://api.ouraring.com/oauth/revoke?access_token=...
-- Success envelope: `{"data":[...], "next_token": string|null}`; personal_info
-  returns a bare object.
-- Error shape: `{"detail": "..."}` where detail is a string, or an array of
-  Pydantic validation objects on 422. 403 = missing scope consent OR lapsed
-  Oura membership. 426 is legacy; treat as subscription/app-version error.
-- Rate limits apply per-token AND per-app; use the response headers rather
-  than assuming a fixed request ceiling. 429 carries
-  Retry-After, X-RateLimit-{Limit,Window,Reset,Tier}.
-- Sandbox: `https://api.ouraring.com/v2/sandbox/usercollection/...` mirrors
-  every data endpoint EXCEPT personal_info; requires any non-empty
-  Authorization header; shares the real rate limit.
-- Pagination: `next_token` response field → query param; loop until null.
-- Two endpoint families:
-  - date-range: `start_date`/`end_date` (YYYY-MM-DD, default yesterday→today),
-    plus `fields` projection and `/{document_id}`.
-  - datetime series (`heartrate`, `ring_battery_level`): `start_datetime`/
-    `end_datetime` (RFC3339), `latest` bool, no document routes. As of
-    OpenAPI 1.35 these also support `fields` (live-verified 2026-07-07).
-  - Outliers: `personal_info` (no params, bare object), `ring_configuration`
-    (next_token/fields only), path `vO2_max` has a capital O.
-- **Date-window semantics are inconsistent per endpoint** (live-probed
-  2026-07-07 on a UTC-6 account; the OpenAPI spec is silent on all of this):
-  - **End-inclusive** (start=end=D returns day D): `daily_sleep`,
-    `sleep_time`, `daily_readiness`, `daily_stress`, `daily_resilience`,
-    `daily_spo2`, `daily_cardiovascular_age` — the midnight-anchored dailies.
-  - **End-exclusive** (start=end=D returns NOTHING; day D needs end=D+1):
-    `daily_activity` (4am-anchored timestamps) and `sleep` periods (keyed to
-    bedtime end — so `end_date=today` misses last night's sleep).
-  - **`workout` filters on the workout's UTC start time, end-exclusive, not
-    on `day`**: a `day=D` workout that started the previous local evening
-    (or after D's UTC midnight for negative-offset zones) falls outside
-    `[D, D+1)` entirely. To reliably capture day D, widen a day each side
-    and filter client-side on `day`.
-  - **The sandbox is end-exclusive on every endpoint**, including the
-    dailies — it does NOT reproduce the real API's inclusive behavior, so
-    don't use it to verify window semantics.
-  - Unprobed for lack of account data: `vO2_max`, `session`, `enhanced_tag`,
-    `tag`, `rest_mode_period`. Assume exclusive until shown otherwise.
-  - ouracli's response: the default window is 7 days ago through **tomorrow**
-    (`ouraapi.DefaultDateWindow`) so no-flag calls never silently drop
-    today/last night, and every `--end`/`end_date` help string carries the
-    exclusivity warning. The universal safe recipe surfaced to agents: to
-    get day D, query `[D-1, D+1]` and filter client-side on `day`.
-- `fields` projection facts (live-probed 2026-07-07):
-  - Unknown names are **silently ignored**; if nothing valid remains the API
-    returns FULL documents with HTTP 200. A typo'd projection therefore
-    succeeds with the wrong payload — the CLI/MCP validate client-side
-    against the registry's per-endpoint Fields list before sending.
-  - Some anchor fields are always included even when not requested: `id` +
-    `timestamp` on dailies, `bedtime_start` on sleep periods, `timestamp` on
-    heartrate/battery, `id` on ring_configuration.
-  - `daily_resilience` declares `fields` in the spec but the live API
-    accepts and **ignores** it (identical full documents either way), so the
-    registry keeps HasFields false there.
-  - The **sandbox ignores `fields` entirely** on every endpoint — do not use
-    it to verify projection behavior.
-- Spec-vs-live drift (probed 2026-07-07): `heartrate` and
-  `ring_battery_level` documents carry `producer_timestamp`; the spec's
-  `timestamp_unix` does not exist in live responses. The registry follows
-  the live shape; the exception is pinned in
-  internal/ouraapi/fields_test.go so a future spec revision that fixes it
-  fails the test and prompts a re-probe.
+The Withings API itself (protocol, status codes, signing, date conventions, measure types, gotchas) is documented in [API-ENDPOINTS.md](API-ENDPOINTS.md). This file covers how the tool is built on it.
 
 ## Endpoint registry contract (single source of truth)
 
-`internal/ouraapi/endpoints.go` defines:
+`internal/withingsapi/data/endpoints.json` is embedded into the binary and loaded into `withingsapi.Endpoints`. It has one entry per Withings operation: the 62 RPC actions plus the browser authorize URL. Each entry is curated from the vendor OpenAPI document (`internal/withingsapi/testdata/withings-openapi.yaml`) and the developer guide:
 
 ```go
-type Style int
-const (
-    StyleDateRange Style = iota  // start_date/end_date + next_token + fields
-    StyleDatetimeRange           // start_datetime/end_datetime + latest + next_token
-    StyleTokenOnly               // next_token + fields only (ring_configuration)
-    StyleSingleObject            // no params, bare object (personal_info)
-)
-
 type Endpoint struct {
-    CLI        string // CLI command name, e.g. "sleep"
-    MCPTool    string // MCP tool name, e.g. "oura_sleep"
-    Path       string // "/usercollection/daily_sleep"
-    Short      string // one-line description
-    Style      Style
-    HasDocID   bool     // GET .../{document_id} exists
-    HasFields  bool     // the fields query param actually projects
-    Sandbox    bool     // available under /v2/sandbox
-    Deprecated bool
-    Fields     []string // sorted top-level document field names — the valid
-                        // fields-projection values when HasFields is true
+    ID         string   // the vendor operationId, e.g. "measure-getmeas"
+    Service    string   // "measure", "sleep", "notify", ...
+    Path       string   // "measure", "v2/sleep", ... (appended to the base URL)
+    Action     string   // the `action` form field
+    Short      string   // curated one-line description
+    Auth       string   // "bearer" | "client_signature" | "none" (the authorize URL)
+    Scopes     []string // OAuth scopes; ScopesMode says "all" or "any_of"
+    Audience   string   // "public" | "partner"
+    Mutating   bool     // changes state at Withings; never retried
+    Params     []Param  // name, type, format, required, enum, conflicts
+    ParamOneOf [][]string    // alternative parameter groups
+    Pagination Pagination    // "more+offset" or "none"
+    ListKey    string        // the array in the body that --all streams
+    SignatureWhen *SignatureWhen // inputs that switch a bearer endpoint to a signed call
+    MaxWindowSeconds     int64   // documented max startdate..enddate span
+    DefaultWindowSeconds int64   // window used when the caller gives no dates
+    // plus Summary, Description, Notes, ResponseShape, Deprecated, ...
 }
 
-var Endpoints []Endpoint // every v2 usercollection endpoint
-
-func (c *Client) List(ctx context.Context, ep Endpoint, q url.Values) (*ListResponse, error)
-func (c *Client) Doc(ctx context.Context, ep Endpoint, id string, fields string) (json.RawMessage, error)
-func (c *Client) Object(ctx context.Context, ep Endpoint) (json.RawMessage, error)
+func (ep *Endpoint) BuildParams(in map[string]string, o BuildOpts) (url.Values, error)
+func (c *Client) Call(ctx, ep, params) (json.RawMessage, error)   // returns Withings' body
+func (c *Client) Stream(ctx, ep, params, emit) (requests int, err error)
+func (c *Client) Preview(ep, params) Preview                       // --dry-run
 ```
 
-The cobra data commands, the MCP tool list, and the schema manifest are ALL
-generated by iterating `Endpoints`, so the three surfaces cannot drift.
+Three surfaces are generated by walking `Endpoints`, so they cannot drift:
+
+1. the cobra commands `withings <service> <action>` (`cmd/withings/cmd_endpoints.go`),
+2. the `withings schema` manifest (`cmd/withings/cmd_schema.go`, read back off the command tree and flag annotations),
+3. the MCP tools `withings_<service>_<action>` (`internal/mcpserver`).
+
+`Endpoint.BuildParams` is the one place caller input is validated and normalized, for flags and MCP arguments alike:
+
+- unknown parameters, types, closed enums, required parameters, one-of groups and conflicts are checked client-side and reported as `usage` errors whose hint lists the valid values;
+- every date parameter accepts `YYYY-MM-DD`, RFC 3339 or unix seconds and is converted to what the endpoint wants (epoch seconds or `YYYY-MM-DD`); a plain date is local midnight, or 23:59:59 for an end date;
+- endpoints that need a window get a default one (7 days for getactivity, getworkouts and sleep getsummary; 24 hours for sleep get);
+- the documented 24-hour maximum of sleep get and getintradayactivity is enforced, because Withings silently truncates beyond it; `--all` instead walks the window in 24-hour chunks;
+- when `data_fields` is omitted, all documented fields are sent, because Withings otherwise returns almost nothing;
+- credential parameters (`client_id`, `nonce`, `signature`, `client_secret`) are never caller input; the client adds them.
+
+Coverage is proven by tests, not asserted: `TestRegistryCoversVendorSpec` parses the vendor OpenAPI document and fails if any operation lacks a registry entry with the same URL, method and action (or the reverse), and `TestEveryEndpointHasACommand` fails if any registry entry lacks a CLI command or a flag for one of its parameters.
+
+Curated commands (`withingsapi.CuratedCommands`: measures, weight, body, bp, devices, goals, whoami) follow the same pattern one level up: one definition with `Params` behind a CLI command, its schema entry and its MCP tool. They call registry endpoints and decode the result. `measures` flattens `measure getmeas` to one record per value and applies `value x 10^unit` with exact decimal arithmetic, so no caller does exponent math.
+
+## HTTP client
+
+- `POST <base>/<path>`, form-encoded, `User-Agent: withings-cli/<version>`. The base URL is `https://wbsapi.withings.net`, overridable with `WITHINGS_API_BASE`.
+- Withings answers HTTP 200 with `{"status","body","error"}`. Status 0 prints `body` as-is. Any other status becomes an error envelope carrying the status (table below).
+- Bearer endpoints use `cliauth.AccessToken` (the `--token` flag and `WITHINGS_TOKEN` override it). A stored token that Withings rejects is force-refreshed once and the call repeated.
+- Signed endpoints fetch a nonce through the registry's own `signature getnonce` and sign `action,client_id,nonce` with `cliauth.Signature`, the same HMAC that login and revoke use. The client id and secret come from `WITHINGS_CLIENT_ID`/`WITHINGS_CLIENT_SECRET` or the stored credentials.
+- Read-only calls are retried up to three times on transport errors, HTTP 5xx and status 522. Mutating calls are never retried. Status 601 (rate limit) is not retried: the limit is per minute.
+- Credentials are resolved lazily, so `--dry-run` and validation errors need none.
+
+## Error kinds and exit codes
+
+| code | kind | Withings status | meaning | agent action |
+|------|------|-----------------|---------|--------------|
+| 0 | ok | 0 | success | continue |
+| 1 | internal | | bug / unexpected | surface |
+| 2 | auth | 100-102, 200, 401 | missing, invalid or expired credentials | run `withings auth login`; do not loop |
+| 3 | usage | the "invalid params" family (201-213, 503, ...) | bad flags, values or dates, caught client-side or by Withings | fix the invocation |
+| 4 | config | | config file or keyring problem | run `withings doctor` |
+| 5 | api | 2554, 524, everything else | Withings failed or refused for another reason | inspect `.error.reason` and `.error.status` |
+| 6 | network | 522 | timeout, DNS, connection | retry with backoff |
+| 7 | ratelimit | 601 | too many requests | wait 60 seconds, retry with backoff |
+| 8 | forbidden | 214, 277, 2553, 2555 | missing scope, API plan or partner contract | do not retry |
+
+Any rejection of a partner endpoint gets a hint that it needs a partner/enterprise plan, whichever family Withings reports it in.
 
 ## Command tree
 
 ```
-oura auth login          # OAuth2 browser flow (loopback) or --token-stdin → keyring
-oura auth status         # {"authenticated":true,"method":"pat","scopes":[...]}
-oura auth logout         # remove from keyring
-oura doctor              # onboarding diagnostics: keyring, network, token validity
-oura schema              # agent tool manifest (JSON)
-oura sleep [--start --end --all]            # daily_sleep
-oura sleep sessions                          # sleep (detailed periods)
-oura activity            # daily_activity
-oura readiness           # daily_readiness
-oura stress              # daily_stress
-oura resilience          # daily_resilience
-oura spo2                # daily_spo2
-oura cardio-age          # daily_cardiovascular_age
-oura vo2max              # vO2_max
-oura heartrate           # heartrate (datetime params)
-oura workouts            # workout
-oura sessions            # session
-oura tags                # enhanced_tag
-oura rest-mode           # rest_mode_period
-oura ring                # ring_configuration
-oura profile             # personal_info
-oura mcp serve           # MCP server on stdio
-oura version
+withings measures | weight | body | bp        # decoded measures (--types, --start, --end, --last-update, --latest, --all)
+withings devices | goals | whoami             # decoded devices and goals; local identity
+withings <service> <action>                   # all 63 registry endpoints, raw; --dry-run on each, --all where it pages
+withings auth login|status|refresh|logout     # OAuth2, credential store
+withings doctor                               # onboarding diagnostics
+withings schema [command...] [--summary]      # manifest
+withings mcp serve [--allow-write] [--partner]
+withings version
 ```
 
-Global flags: `--sandbox`, `--pretty`, `--config`, `--timeout`, `--token`
-(explicit token override, discouraged; env `OURA_TOKEN` also honored).
+Global flags: `--pretty`, `--timeout`, `--config`, `--token`.
 
-Every list command supports `--start`/`--end` (default: 7 days ago through
-tomorrow — see the date-window semantics above),
-`--all` (follow next_token, NDJSON stream), `--next-token`.
+`--all` prints the ordinary error envelope if it fails before the first page arrives. Once a page has been streamed, a failure is reported in the summary line (`"ok":false` plus `"error"`) and by the exit code, and no second document is written.
+
+## MCP
+
+`withings mcp serve` uses the official Go SDK over stdio. Tools: the seven curated commands, one per endpoint, `withings_auth_status` and `withings_version`. Input schemas are built from the registry (enums included), read-only tools carry `readOnlyHint`, and mutating tools take `dry_run`.
+
+| flags | tools |
+|-------|-------|
+| (none) | 26: curated and diagnostic tools plus the 17 public read-only endpoints |
+| `--allow-write` | 31: plus the 5 public mutating endpoints |
+| `--partner` | 41: plus the 15 partner read-only endpoints |
+| both | 72: everything |
+
+A tool returns Withings' `body` as JSON text. A failure returns the same error envelope as the CLI with `isError` set. There is no `--all` over MCP: page with `offset`.
 
 ## Package layout
 
 ```
-cmd/oura/            # package main, flat cmd_*.go files (higgs style)
-  main.go
-  root.go
-  cmd_auth.go  cmd_doctor.go  cmd_schema.go  cmd_mcp.go
-  cmd_data.go        # generated-ish: one registration per endpoint
-internal/ouraapi/    # typed API client: types.go, client.go, endpoints.go
-internal/cliauth/    # keyring + AES-GCM fallback + OAuth2 localhost flow
-internal/envelope/   # error envelope, exit codes, kinds
-internal/output/     # JSON/NDJSON writers, stderr sanitizer, pretty renderer
-internal/schema/     # manifest types + generation from command registry
-internal/mcpserver/  # MCP tool definitions bridging to ouraapi
+cmd/withings/          # package main: root, auth, doctor, schema, mcp, generated endpoint and curated commands
+internal/withingsapi/  # registry (data/endpoints.json), parameter normalizer, HTTP client, curated decoders
+internal/cliauth/      # OAuth2 flow, keyring and encrypted-file store, token refresh, request signature
+internal/envelope/     # error envelope, kinds, exit codes
+internal/output/       # JSON/NDJSON writers, stderr sanitizer
+internal/mcpserver/    # MCP tools generated from the registry
 ```
-
-## Error kinds → exit codes
-
-| code | kind      | meaning                                   | agent action    |
-|------|-----------|-------------------------------------------|-----------------|
-| 0    | ok        |                                           |                 |
-| 1    | internal  | bug / unexpected                          | surface         |
-| 2    | auth      | missing/invalid/expired token, 401/403    | run auth login  |
-| 3    | usage     | bad flags/args/dates                      | fix invocation  |
-| 4    | config    | config file/keyring problems              | run doctor      |
-| 5    | api       | Oura 4xx/5xx other than auth              | inspect .reason |
-| 6    | network   | timeouts, DNS, connection                 | retry w/ backoff|
-| 7    | ratelimit | 429                                       | wait, retry     |
-| 8    | subscription | 426 — data requires active Oura sub    | inform user     |
-
-## Onboarding
-
-`oura` with no args and no credentials prints a JSON welcome object with
-`next_steps` (agents) and a friendly guide on stderr (humans): try
-`oura sleep --sandbox` instantly with zero credentials, then
-`oura auth login` for real data. `oura doctor` checks keyring availability,
-network reachability, token validity, and subscription status, emitting
-pass/fail JSON checks with hints.
-
-## MCP
-
-`oura mcp serve` uses github.com/modelcontextprotocol/go-sdk/mcp with
-StdioTransport. Tools mirror the read endpoints (typed args: start_date,
-end_date, next_token, sandbox), plus `oura_auth_status` and `oura_version`
-(build version/commit/date + sandbox flag, so an agent can always answer
-"which version is running?"). Tool results return
-the raw API JSON. Errors surface the envelope as tool errors.

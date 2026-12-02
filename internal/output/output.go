@@ -1,4 +1,4 @@
-// Package output enforces ouracli's stdout/stderr discipline.
+// Package output enforces the withings CLI's stdout/stderr discipline.
 //
 // stdout carries exactly one thing per invocation: a JSON document, an NDJSON
 // stream ending in a {"type":"summary"} object, or an error envelope. stderr
