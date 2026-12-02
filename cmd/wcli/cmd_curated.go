@@ -51,8 +51,8 @@ func newCuratedCmd(cu *withingsapi.Curated) *cobra.Command {
 			in := collectParams(cmd, cu.Params)
 			client := apiClient()
 			if all {
-				return streamAll(cu.Name, func(emit func(any) error) (int, error) {
-					return cu.Stream(cmd.Context(), client, in, cliOpts(), emit)
+				return streamAllWithWarnings(cu.Name, func(emit func(any) error) (int, []withingsapi.Warning, error) {
+					return cu.StreamWithWarnings(cmd.Context(), client, in, cliOpts(), emit)
 				})
 			}
 			doc, err := cu.Run(cmd.Context(), client, in, cliOpts())

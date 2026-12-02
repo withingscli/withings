@@ -58,7 +58,7 @@ func TestSecretReturningCommandsAreFlagged(t *testing.T) {
 func TestSchemaNamesEachCommandsOwnMCPTool(t *testing.T) {
 	isolate(t)
 	for path, want := range map[string]string{
-		"weight": "withings_weight", "body": "withings_body", "bp": "withings_bp", "measures": "withings_measures",
+		"weight": "withings_weight", "body": "withings_body", "bp": "withings_bp", "measures": "withings_measures", "weighins": "withings_weighins",
 		"devices": "withings_devices", "goals": "withings_goals", "whoami": "withings_whoami",
 		"measure getmeas": "withings_measure_getmeas", "auth status": "withings_auth_status", "version": "withings_version",
 		"auth login": "", "doctor": "", "oauth2 requesttoken": "",

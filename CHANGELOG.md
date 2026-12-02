@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `wcli weighins` (MCP tool `withings_weighins`): one record per weigh-in
+  instead of one per value. The measure groups a single step on the scale
+  arrives as are merged (same device, second, category and attribution), the
+  readings are keyed by name with value and unit, and the per-segment
+  readings are nested by limb. Manual entries and ambiguous groups are never
+  merged with another group. Same window flags, pagination, `--all` and
+  `--latest` as `wcli body`, and the same default type set.
+- Decoded measure records carry `attrib_name` (`device`, `device_ambiguous`,
+  `manual`, `manual_at_creation`, `bpm_auto`, `confirmed`,
+  `guided_conditions`) beside the numeric `attrib`, and a boolean
+  `ambiguous` that is true when the device could not tell which user it
+  measured.
+- A decoded page that holds an ambiguous group carries `warnings`, listing
+  the `grpid`s and naming the call that confirms or rejects one:
+  `wcli measure confirmuser --grpid <grpid> --is-confirmed=true|false` on the
+  command line, the `withings_measure_confirmuser` tool over MCP. With
+  `--all` the warnings are in the summary line.
+- `--units imperial` (MCP argument `units`) on `measures`, `weight`, `body`,
+  `bp`, `weighins` and `goals`: kg to lb, m to in (with `feet_inches`), °C to
+  °F, m/s to ft/s, rounded half away from zero to 2 decimals. The metric
+  value stays in `metric:{value, unit}` next to `raw`. Decoded pages report
+  the unit system in `units`.
+- The MCP server exposes 26, 30, 41 or 67 tools depending on its flags (one
+  more than before in each case: `withings_weighins`).
+- Regression tests proving a reading at a position code without a known name
+  survives the flat records, `--latest` and a merged weigh-in
+  (`position_<code>`).
+
 ## [0.2.1] - 2026-12-02
 
 ### Added

@@ -336,6 +336,8 @@ wcli weight --latest            # the newest weigh-in
 wcli weight --pretty            # the last 30 days
 wcli body --latest --pretty     # weight, fat, muscle, bone, water, ...
 wcli bp --pretty                # systolic, diastolic, pulse
+wcli weighins --latest          # the newest step on the scale, every reading in one record
+wcli weighins --units imperial  # the same in lb, with the kg value kept beside it
 wcli measures --types weight,fat_ratio --start 2026-11-01 --end 2026-11-30
 wcli devices --pretty           # model, battery, last sync
 wcli goals --pretty             # steps, sleep and weight goals
@@ -351,11 +353,14 @@ wcli weight --latest
 ```
 
 ```json
-{"measures":[{"time":"2026-11-30T13:00:00+01:00","type":1,"key":"weight","value":72.345,"unit":"kg","grpid":1001,"deviceid":"f0e1d2c3b4a5968778695a4b3c2d1e0f","category":1,"attrib":0,"model":"Body+","raw":{"value":72345,"exponent":-3}}],"count":1,"more":false,"offset":null,"timezone":"Europe/Paris","updatetime":"2026-11-30T12:01:00Z","window":{"end":"2026-12-02T04:26:41Z","start":"2026-11-02T04:26:41Z"}}
+{"measures":[{"time":"2026-11-30T13:00:00+01:00","type":1,"key":"weight","value":72.345,"unit":"kg","grpid":1001,"deviceid":"f0e1d2c3b4a5968778695a4b3c2d1e0f","category":1,"attrib":0,"attrib_name":"device","ambiguous":false,"model":"Body+","raw":{"value":72345,"exponent":-3}}],"count":1,"more":false,"offset":null,"timezone":"Europe/Paris","updatetime":"2026-11-30T12:01:00Z","window":{"end":"2026-12-02T19:24:41Z","start":"2026-11-02T19:24:41Z"},"units":"metric"}
 ```
 
 `time` is in the account's timezone, `raw` keeps Withings' original integer
-and exponent, and `window` is the time range that was queried.
+and exponent, and `window` is the time range that was queried. `attrib_name`
+says in words how Withings attributed the measurement and `ambiguous` is
+`true` when the device could not tell whose it was (see "Whose measurement
+is it"). `units` is the unit system of the values (see "Units").
 
 ```sh
 wcli body --latest --pretty
@@ -374,6 +379,8 @@ wcli body --latest --pretty
       "deviceid": "f0e1d2c3b4a5968778695a4b3c2d1e0f",
       "category": 1,
       "attrib": 0,
+      "attrib_name": "device",
+      "ambiguous": false,
       "model": "Body+",
       "raw": {
         "value": 72345,
@@ -390,6 +397,8 @@ wcli body --latest --pretty
       "deviceid": "f0e1d2c3b4a5968778695a4b3c2d1e0f",
       "category": 1,
       "attrib": 0,
+      "attrib_name": "device",
+      "ambiguous": false,
       "model": "Body+",
       "raw": {
         "value": 1825,
@@ -403,9 +412,10 @@ wcli body --latest --pretty
   "timezone": "Europe/Paris",
   "updatetime": "2026-11-30T12:01:00Z",
   "window": {
-    "end": "2026-12-02T04:26:41Z",
-    "start": "2026-11-02T04:26:41Z"
-  }
+    "end": "2026-12-02T19:24:41Z",
+    "start": "2026-11-02T19:24:41Z"
+  },
+  "units": "metric"
 }
 ```
 
@@ -413,12 +423,13 @@ wcli body --latest --pretty
 
 | Command | Returns | Flags |
 |---|---|---|
-| `wcli measures` | every measure type, or the ones in `--types` (keys such as `weight,fat_ratio` or numeric ids) | `--types`, `--start`, `--end`, `--last-update`, `--latest`, `--category`, `--offset`, `--all` |
+| `wcli measures` | every measure type, or the ones in `--types` (keys such as `weight,fat_ratio` or numeric ids) | `--types`, `--start`, `--end`, `--last-update`, `--latest`, `--category`, `--offset`, `--units`, `--all` |
 | `wcli weight` | `weight` | same, without `--types` |
 | `wcli body` | `weight`, `fat_free_mass`, `fat_ratio`, `fat_mass_weight`, `muscle_mass`, `hydration`, `bone_mass`, `heart_pulse`, `fat_free_mass_segments`, `fat_mass_segments`, `muscle_mass_segments`, `intracellular_water`, `extracellular_water`, `visceral_fat`, `basal_metabolic_rate`, `metabolic_age`, `vascular_age`, `pulse_wave_velocity` | same |
 | `wcli bp` | `diastolic_bp`, `systolic_bp`, `heart_pulse` | same |
+| `wcli weighins` | one record per weigh-in with every reading of the `wcli body` set in it (see "One weigh-in, one record") | same as `measures`; `--types` defaults to the `body` set |
 | `wcli devices` | `{devices:[...], count}`; each device gains `last_session_time` | none |
-| `wcli goals` | `{goals:{steps, sleep_seconds, weight:{value, unit, raw}}}` | none |
+| `wcli goals` | `{goals:{steps, sleep_seconds, weight:{value, unit, metric?, raw}}}` | `--units` |
 | `wcli whoami` | user id, scopes, demo flag, from the stored credentials; no network call | none |
 
 `wcli body` asks for every reading Withings lists for the BodyFit scale (16
@@ -430,6 +441,11 @@ and per limb, so limbs never collapse into one value. Which of these your
 account actually returns depends on your scale and on Withings' plan rules
 (see "Plans, limits and missing data").
 
+A position code without a known name keeps its number and simply has no
+`position_name`; it stays a record of its own, in the flat output and under
+`--latest`, so a reading from a zone this version cannot name is never lost
+or folded into another limb.
+
 `--latest` returns only the newest measure of each type in the window and
 follows every page itself. `--last-update` returns everything created or
 modified since a time, for incremental sync; it replaces `--start`/`--end`.
@@ -438,6 +454,167 @@ The default window is the last 30 days.
 
 Withings offers ordinary applications no profile endpoint (name, email,
 birthdate), so `whoami` reports the user id only.
+
+### One weigh-in, one record
+
+One step on the scale can reach the API as several measure groups: same
+device, same second, different `grpid`. `wcli weighins` puts them back
+together and returns one record per weigh-in.
+
+```sh
+wcli weighins --latest
+```
+
+```json
+{"weighins":[{"time":"2025-12-01T09:00:00+01:00","deviceid":"synthetic-bodyfit","model":"Body Fit","category":1,"attrib":0,"attrib_name":"device","ambiguous":false,"grpids":[6001,6002],"readings":{
+  "weight":{"type":1,"value":72.345,"unit":"kg","grpid":6001,"raw":{"value":72345,"exponent":-3}},
+  "fat_mass_weight":{"type":8,"value":15.2,"unit":"kg","grpid":6001,"raw":{"value":15200,"exponent":-3}},
+  "heart_pulse":{"type":11,"value":61,"unit":"bpm","grpid":6001,"raw":{"value":61,"exponent":0}},
+  "muscle_mass_segments":{"type":175,"unit":"kg","segments":{
+    "right_arm":{"type":175,"position":2,"position_name":"right_arm","value":2.95,"unit":"kg","grpid":6002,"raw":{"value":2950,"exponent":-3}},
+    "left_arm":{"type":175,"position":3,"position_name":"left_arm","value":2.9,"unit":"kg","grpid":6002,"raw":{"value":2900,"exponent":-3}},
+    "left_leg":{"type":175,"position":10,"position_name":"left_leg","value":9.3,"unit":"kg","grpid":6002,"raw":{"value":9300,"exponent":-3}},
+    "right_leg":{"type":175,"position":11,"position_name":"right_leg","value":9.4,"unit":"kg","grpid":6002,"raw":{"value":9400,"exponent":-3}},
+    "torso":{"type":175,"position":12,"position_name":"torso","value":25.75,"unit":"kg","grpid":6002,"raw":{"value":25750,"exponent":-3}},
+    "position_99":{"type":175,"position":99,"value":1.234,"unit":"kg","grpid":6002,"raw":{"value":1234,"exponent":-3}}
+  }},
+  "pulse_wave_velocity":{"type":91,"value":7.2,"unit":"m/s","grpid":6002,"raw":{"value":7200,"exponent":-3}}
+}}],"count":1,"more":false,"offset":null,"timezone":"Europe/Paris","updatetime":"2025-12-01T08:01:00Z","window":{"end":"2025-12-02T23:59:59Z","start":"2025-11-02T23:59:59Z"},"units":"metric"}
+```
+
+(Illustrative: the real binary against a local fake serving a synthetic
+BodyFit weigh-in that arrives as two groups. Reformatted to one reading per
+line, and 11 of the 16 readings are cut from the listing.)
+
+- `readings` is keyed by measure key, in the order Withings sent them. Each
+  reading has `type`, `value`, `unit`, the `grpid` it came from and `raw`.
+- The three per-segment readings (`fat_free_mass_segments`,
+  `fat_mass_segments`, `muscle_mass_segments`) hold a `segments` object keyed
+  by limb: `right_arm`, `left_arm`, `left_leg`, `right_leg`, `torso`. A
+  position code without a known name is kept as `position_<code>`
+  (`position_99` above), so a zone this version cannot name is not dropped
+  and cannot overwrite a limb.
+- A measure type this version does not know is kept as `type_<id>`.
+- A second value for a reading the weigh-in already has is kept in
+  `duplicates`, never dropped.
+- `grpids` lists the measure groups that were merged.
+
+**The grouping rule.** Measure groups are one weigh-in when they have the
+same device, the same second, the same category and the same attribution.
+Two kinds of group are never merged with anything, and are each a weigh-in
+of their own: a group without a device (a manual entry), and an ambiguous
+group (`attrib` 1), because two ambiguous groups from one scale in the same
+second may be two different people and each has to be confirmed by its own
+`grpid`.
+
+`--latest` returns the single newest weigh-in in the window, whole, and
+follows every page itself. Without it one call is one page; when `more` is
+true the last weigh-in on the page can continue on the next page, so use
+`--all` (which joins a weigh-in split across pages) or `--latest` when that
+matters. `--types` narrows the readings; the default is the `wcli body` set.
+
+### Whose measurement is it
+
+Every decoded record, and every weigh-in, carries Withings' attribution
+three ways: the vendor's number (`attrib`), a name (`attrib_name`) and a
+boolean (`ambiguous`).
+
+| `attrib` | `attrib_name` | `ambiguous` | Meaning |
+|---|---|---|---|
+| 0, 8 | `device` | false | captured by a device, known to be this user's |
+| 1 | `device_ambiguous` | **true** | captured by a device that could not tell which user it measured |
+| 2 | `manual` | false | typed in by the user |
+| 4 | `manual_at_creation` | false | typed in when the account was created; may be inaccurate |
+| 5 | `bpm_auto` | false | blood pressure monitor's automatic best-of-several reading |
+| 7 | `confirmed` | false | confirmed by the user |
+| 15 | `guided_conditions` | false | taken in guided conditions (Nerve Health Score) |
+
+A code outside this table keeps its number and has no `attrib_name`.
+
+When a response holds an ambiguous group, the page gains `warnings`, which
+lists the groups and names the exact command that settles each one:
+
+```sh
+wcli weighins
+```
+
+```json
+[
+  {
+    "code": "ambiguous_attribution",
+    "message": "1 measure group(s) here were captured by a device that could not tell which user it measured (attrib 1, device_ambiguous). They may belong to someone else: do not report them as this user's until they are confirmed.",
+    "grpids": [
+      6003
+    ],
+    "resolve": "for each grpid listed, run wcli measure confirmuser --grpid 6003 --is-confirmed=true if the measurement is this user's, or wcli measure confirmuser --grpid 6003 --is-confirmed=false if it is not. It writes to Withings, takes one group per call and is a partner-plan operation."
+  }
+]
+```
+
+(Illustrative, from the same local fake; the `warnings` member of the page.)
+The ambiguous weigh-in itself:
+
+```json
+{"time":"2025-11-30T09:00:00+01:00","deviceid":"synthetic-bodyfit","model":"Body Fit","category":1,"attrib":1,"attrib_name":"device_ambiguous","ambiguous":true,"grpids":[6003],"readings":{"weight":{"type":1,"value":81,"unit":"kg","grpid":6003,"raw":{"value":81000,"exponent":-3}}}}
+```
+
+`wcli measure confirmuser --grpid <grpid> --is-confirmed=true` tells
+Withings the group is this user's, `--is-confirmed=false` that it is not. It
+writes to Withings and Withings documents it for partner programs, so an
+ordinary application may be refused. With `--all` the same `warnings` are in
+the summary line. Over MCP the warning names the
+`withings_measure_confirmuser` tool instead.
+
+### Units
+
+Withings sends SI values and so does `wcli` by default. `--units imperial`
+on `measures`, `weight`, `body`, `bp`, `weighins` and `goals` converts what a
+person would expect to see converted:
+
+| Metric | Imperial | Exact factor |
+|---|---|---|
+| kg | lb | 1 lb = 0.45359237 kg |
+| m | in, plus `feet_inches:{feet, inches}` | 1 in = 0.0254 m |
+| °C | °F | F = C x 9/5 + 32 |
+| m/s | ft/s | 1 ft = 0.3048 m |
+
+Percentages, bpm, mmHg, years, kcal/day, scores, concentrations and unitless
+values are left as they are. The conversion is done in exact rational
+arithmetic from the decoded decimal and rounded once, half away from zero,
+to 2 decimal places; trailing zeros are not printed. A converted record keeps
+the metric value in `metric:{value, unit}` next to `raw`, so nothing is lost.
+`feet_inches` splits the already rounded inches, so the two always agree.
+
+```sh
+wcli weighins --units imperial --latest
+```
+
+```json
+{"weighins":[{"time":"2025-12-01T09:00:00+01:00","deviceid":"synthetic-bodyfit","model":"Body Fit","category":1,"attrib":0,"attrib_name":"device","ambiguous":false,"grpids":[6001,6002],"readings":{
+  "weight":{"type":1,"value":159.49,"unit":"lb","metric":{"value":72.345,"unit":"kg"},"grpid":6001,"raw":{"value":72345,"exponent":-3}},
+  "fat_mass_weight":{"type":8,"value":33.51,"unit":"lb","metric":{"value":15.2,"unit":"kg"},"grpid":6001,"raw":{"value":15200,"exponent":-3}},
+  "heart_pulse":{"type":11,"value":61,"unit":"bpm","grpid":6001,"raw":{"value":61,"exponent":0}},
+  "muscle_mass_segments":{"type":175,"unit":"lb","segments":{
+    "right_arm":{"type":175,"position":2,"position_name":"right_arm","value":6.5,"unit":"lb","metric":{"value":2.95,"unit":"kg"},"grpid":6002,"raw":{"value":2950,"exponent":-3}},
+    "left_arm":{"type":175,"position":3,"position_name":"left_arm","value":6.39,"unit":"lb","metric":{"value":2.9,"unit":"kg"},"grpid":6002,"raw":{"value":2900,"exponent":-3}},
+    "left_leg":{"type":175,"position":10,"position_name":"left_leg","value":20.5,"unit":"lb","metric":{"value":9.3,"unit":"kg"},"grpid":6002,"raw":{"value":9300,"exponent":-3}},
+    "right_leg":{"type":175,"position":11,"position_name":"right_leg","value":20.72,"unit":"lb","metric":{"value":9.4,"unit":"kg"},"grpid":6002,"raw":{"value":9400,"exponent":-3}},
+    "torso":{"type":175,"position":12,"position_name":"torso","value":56.77,"unit":"lb","metric":{"value":25.75,"unit":"kg"},"grpid":6002,"raw":{"value":25750,"exponent":-3}},
+    "position_99":{"type":175,"position":99,"value":2.72,"unit":"lb","metric":{"value":1.234,"unit":"kg"},"grpid":6002,"raw":{"value":1234,"exponent":-3}}
+  }},
+  "pulse_wave_velocity":{"type":91,"value":23.62,"unit":"ft/s","metric":{"value":7.2,"unit":"m/s"},"grpid":6002,"raw":{"value":7200,"exponent":-3}}
+}}],"count":1,"more":false,"offset":null,"timezone":"Europe/Paris","updatetime":"2025-12-01T08:01:00Z","window":{"end":"2025-12-02T23:59:59Z","start":"2025-11-02T23:59:59Z"},"units":"imperial"}
+```
+
+(Illustrative, same fake, same trimming as above.)
+
+```sh
+wcli goals --units imperial
+```
+
+```json
+{"goals":{"sleep_seconds":28800,"steps":10000,"weight":{"metric":{"value":70.5,"unit":"kg"},"raw":{"value":70500,"exponent":-3},"unit":"lb","value":155.43}}}
+```
 
 ## Activity, sleep and heart
 
@@ -513,7 +690,7 @@ was built from.
   and `YYYY-MM-DD` on others (`startdateymd`, `enddateymd`); the CLI converts.
   A plain date is local midnight, or 23:59:59 for an end date, so
   `--startdate 2026-11-30 --enddate 2026-11-30` is that whole day.
-- **Default windows.** `measures`, `weight`, `body`, `bp`: the last 30 days.
+- **Default windows.** `measures`, `weight`, `body`, `bp`, `weighins`: the last 30 days.
   `measure getactivity`, `measure getworkouts`, `sleep getsummary`: the last 7
   days. `sleep get`: the last 24 hours, or 24 hours from `--startdate`.
   `measure getmeas`, `heart list` and `measure getintradayactivity` send no
@@ -552,9 +729,9 @@ wcli bp --all
 ```
 
 ```json
-{"time":"2026-11-30T12:00:00+01:00","type":10,"key":"systolic_bp","value":118,"unit":"mmHg","grpid":1004,"deviceid":"f0e1d2c3b4a5968778695a4b3c2d1e0f","category":1,"attrib":0,"model":"BPM Connect","raw":{"value":118,"exponent":0}}
-{"time":"2026-11-30T12:00:00+01:00","type":9,"key":"diastolic_bp","value":76,"unit":"mmHg","grpid":1004,"deviceid":"f0e1d2c3b4a5968778695a4b3c2d1e0f","category":1,"attrib":0,"model":"BPM Connect","raw":{"value":76,"exponent":0}}
-{"time":"2026-11-30T12:00:00+01:00","type":11,"key":"heart_pulse","value":61,"unit":"bpm","grpid":1004,"deviceid":"f0e1d2c3b4a5968778695a4b3c2d1e0f","category":1,"attrib":0,"model":"BPM Connect","raw":{"value":61,"exponent":0}}
+{"time":"2026-11-30T12:00:00+01:00","type":10,"key":"systolic_bp","value":118,"unit":"mmHg","grpid":1004,"deviceid":"f0e1d2c3b4a5968778695a4b3c2d1e0f","category":1,"attrib":0,"attrib_name":"device","ambiguous":false,"model":"BPM Connect","raw":{"value":118,"exponent":0}}
+{"time":"2026-11-30T12:00:00+01:00","type":9,"key":"diastolic_bp","value":76,"unit":"mmHg","grpid":1004,"deviceid":"f0e1d2c3b4a5968778695a4b3c2d1e0f","category":1,"attrib":0,"attrib_name":"device","ambiguous":false,"model":"BPM Connect","raw":{"value":76,"exponent":0}}
+{"time":"2026-11-30T12:00:00+01:00","type":11,"key":"heart_pulse","value":61,"unit":"bpm","grpid":1004,"deviceid":"f0e1d2c3b4a5968778695a4b3c2d1e0f","category":1,"attrib":0,"attrib_name":"device","ambiguous":false,"model":"BPM Connect","raw":{"value":61,"exponent":0}}
 {"command":"bp","count":3,"ok":true,"requests":2,"type":"summary"}
 ```
 
@@ -732,10 +909,10 @@ it:
 
 | Flags | Tools | What is added |
 |-------|-------|---------------|
-| (none) | 25 | the 7 decoded tools, `withings_auth_status`, `withings_version` and the 16 public read-only endpoints |
-| `--allow-write` | 29 | the 4 public mutating endpoints (`notify subscribe/update/revoke`, `oauth2 revoke`) |
-| `--partner` | 40 | the 15 partner read-only endpoints |
-| `--allow-write --partner` | 66 | also the 22 partner mutating endpoints |
+| (none) | 26 | the 8 decoded tools, `withings_auth_status`, `withings_version` and the 16 public read-only endpoints |
+| `--allow-write` | 30 | the 4 public mutating endpoints (`notify subscribe/update/revoke`, `oauth2 revoke`) |
+| `--partner` | 41 | the 15 partner read-only endpoints |
+| `--allow-write --partner` | 67 | also the 22 partner mutating endpoints |
 
 Tokens never reach the model: the six endpoints whose response contains
 tokens, a client secret or an authorization code (`oauth2 requesttoken`,

@@ -23,7 +23,7 @@ type Curated struct {
 	Streamable bool
 
 	run    func(ctx context.Context, c *Client, form url.Values, o BuildOpts) (any, error)
-	stream func(ctx context.Context, c *Client, form url.Values, o BuildOpts, emit func(any) error) (int, error)
+	stream func(ctx context.Context, c *Client, form url.Values, o BuildOpts, emit func(any) error) (int, []Warning, error)
 }
 
 func (cu *Curated) ToolName() string { return "withings_" + cu.Name }
@@ -37,16 +37,21 @@ func (cu *Curated) Run(ctx context.Context, c *Client, in map[string]string, o B
 }
 
 func (cu *Curated) Stream(ctx context.Context, c *Client, in map[string]string, o BuildOpts, emit func(any) error) (int, error) {
+	requests, _, err := cu.StreamWithWarnings(ctx, c, in, o, emit)
+	return requests, err
+}
+
+func (cu *Curated) StreamWithWarnings(ctx context.Context, c *Client, in map[string]string, o BuildOpts, emit func(any) error) (int, []Warning, error) {
 	form, err := NormalizeParams(cu.Params, in, o)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	return cu.stream(ctx, c, form, o, emit)
 }
 
 const defaultMeasureWindow = 30 * 24 * time.Hour
 
-func measureParams(withTypes bool) []Param {
+func measureParams(typesDefault, latest string) []Param {
 	ps := []Param{
 		{Name: "start", Type: "integer", Format: FormatEpoch,
 			Description: "Start of the window: YYYY-MM-DD, RFC 3339 or unix seconds. Default: 30 days before end."},
@@ -59,51 +64,175 @@ func measureParams(withTypes bool) []Param {
 			Description: "real = measurements (default), goals = the user's objectives."},
 		{Name: "offset", Type: "integer",
 			Description: "Resume from the offset a previous page returned when more was true."},
-		{Name: "latest", Type: "boolean",
-			Description: "Return only the newest measure of each type within the window (follows every page itself)."},
+		{Name: "latest", Type: "boolean", Description: latest},
+		unitsParam,
 	}
-	if withTypes {
+	if typesDefault != "" {
 		ps = append([]Param{{Name: "types", Type: "string", Format: "comma-separated measure types",
-			Description: "Measure types by key or numeric id, e.g. weight,fat_ratio,76. Default: all types. Keys: " +
+			Description: "Measure types by key or numeric id, e.g. weight,fat_ratio,76. Default: " + typesDefault + ". Keys: " +
 				strings.Join(MeasureTypeKeys(), ", ") + "."}}, ps...)
 	}
 	return ps
 }
 
+const latestMeasureDoc = "Return only the newest measure of each type within the window (follows every page itself)."
+
 const measuresLong = "Reads `measure getmeas` and flattens it to one record per measure:\n" +
 	"{time (RFC 3339), type (id), key (e.g. \"weight\"), value (raw value x 10^exponent, already applied),\n" +
-	"unit, grpid, deviceid, category, attrib, model, position?, position_name? (e.g. \"left_arm\" for a body segment), meaning?, raw:{value,exponent}}.\n" +
-	"One call returns one page: {measures:[...], count, more, offset, timezone, updatetime, window}.\n" +
+	"unit, grpid, deviceid, category, attrib, attrib_name? (device, device_ambiguous, manual, manual_at_creation, bpm_auto, confirmed, guided_conditions),\n" +
+	"ambiguous (true when the device could not tell which user it measured), model, position?, position_name? (e.g. \"left_arm\" for a body segment;\n" +
+	"absent for a position code without a known name, the number is always kept), meaning?, metric?:{value,unit}, feet_inches?, raw:{value,exponent}}.\n" +
+	"One call returns one page: {measures:[...], count, more, offset, timezone, updatetime, window, units, warnings?}.\n" +
+	"warnings is present when the page holds an ambiguous group; it lists the grpids and says how to confirm or reject them.\n" +
+	"units=imperial converts kg to lb, m to in, °C to °F and m/s to ft/s (rounded to 2 decimals) and keeps the metric value in metric.\n" +
 	"The default window is the last 30 days; pass start/end or last_update to change it."
+
+const weighinsLong = "Reads `measure getmeas` and returns one record per weigh-in instead of one per value:\n" +
+	"{time (RFC 3339), deviceid, model, category, attrib, attrib_name?, ambiguous, grpids:[...], readings:{<key>:...}, duplicates?:[...]}.\n" +
+	"A reading is {type, value, unit, meaning?, metric?, feet_inches?, grpid, raw:{value,exponent}}; a per-segment reading\n" +
+	"(fat_free_mass_segments, fat_mass_segments, muscle_mass_segments) is {type, unit, segments:{<limb>:{position, position_name?, value, ...}}}\n" +
+	"keyed by limb (right_arm, left_arm, right_leg, left_leg, torso) or position_<code> for a code without a known name.\n" +
+	"An unknown measure type is kept as type_<id>. A second value for a reading the weigh-in already has is kept in duplicates.\n" +
+	"Measure groups are one weigh-in when they share device, second, category and attribution. A group without a device (manual entry)\n" +
+	"and an ambiguous group (attrib 1) are never merged with another group: each is its own weigh-in.\n" +
+	"One call returns one page: {weighins:[...], count, more, offset, timezone, updatetime, window, units, warnings?}; when more is true\n" +
+	"the last weigh-in of the page can continue on the next one. latest returns the single newest weigh-in of the window, whole.\n" +
+	"warnings is present when a weigh-in is ambiguous; it lists the grpids and says how to confirm or reject them.\n" +
+	"units=imperial converts kg to lb, m to in, °C to °F and m/s to ft/s (rounded to 2 decimals) and keeps the metric value in metric.\n" +
+	"The default window is the last 30 days; pass start/end or last_update to change it."
+
+func typeKeys(types []int) string {
+	keys := make([]string, len(types))
+	for i, id := range types {
+		keys[i] = MeasureTypeByID(id).Key
+	}
+	return strings.Join(keys, ", ")
+}
+
+func conflictsWithStream(form url.Values, o BuildOpts) error {
+	if form.Get("latest") == "true" {
+		return usageErr("conflicting_params", "drop one of them",
+			"%s already follows every page; it cannot be combined with --all", o.label("latest"))
+	}
+	return nil
+}
+
+func weighinsCommand() Curated {
+	cu := Curated{
+		Name: "weighins", Short: "Scale weigh-ins, one record per step on the scale with every reading it produced, decoded.",
+		Long:     weighinsLong + "\nTypes requested by default: " + typeKeys(BodyTypes) + ".",
+		Endpoint: "measure getmeas", Scopes: []string{"user.metrics"},
+		Params: measureParams("the body composition set",
+			"Return only the newest weigh-in within the window, complete (follows every page itself)."),
+		Streamable: true,
+	}
+	cu.run = func(ctx context.Context, c *Client, form url.Values, o BuildOpts) (any, error) {
+		return runWeighins(ctx, c, form, o)
+	}
+	cu.stream = func(ctx context.Context, c *Client, form url.Values, o BuildOpts, emit func(any) error) (int, []Warning, error) {
+		ep := MustFind("measure", "getmeas")
+		params, _, err := measuresRequest(form, o, BodyTypes)
+		if err != nil {
+			return 0, nil, err
+		}
+		if err := conflictsWithStream(form, o); err != nil {
+			return 0, nil, err
+		}
+		var (
+			held  []Measure
+			noted ambiguity
+		)
+		pages, err := walkMeasures(ctx, c, ep, params, unitsOf(form.Get("units")), func(head measuresHead, ms []Measure) error {
+			ms = append(held, ms...)
+			held = nil
+			if head.more {
+				ms, held = splitTrailingSecond(ms)
+			}
+			noted.note(ms)
+			for _, w := range groupWeighins(ms) {
+				if err := emit(w); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		return pages, noted.warnings(o), err
+	}
+	return cu
+}
+
+func runWeighins(ctx context.Context, c *Client, form url.Values, o BuildOpts) (any, error) {
+	ep := MustFind("measure", "getmeas")
+	params, window, err := measuresRequest(form, o, BodyTypes)
+	if err != nil {
+		return nil, err
+	}
+	units := unitsOf(form.Get("units"))
+	page := &WeighinsPage{Window: window, Units: units}
+	var noted ambiguity
+	finish := func(ws []Weighin) (any, error) {
+		page.Weighins = ws
+		page.Count = len(ws)
+		for _, w := range ws {
+			if w.Ambiguous {
+				noted.note([]Measure{{GrpID: w.GrpIDs[0], Ambiguous: true}})
+			}
+		}
+		page.Warnings = noted.warnings(o)
+		return page, nil
+	}
+
+	if form.Get("latest") == "true" {
+		var all []Measure
+		if _, err := walkMeasures(ctx, c, ep, params, units, func(head measuresHead, ms []Measure) error {
+			page.Timezone, page.UpdateTime = head.Timezone, head.updateTime()
+			all = append(all, ms...)
+			return nil
+		}); err != nil {
+			return nil, err
+		}
+		return finish(newestWeighin(groupWeighins(all)))
+	}
+
+	head, ms, err := measuresPage(ctx, c, ep, params, units)
+	if err != nil {
+		return nil, err
+	}
+	page.Timezone, page.UpdateTime = head.Timezone, head.updateTime()
+	page.More = head.more
+	if n, err := strconv.ParseInt(head.offset, 10, 64); err == nil {
+		page.Offset = n
+	}
+	return finish(groupWeighins(ms))
+}
 
 func measuresCommand(name, short string, types []int) Curated {
 	long := measuresLong
+	typesDefault := "all types"
 	if types != nil {
-		keys := make([]string, len(types))
-		for i, id := range types {
-			keys[i] = MeasureTypeByID(id).Key
-		}
-		long += "\nTypes returned: " + strings.Join(keys, ", ") + "."
+		long += "\nTypes returned: " + typeKeys(types) + "."
+		typesDefault = ""
 	}
 	cu := Curated{
 		Name: name, Short: short, Long: long,
 		Endpoint: "measure getmeas", Scopes: []string{"user.metrics"},
-		Params: measureParams(types == nil), Streamable: true,
+		Params: measureParams(typesDefault, latestMeasureDoc), Streamable: true,
 	}
 	cu.run = func(ctx context.Context, c *Client, form url.Values, o BuildOpts) (any, error) {
 		return runMeasures(ctx, c, form, o, types)
 	}
-	cu.stream = func(ctx context.Context, c *Client, form url.Values, o BuildOpts, emit func(any) error) (int, error) {
+	cu.stream = func(ctx context.Context, c *Client, form url.Values, o BuildOpts, emit func(any) error) (int, []Warning, error) {
 		ep := MustFind("measure", "getmeas")
 		params, _, err := measuresRequest(form, o, types)
 		if err != nil {
-			return 0, err
+			return 0, nil, err
 		}
-		if form.Get("latest") == "true" {
-			return 0, usageErr("conflicting_params", "drop one of them",
-				"%s already follows every page; it cannot be combined with --all", o.label("latest"))
+		if err := conflictsWithStream(form, o); err != nil {
+			return 0, nil, err
 		}
-		return walkMeasures(ctx, c, ep, params, func(_ measuresHead, ms []Measure) error {
+		var noted ambiguity
+		pages, err := walkMeasures(ctx, c, ep, params, unitsOf(form.Get("units")), func(_ measuresHead, ms []Measure) error {
+			noted.note(ms)
 			for _, m := range ms {
 				if err := emit(m); err != nil {
 					return err
@@ -111,6 +240,7 @@ func measuresCommand(name, short string, types []int) Curated {
 			}
 			return nil
 		})
+		return pages, noted.warnings(o), err
 	}
 	return cu
 }
@@ -123,6 +253,16 @@ type MeasuresPage struct {
 	Timezone   string            `json:"timezone,omitempty"`
 	UpdateTime string            `json:"updatetime,omitempty"`
 	Window     map[string]string `json:"window"`
+	Units      string            `json:"units"`
+	Warnings   []Warning         `json:"warnings,omitempty"`
+}
+
+func (p *MeasuresPage) finish(o BuildOpts) *MeasuresPage {
+	var noted ambiguity
+	noted.note(p.Measures)
+	p.Count = len(p.Measures)
+	p.Warnings = noted.warnings(o)
+	return p
 }
 
 func measuresRequest(form url.Values, o BuildOpts, fixedTypes []int) (url.Values, map[string]string, error) {
@@ -192,11 +332,12 @@ func runMeasures(ctx context.Context, c *Client, form url.Values, o BuildOpts, f
 	if err != nil {
 		return nil, err
 	}
-	page := &MeasuresPage{Measures: []Measure{}, Window: window}
+	units := unitsOf(form.Get("units"))
+	page := &MeasuresPage{Measures: []Measure{}, Window: window, Units: units}
 
 	if form.Get("latest") == "true" {
 		var all []Measure
-		if _, err := walkMeasures(ctx, c, ep, params, func(head measuresHead, ms []Measure) error {
+		if _, err := walkMeasures(ctx, c, ep, params, units, func(head measuresHead, ms []Measure) error {
 			page.setHead(head)
 			all = append(all, ms...)
 			return nil
@@ -204,22 +345,20 @@ func runMeasures(ctx context.Context, c *Client, form url.Values, o BuildOpts, f
 			return nil, err
 		}
 		page.Measures = append(page.Measures, latestPerType(all)...)
-		page.Count = len(page.Measures)
-		return page, nil
+		return page.finish(o), nil
 	}
 
-	head, ms, err := measuresPage(ctx, c, ep, params)
+	head, ms, err := measuresPage(ctx, c, ep, params, units)
 	if err != nil {
 		return nil, err
 	}
 	page.setHead(head)
 	page.Measures = append(page.Measures, ms...)
-	page.Count = len(page.Measures)
 	page.More = head.more
 	if n, err := strconv.ParseInt(head.offset, 10, 64); err == nil {
 		page.Offset = n
 	}
-	return page, nil
+	return page.finish(o), nil
 }
 
 type measuresHead struct {
@@ -229,14 +368,18 @@ type measuresHead struct {
 	offset     string
 }
 
-func (p *MeasuresPage) setHead(h measuresHead) {
-	p.Timezone = h.Timezone
-	if h.UpdateTime > 0 {
-		p.UpdateTime = time.Unix(h.UpdateTime, 0).UTC().Format(time.RFC3339)
+func (h measuresHead) updateTime() string {
+	if h.UpdateTime <= 0 {
+		return ""
 	}
+	return time.Unix(h.UpdateTime, 0).UTC().Format(time.RFC3339)
 }
 
-func measuresPage(ctx context.Context, c *Client, ep *Endpoint, params url.Values) (measuresHead, []Measure, error) {
+func (p *MeasuresPage) setHead(h measuresHead) {
+	p.Timezone, p.UpdateTime = h.Timezone, h.updateTime()
+}
+
+func measuresPage(ctx context.Context, c *Client, ep *Endpoint, params url.Values, units string) (measuresHead, []Measure, error) {
 	var head measuresHead
 	body, err := c.Call(ctx, ep, params)
 	if err != nil {
@@ -254,17 +397,20 @@ func measuresPage(ctx context.Context, c *Client, ep *Endpoint, params url.Value
 		if err != nil {
 			return head, nil, err
 		}
+		for i := range ms {
+			convertMeasure(&ms[i], units)
+		}
 		out = append(out, ms...)
 	}
 	return head, out, nil
 }
 
-func walkMeasures(ctx context.Context, c *Client, ep *Endpoint, params url.Values, fn func(measuresHead, []Measure) error) (int, error) {
+func walkMeasures(ctx context.Context, c *Client, ep *Endpoint, params url.Values, units string, fn func(measuresHead, []Measure) error) (int, error) {
 	pages := 0
 	seen := map[string]bool{params.Get("offset"): true}
 	for {
 		pages++
-		head, ms, err := measuresPage(ctx, c, ep, params)
+		head, ms, err := measuresPage(ctx, c, ep, params, units)
 		if err != nil {
 			return pages, err
 		}
@@ -321,7 +467,7 @@ func runDevices(ctx context.Context, c *Client, _ url.Values, _ BuildOpts) (any,
 	return map[string]any{"devices": out.Devices, "count": len(out.Devices)}, nil
 }
 
-func runGoals(ctx context.Context, c *Client, _ url.Values, _ BuildOpts) (any, error) {
+func runGoals(ctx context.Context, c *Client, form url.Values, _ BuildOpts) (any, error) {
 	body, err := c.Call(ctx, MustFind("user", "getgoals"), url.Values{})
 	if err != nil {
 		return nil, err
@@ -341,10 +487,16 @@ func runGoals(ctx context.Context, c *Client, _ url.Values, _ BuildOpts) (any, e
 	}
 	goals := map[string]any{"steps": out.Goals.Steps, "sleep_seconds": out.Goals.Sleep, "weight": nil}
 	if w := out.Goals.Weight; w != nil {
-		goals["weight"] = map[string]any{
-			"value": Decimal(w.Value, w.Unit), "unit": "kg",
+		target := Measure{Value: Decimal(w.Value, w.Unit), Unit: "kg"}
+		convertMeasure(&target, unitsOf(form.Get("units")))
+		weight := map[string]any{
+			"value": target.Value, "unit": target.Unit,
 			"raw": RawMeasure{Value: w.Value, Exponent: w.Unit},
 		}
+		if target.Metric != nil {
+			weight["metric"] = target.Metric
+		}
+		goals["weight"] = weight
 	}
 	return map[string]any{"goals": goals}, nil
 }
@@ -370,6 +522,7 @@ var CuratedCommands = []Curated{
 	measuresCommand("weight", "Weight history, decoded to kilograms.", WeightTypes),
 	measuresCommand("body", "Body composition from the scale (weight, fat, muscle, bone, water, ...), decoded.", BodyTypes),
 	measuresCommand("bp", "Blood pressure (systolic, diastolic) and pulse, decoded.", BPTypes),
+	weighinsCommand(),
 	{
 		Name: "devices", Short: "The user's devices (model, type, battery, last sync).",
 		Long:     "Reads `user getdevice` and prints {devices:[...], count}; each device gains last_session_time (RFC 3339).",
@@ -377,8 +530,9 @@ var CuratedCommands = []Curated{
 	},
 	{
 		Name: "goals", Short: "The user's goals: daily steps, sleep duration, target weight (decoded to kg).",
-		Long:     "Reads `user getgoals` and prints {goals:{steps, sleep_seconds, weight:{value, unit, raw}}}.",
-		Endpoint: "user getgoals", Scopes: []string{"user.metrics", "user.info"}, run: runGoals,
+		Long: "Reads `user getgoals` and prints {goals:{steps, sleep_seconds, weight:{value, unit, metric?, raw}}}.\n" +
+			"units=imperial gives the target weight in lb (2 decimals) and keeps the kg value in metric.",
+		Endpoint: "user getgoals", Scopes: []string{"user.metrics", "user.info"}, Params: []Param{unitsParam}, run: runGoals,
 	},
 	{
 		Name: "whoami", Short: "Who the stored credentials belong to (user id, scopes, demo flag). No network call.",

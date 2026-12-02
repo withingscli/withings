@@ -250,7 +250,7 @@ func TestSchemaManifest(t *testing.T) {
 		t.Errorf("user get: one_of=%v audience=%s", c.OneOf, c.Audience)
 	}
 
-	for _, name := range []string{"measures", "weight", "body", "bp", "devices", "goals", "whoami"} {
+	for _, name := range []string{"measures", "weight", "body", "bp", "weighins", "devices", "goals", "whoami"} {
 		c := schemaFind(s.Commands, name)
 		if c == nil || c.Mutating || c.Audience != "public" {
 			t.Errorf("curated %s = %+v", name, c)
@@ -542,7 +542,7 @@ func TestCuratedCommandsAgainstFake(t *testing.T) {
 	if env != nil {
 		t.Fatal(env)
 	}
-	if !strings.Contains(out, `{"time":"2025-12-01T08:00:00Z","type":1,"key":"weight","value":72.345,"unit":"kg","grpid":5,"deviceid":"d1","category":1,"attrib":0,"raw":{"value":72345,"exponent":-3}}`) ||
+	if !strings.Contains(out, `{"time":"2025-12-01T08:00:00Z","type":1,"key":"weight","value":72.345,"unit":"kg","grpid":5,"deviceid":"d1","category":1,"attrib":0,"attrib_name":"device","ambiguous":false,"raw":{"value":72345,"exponent":-3}}`) ||
 		!strings.Contains(out, `"key":"fat_ratio","value":21.5,"unit":"%"`) || !strings.Contains(out, `"count":2,"more":false`) {
 		t.Errorf("body = %s", out)
 	}
@@ -611,5 +611,84 @@ func TestConfigFlagExportsConfigDir(t *testing.T) {
 	}
 	if got := cliauth.ConfigDir(); got != dir {
 		t.Errorf("ConfigDir() = %q, want %q", got, dir)
+	}
+}
+
+const ambiguousWeighInBody = `{"status":0,"body":{"more":0,"offset":0,"measuregrps":[` +
+	`{"grpid":7,"attrib":1,"date":1764576000,"category":1,"deviceid":"a","measures":[{"value":72345,"type":1,"unit":-3}]},` +
+	`{"grpid":8,"attrib":0,"date":1764489600,"category":1,"deviceid":"a","measures":[{"value":72000,"type":1,"unit":-3}]}]}}`
+
+func TestWeighinsCommandWarnsWithTheExactConfirmCommand(t *testing.T) {
+	isolate(t)
+	t.Setenv(cliauth.EnvToken, "tok")
+	startFake(t, func(string, url.Values) string { return ambiguousWeighInBody })
+	out, env, _ := run(t, "weighins", "--units", "imperial")
+	if env != nil {
+		t.Fatal(env)
+	}
+	var page struct {
+		Weighins []struct {
+			Ambiguous bool
+			Readings  map[string]struct {
+				Value float64
+				Unit  string
+			}
+		}
+		Units    string
+		Warnings []struct {
+			Code, Resolve string
+			GrpIDs        []int `json:"grpids"`
+		}
+	}
+	if err := json.Unmarshal([]byte(out), &page); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	if len(page.Weighins) != 2 || !page.Weighins[0].Ambiguous || page.Weighins[0].Readings["weight"].Value != 159.49 ||
+		page.Weighins[0].Readings["weight"].Unit != "lb" || page.Units != "imperial" {
+		t.Errorf("page = %s", out)
+	}
+	if len(page.Warnings) != 1 || page.Warnings[0].Code != "ambiguous_attribution" || fmt.Sprint(page.Warnings[0].GrpIDs) != "[7]" ||
+		!strings.Contains(page.Warnings[0].Resolve, "wcli measure confirmuser --grpid 7 --is-confirmed=true") ||
+		!strings.Contains(page.Warnings[0].Resolve, "--is-confirmed=false") {
+		t.Errorf("warnings = %+v", page.Warnings)
+	}
+	root := newRootCmd()
+	confirm := findCommand(root, []string{"measure", "confirmuser"})
+	if confirm == nil || confirm.Flags().Lookup("grpid") == nil || confirm.Flags().Lookup("is-confirmed") == nil {
+		t.Error("the command the warning names must exist with those flags")
+	}
+}
+
+func TestWeighinsAllStreamsWeighInsAndRepeatsTheWarningInTheSummary(t *testing.T) {
+	isolate(t)
+	t.Setenv(cliauth.EnvToken, "tok")
+	startFake(t, func(string, url.Values) string { return ambiguousWeighInBody })
+	out, env, _ := run(t, "weighins", "--all")
+	if env != nil {
+		t.Fatal(env)
+	}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) != 3 || !strings.Contains(lines[0], `"grpids":[7]`) || !strings.Contains(lines[1], `"grpids":[8]`) {
+		t.Fatalf("stdout = %s", out)
+	}
+	if !strings.Contains(lines[2], `"type":"summary"`) || !strings.Contains(lines[2], `"count":2`) ||
+		!strings.Contains(lines[2], `"ambiguous_attribution"`) || !strings.Contains(lines[2], "wcli measure confirmuser --grpid 7") {
+		t.Errorf("summary = %s", lines[2])
+	}
+	out, _, _ = run(t, "weight", "--all")
+	if lines := strings.Split(strings.TrimSpace(out), "\n"); !strings.Contains(lines[len(lines)-1], "wcli measure confirmuser --grpid 7") {
+		t.Errorf("weight --all summary = %s", lines[len(lines)-1])
+	}
+}
+
+func TestGoalsCommandTakesUnits(t *testing.T) {
+	isolate(t)
+	t.Setenv(cliauth.EnvToken, "tok")
+	startFake(t, func(string, url.Values) string {
+		return `{"status":0,"body":{"goals":{"steps":10000,"sleep":28800,"weight":{"value":70500,"unit":-3}}}}`
+	})
+	out, env, _ := run(t, "goals", "--units", "imperial")
+	if env != nil || !strings.Contains(out, `"unit":"lb","value":155.43`) || !strings.Contains(out, `"metric":{"value":70.5,"unit":"kg"}`) {
+		t.Errorf("goals = %s (%v)", out, env)
 	}
 }

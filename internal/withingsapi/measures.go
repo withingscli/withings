@@ -78,6 +78,13 @@ var positionNames = map[int]string{
 	13: "left_hand", 14: "right_hand",
 }
 
+const attribAmbiguous = 1
+
+var attribNames = map[int]string{
+	0: "device", 1: "device_ambiguous", 2: "manual", 4: "manual_at_creation",
+	5: "bpm_auto", 7: "confirmed", 8: "device", 15: "guided_conditions",
+}
+
 var afibMeanings = map[int64]string{
 	0: "Negative", 1: "Positive", 2: "Inconclusive", 3: "No signal", 4: "Other", 5: "Noise",
 	6: "Low Heart Rate", 7: "High Heart Rate", 8: "Inconclusive US", 9: "Negative normal HR",
@@ -125,20 +132,24 @@ type RawMeasure struct {
 }
 
 type Measure struct {
-	Time         string      `json:"time"`
-	Type         int         `json:"type"`
-	Key          string      `json:"key"`
-	Value        json.Number `json:"value"`
-	Unit         string      `json:"unit"`
-	Meaning      string      `json:"meaning,omitempty"`
-	GrpID        json.Number `json:"grpid"`
-	DeviceID     any         `json:"deviceid"`
-	Category     int         `json:"category"`
-	Attrib       *int        `json:"attrib,omitempty"`
-	Model        any         `json:"model,omitempty"`
-	Position     *int        `json:"position,omitempty"`
-	PositionName string      `json:"position_name,omitempty"`
-	Raw          RawMeasure  `json:"raw"`
+	Time         string       `json:"time"`
+	Type         int          `json:"type"`
+	Key          string       `json:"key"`
+	Value        json.Number  `json:"value"`
+	Unit         string       `json:"unit"`
+	Meaning      string       `json:"meaning,omitempty"`
+	GrpID        json.Number  `json:"grpid"`
+	DeviceID     any          `json:"deviceid"`
+	Category     int          `json:"category"`
+	Attrib       *int         `json:"attrib,omitempty"`
+	AttribName   string       `json:"attrib_name,omitempty"`
+	Ambiguous    bool         `json:"ambiguous"`
+	Model        any          `json:"model,omitempty"`
+	Position     *int         `json:"position,omitempty"`
+	PositionName string       `json:"position_name,omitempty"`
+	Metric       *MetricValue `json:"metric,omitempty"`
+	FeetInches   *FeetInches  `json:"feet_inches,omitempty"`
+	Raw          RawMeasure   `json:"raw"`
 
 	date int64
 }
@@ -240,6 +251,10 @@ func flattenGroup(raw json.RawMessage, fallbackTZ string) ([]Measure, error) {
 			Position: m.Position,
 			Raw:      RawMeasure{Value: m.Value, Exponent: m.Unit},
 			date:     g.Date,
+		}
+		if g.Attrib != nil {
+			rec.AttribName = attribNames[*g.Attrib]
+			rec.Ambiguous = *g.Attrib == attribAmbiguous
 		}
 		if m.Position != nil {
 			rec.PositionName = positionNames[*m.Position]

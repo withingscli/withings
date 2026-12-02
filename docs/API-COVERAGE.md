@@ -8,7 +8,8 @@ curated registry built from it is `internal/withingsapi/data/endpoints.json`.
 [API-ENDPOINTS.md](API-ENDPOINTS.md) is the full reference with sources.
 
 The tables in this file were generated from `wcli schema` and an MCP
-`tools/list` call against the binary (`0.2.0`), not typed by hand.
+`tools/list` call against the binary (built from the tree after `0.2.1`), not
+typed by hand.
 
 ## Summary
 
@@ -136,7 +137,7 @@ deliberately never MCP tools (the "No MCP tool" column).
 
 ## Decoded commands
 
-Seven commands sit on top of the endpoints and decode their results. They are
+Eight commands sit on top of the endpoints and decode their results. They are
 not vendor operations; they are listed here so the mapping is complete.
 
 | CLI command | MCP tool | Reads | Scopes | What it adds |
@@ -146,6 +147,7 @@ not vendor operations; they are listed here so the mapping is complete.
 | `wcli devices` | `withings_devices` | `user getdevice` | user.info | The user's devices (model, type, battery, last sync). |
 | `wcli goals` | `withings_goals` | `user getgoals` | user.metrics, user.info | The user's goals: daily steps, sleep duration, target weight (decoded to kg). |
 | `wcli measures` | `withings_measures` | `measure getmeas` | user.metrics | Measures decoded to one record per value (weight, body composition, blood pressure, ...). |
+| `wcli weighins` | `withings_weighins` | `measure getmeas` | user.metrics | Scale weigh-ins, one record per step on the scale with every reading it produced, decoded. |
 | `wcli weight` | `withings_weight` | `measure getmeas` | user.metrics | Weight history, decoded to kilograms. |
 | `wcli whoami` | `withings_whoami` | stored credentials only | - | Who the stored credentials belong to (user id, scopes, demo flag). No network call. |
 

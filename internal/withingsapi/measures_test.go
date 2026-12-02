@@ -86,7 +86,7 @@ func TestMeasuresCommandDecodes(t *testing.T) {
 	}
 	first, _ := json.Marshal(doc.(*MeasuresPage).Measures[0])
 	want := `{"time":"2025-12-01T09:00:00+01:00","type":1,"key":"weight","value":72.345,"unit":"kg",` +
-		`"grpid":9007199254740993,"deviceid":"dev-1","category":1,"attrib":0,"model":"Body+","raw":{"value":72345,"exponent":-3}}`
+		`"grpid":9007199254740993,"deviceid":"dev-1","category":1,"attrib":0,"attrib_name":"device","ambiguous":false,"model":"Body+","raw":{"value":72345,"exponent":-3}}`
 	if string(first) != want {
 		t.Errorf("first record =\n%s\nwant\n%s", first, want)
 	}

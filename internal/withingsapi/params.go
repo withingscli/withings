@@ -17,6 +17,18 @@ type BuildOpts struct {
 	AllowWideWindow bool
 	Label           func(name string) string
 	WideWindowHint  string
+	Invoke          func(ep *Endpoint, args [][2]string) string
+}
+
+func (o BuildOpts) invoke(ep *Endpoint, args ...[2]string) string {
+	if o.Invoke != nil {
+		return o.Invoke(ep, args)
+	}
+	pairs := make([]string, len(args))
+	for i, a := range args {
+		pairs[i] = a[0] + "=" + a[1]
+	}
+	return "the " + ep.ToolName() + " tool with " + strings.Join(pairs, ", ")
 }
 
 func (o BuildOpts) label(name string) string {

@@ -1,0 +1,5178 @@
+[
+  {
+    "device": "Body",
+    "family": "scales",
+    "model_ids": [
+      7
+    ],
+    "model_names": [
+      "Body"
+    ],
+    "aliases": [
+      "WBS06"
+    ],
+    "readings": [
+      {
+        "name": "Weight",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 1
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      }
+    ]
+  },
+  {
+    "device": "Body Pro",
+    "family": "scales",
+    "model_ids": [
+      9
+    ],
+    "model_names": [
+      "Body Pro"
+    ],
+    "aliases": [],
+    "readings": [
+      {
+        "name": "Weight",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 1
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      }
+    ]
+  },
+  {
+    "device": "Body+",
+    "family": "scales",
+    "model_ids": [
+      5
+    ],
+    "model_names": [
+      "Body+"
+    ],
+    "aliases": [
+      "Body +",
+      "WBS05"
+    ],
+    "notes": "Not a column of the rendered table; present in the page data (availableOn). The getworkouts model table also lists 13 = Body+.",
+    "readings": [
+      {
+        "name": "Weight",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 1
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Fat Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 8
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Fat Free Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 5
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Muscle Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 76
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Bone Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 88
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Water Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 77
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      }
+    ]
+  },
+  {
+    "device": "Body Cardio",
+    "family": "scales",
+    "model_ids": [
+      6
+    ],
+    "model_names": [
+      "Body Cardio"
+    ],
+    "aliases": [
+      "WBS04"
+    ],
+    "notes": "Not a column of the rendered table; present in the page data (availableOn).",
+    "readings": [
+      {
+        "name": "Weight",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 1
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Fat Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 8
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Fat Free Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 5
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Muscle Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 76
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Bone Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 88
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Water Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 77
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Standing Heart Rate",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 11
+        },
+        "unit": "bpm",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Pulse Wave Velocity",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 91
+        },
+        "unit": "m/s",
+        "plan": "advanced_biomarkers",
+        "region": "eu",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Vascular Age",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 155
+        },
+        "unit": "years",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      }
+    ]
+  },
+  {
+    "device": "Body Smart",
+    "family": "scales",
+    "model_ids": [],
+    "model_names": [],
+    "aliases": [
+      "WBS13"
+    ],
+    "notes": "model / model_id not in the OpenAPI model table: UNVERIFIED.",
+    "readings": [
+      {
+        "name": "Weight",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 1
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Fat Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 8
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Fat Free Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 5
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Muscle Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 76
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Bone Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 88
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Water Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 77
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Standing Heart Rate",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 11
+        },
+        "unit": "bpm",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      }
+    ]
+  },
+  {
+    "device": "Body Comp",
+    "family": "scales",
+    "model_ids": [
+      18
+    ],
+    "model_names": [
+      "Body Comp"
+    ],
+    "aliases": [
+      "WBS12"
+    ],
+    "readings": [
+      {
+        "name": "Weight",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 1
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Fat Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 8
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Fat Free Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 5
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Muscle Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 76
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Bone Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 88
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Water Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 77
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Standing Heart Rate",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 11
+        },
+        "unit": "bpm",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Pulse Wave Velocity",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 91
+        },
+        "unit": "m/s",
+        "plan": "advanced_biomarkers",
+        "region": "eu",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Vascular Age",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 155
+        },
+        "unit": "years",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Visceral Fat",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 170
+        },
+        "unit": "index (unitless)",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Basal Metabolic Rate",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 226
+        },
+        "unit": "kcal/day",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Nerve Response Score (NRS)",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 196
+        },
+        "unit": "score",
+        "plan": "advanced_biomarkers",
+        "region": "us",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Nerve Health Score (NHS)",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 167
+        },
+        "unit": "score",
+        "plan": "advanced_biomarkers",
+        "region": "eu",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      }
+    ]
+  },
+  {
+    "device": "Body Pro 2",
+    "family": "scales",
+    "model_ids": [
+      17
+    ],
+    "model_names": [
+      "Body Pro 2"
+    ],
+    "aliases": [
+      "Body Comp Pro"
+    ],
+    "notes": "The Program Member ID guide example returns model \"Body Comp Pro\" with modelid 17; the spec table names 17 \"Body Pro 2\".",
+    "readings": [
+      {
+        "name": "Weight",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 1
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Fat Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 8
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Fat Free Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 5
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Muscle Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 76
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Bone Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 88
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Water Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 77
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Standing Heart Rate",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 11
+        },
+        "unit": "bpm",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Pulse Wave Velocity",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 91
+        },
+        "unit": "m/s",
+        "plan": "advanced_biomarkers",
+        "region": "eu",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Vascular Age",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 155
+        },
+        "unit": "years",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Visceral Fat",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 170
+        },
+        "unit": "index (unitless)",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Basal Metabolic Rate",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 226
+        },
+        "unit": "kcal/day",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Nerve Response Score (NRS)",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 196
+        },
+        "unit": "score",
+        "plan": "advanced_biomarkers",
+        "region": "us",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      }
+    ]
+  },
+  {
+    "device": "Body Scan",
+    "family": "scales",
+    "model_ids": [
+      10
+    ],
+    "model_names": [
+      "Body Scan"
+    ],
+    "aliases": [
+      "WBS08"
+    ],
+    "readings": [
+      {
+        "name": "Weight",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 1
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Fat Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 8
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Fat Free Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 5
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Muscle Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 76
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Bone Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 88
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Water Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 77
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Fat Free Mass Segmental",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 173,
+          "positions": [
+            2,
+            3,
+            10,
+            11,
+            12
+          ]
+        },
+        "unit": "kg",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": true,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Fat Mass Segmental",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 174,
+          "positions": [
+            2,
+            3,
+            10,
+            11,
+            12
+          ]
+        },
+        "unit": "kg",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": true,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Muscle Mass Segmental",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 175,
+          "positions": [
+            2,
+            3,
+            10,
+            11,
+            12
+          ]
+        },
+        "unit": "kg",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": true,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Intracellular Water",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 169
+        },
+        "unit": "kg",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Extracellular Water",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 168
+        },
+        "unit": "kg",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Standing Heart Rate",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 11
+        },
+        "unit": "bpm",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Pulse Wave Velocity",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 91
+        },
+        "unit": "m/s",
+        "plan": "advanced_biomarkers",
+        "region": "eu",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Vascular Age",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 155
+        },
+        "unit": "years",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Visceral Fat",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 170
+        },
+        "unit": "index (unitless)",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Basal Metabolic Rate",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 226
+        },
+        "unit": "kcal/day",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Nerve Response Score (NRS)",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 196
+        },
+        "unit": "score",
+        "plan": "advanced_biomarkers",
+        "region": "us",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Nerve Health Score (NHS)",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 167
+        },
+        "unit": "score",
+        "plan": "advanced_biomarkers",
+        "region": "eu",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Nerve Health Score Left Foot",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 158
+        },
+        "unit": "score",
+        "plan": "unspecified",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data-body-scan",
+        "note": "Listed on the Body Scan guide page only; type 158 is not in the OpenAPI meastype list and not in the per-device table, so plan and region are not stated."
+      },
+      {
+        "name": "Nerve Health Score Right Foot",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 159
+        },
+        "unit": "score",
+        "plan": "unspecified",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data-body-scan",
+        "note": "Listed on the Body Scan guide page only; type 159 is not in the OpenAPI meastype list and not in the per-device table, so plan and region are not stated."
+      },
+      {
+        "name": "Electrochemical Skin Conductance",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 229
+        },
+        "unit": "not stated",
+        "plan": "unspecified",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data-body-scan",
+        "note": "Listed on the Body Scan guide page and in the OpenAPI meastype list; not in the per-device table, so plan and region are not stated."
+      },
+      {
+        "name": "ECG Signal (6-lead)",
+        "source": {
+          "endpoint": "heart list",
+          "endpoint_id": "heartv2-list",
+          "field": "ecg.signalid",
+          "also_endpoints": [
+            "heart get"
+          ]
+        },
+        "unit": "signal id",
+        "plan": "unspecified",
+        "region": "all",
+        "per_segment": false,
+        "verified": false,
+        "source_url": "https://support.withings.com/hc/en-us/articles/48036499803921-Scales-Comparing-Metrics-and-Features",
+        "note": "UNVERIFIED: support pages say Body Scan records a 6-lead ECG with AFib detection, but no developer page says the API exposes it for scales (the per-device table lists ECG only for ScanWatch, BPM Core and BeamO)."
+      }
+    ]
+  },
+  {
+    "device": "Body Scan 2",
+    "family": "scales",
+    "model_ids": [],
+    "model_names": [],
+    "aliases": [
+      "BodyScan 2",
+      "WBS15"
+    ],
+    "notes": "model / model_id not in the OpenAPI model table: UNVERIFIED.",
+    "readings": [
+      {
+        "name": "Weight",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 1
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Fat Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 8
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Fat Free Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 5
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Muscle Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 76
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Bone Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 88
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Water Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 77
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Fat Free Mass Segmental",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 173,
+          "positions": [
+            2,
+            3,
+            10,
+            11,
+            12
+          ]
+        },
+        "unit": "kg",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": true,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Fat Mass Segmental",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 174,
+          "positions": [
+            2,
+            3,
+            10,
+            11,
+            12
+          ]
+        },
+        "unit": "kg",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": true,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Muscle Mass Segmental",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 175,
+          "positions": [
+            2,
+            3,
+            10,
+            11,
+            12
+          ]
+        },
+        "unit": "kg",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": true,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Intracellular Water",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 169
+        },
+        "unit": "kg",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Extracellular Water",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 168
+        },
+        "unit": "kg",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Standing Heart Rate",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 11
+        },
+        "unit": "bpm",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Pulse Wave Velocity",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 91
+        },
+        "unit": "m/s",
+        "plan": "advanced_biomarkers",
+        "region": "eu",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Vascular Age",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 155
+        },
+        "unit": "years",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Visceral Fat",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 170
+        },
+        "unit": "index (unitless)",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Basal Metabolic Rate",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 226
+        },
+        "unit": "kcal/day",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Nerve Response Score (NRS)",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 196
+        },
+        "unit": "score",
+        "plan": "advanced_biomarkers",
+        "region": "us",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Nerve Health Score (NHS)",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 167
+        },
+        "unit": "score",
+        "plan": "advanced_biomarkers",
+        "region": "eu",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "ECG Signal (6-lead)",
+        "source": {
+          "endpoint": "heart list",
+          "endpoint_id": "heartv2-list",
+          "field": "ecg.signalid",
+          "also_endpoints": [
+            "heart get"
+          ]
+        },
+        "unit": "signal id",
+        "plan": "unspecified",
+        "region": "all",
+        "per_segment": false,
+        "verified": false,
+        "source_url": "https://support.withings.com/hc/en-us/articles/48036499803921-Scales-Comparing-Metrics-and-Features",
+        "note": "UNVERIFIED: support pages say BodyScan 2 records a 6-lead ECG, AFib detection and SpO2; the per-device developer table lists none of them for scales."
+      },
+      {
+        "name": "SpO2",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 54
+        },
+        "unit": "%",
+        "plan": "unspecified",
+        "region": "all",
+        "per_segment": false,
+        "verified": false,
+        "source_url": "https://support.withings.com/hc/en-us/articles/48036499803921-Scales-Comparing-Metrics-and-Features",
+        "note": "UNVERIFIED: support pages say BodyScan 2 takes SpO2 readings; the per-device developer table does not list type 54 for any scale."
+      }
+    ]
+  },
+  {
+    "device": "BodyFit",
+    "family": "scales",
+    "model_ids": [],
+    "model_names": [],
+    "aliases": [
+      "Body Fit",
+      "WBS16"
+    ],
+    "notes": "model / model_id not documented anywhere (OpenAPI model table stops at 18 Body Comp): UNVERIFIED. Hardware code WBS16 comes from the support comparison article, not from the API.",
+    "readings": [
+      {
+        "name": "Weight",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 1
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Fat Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 8
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Fat Free Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 5
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Muscle Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 76
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Bone Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 88
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Water Mass",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 77
+        },
+        "unit": "kg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Fat Free Mass Segmental",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 173,
+          "positions": [
+            2,
+            3,
+            10,
+            11,
+            12
+          ]
+        },
+        "unit": "kg",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": true,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/",
+        "note": "Spec position codes for segments: 2 right arm, 3 left arm, 10 left leg, 11 right leg, 12 torso. Marketing says six zones (arms, legs, torso, abdomen); no position code for a sixth zone is documented (UNVERIFIED)."
+      },
+      {
+        "name": "Fat Mass Segmental",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 174,
+          "positions": [
+            2,
+            3,
+            10,
+            11,
+            12
+          ]
+        },
+        "unit": "kg",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": true,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/",
+        "note": "Spec position codes for segments: 2 right arm, 3 left arm, 10 left leg, 11 right leg, 12 torso. Marketing says six zones (arms, legs, torso, abdomen); no position code for a sixth zone is documented (UNVERIFIED)."
+      },
+      {
+        "name": "Muscle Mass Segmental",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 175,
+          "positions": [
+            2,
+            3,
+            10,
+            11,
+            12
+          ]
+        },
+        "unit": "kg",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": true,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/",
+        "note": "Spec position codes for segments: 2 right arm, 3 left arm, 10 left leg, 11 right leg, 12 torso. Marketing says six zones (arms, legs, torso, abdomen); no position code for a sixth zone is documented (UNVERIFIED)."
+      },
+      {
+        "name": "Intracellular Water",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 169
+        },
+        "unit": "kg",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Extracellular Water",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 168
+        },
+        "unit": "kg",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Standing Heart Rate",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 11
+        },
+        "unit": "bpm",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Pulse Wave Velocity",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 91
+        },
+        "unit": "m/s",
+        "plan": "advanced_biomarkers",
+        "region": "eu",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/",
+        "note": "EU only is stated by both the developer table and the BodyFit support articles (\"only available for BodyFit scales purchased in Europe\")."
+      },
+      {
+        "name": "Vascular Age",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 155
+        },
+        "unit": "years",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Visceral Fat",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 170
+        },
+        "unit": "index (unitless)",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Basal Metabolic Rate",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 226
+        },
+        "unit": "kcal/day",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Fat Ratio",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 6
+        },
+        "unit": "%",
+        "plan": "unspecified",
+        "region": "all",
+        "per_segment": false,
+        "verified": false,
+        "source_url": "https://developer.withings.com/api-reference",
+        "note": "UNVERIFIED: type 6 is in the OpenAPI meastype list but the per-device table has no Fat Ratio row for any scale. Whether BodyFit returns it needs a live response."
+      },
+      {
+        "name": "Metabolic Age",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 227
+        },
+        "unit": "years",
+        "plan": "unspecified",
+        "region": "all",
+        "per_segment": false,
+        "verified": false,
+        "source_url": "https://support.withings.com/hc/en-us/articles/45163303853329-BodyFit-Frequently-asked-questions-FAQ",
+        "note": "UNVERIFIED: the BodyFit support FAQ lists Metabolic Age as a feature and type 227 is in the OpenAPI meastype list, but no developer page ties 227 to BodyFit."
+      }
+    ]
+  },
+  {
+    "device": "Sleep",
+    "family": "sleep",
+    "model_ids": [
+      63
+    ],
+    "model_names": [
+      "Aura Sensor V2"
+    ],
+    "aliases": [
+      "Sleep sensor"
+    ],
+    "notes": "US only per the table note. Spec has one under-mattress sensor id (63, \"Aura Sensor V2\" in getdevice, \"Sleep sensor\" in the getworkouts table); which Sleep variants report 63 is UNVERIFIED.",
+    "readings": [
+      {
+        "name": "Sleep Score",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "sleep_score"
+        },
+        "unit": "score (0-100)",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep Efficiency",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "sleep_efficiency"
+        },
+        "unit": "ratio",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep Latency",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "sleep_latency"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep Time",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "total_sleep_time"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Time In Bed",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "total_timeinbed"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Wakeup Latency",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "wakeup_latency"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Out of bed count",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "out_of_bed_count"
+        },
+        "unit": "count",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Asleep Duration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "asleepduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Deep Sleep Duration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "deepsleepduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Light Sleep Duration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "lightsleepduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "REM Sleep Duration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "remsleepduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "REM Episodes Count",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "nb_rem_episodes"
+        },
+        "unit": "count",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Wake Up Count",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "wakeupcount"
+        },
+        "unit": "count",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Awake Duration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "wakeupduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Heart Rate Variability (Overnight): rmssd",
+        "source": {
+          "endpoint": "sleep get",
+          "endpoint_id": "sleepv2-get",
+          "field": "rmssd"
+        },
+        "unit": "ms",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Heart Rate Variability (Overnight): sdnn_1",
+        "source": {
+          "endpoint": "sleep get",
+          "endpoint_id": "sleepv2-get",
+          "field": "sdnn_1"
+        },
+        "unit": "ms",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Heart Rate Variability (Overnight): hrv_quality",
+        "source": {
+          "endpoint": "sleep get",
+          "endpoint_id": "sleepv2-get",
+          "field": "hrv_quality"
+        },
+        "unit": "score",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Respiratory Rhythm",
+        "source": {
+          "endpoint": "sleep get",
+          "endpoint_id": "sleepv2-get",
+          "field": "chest_movement_rate",
+          "also_endpoints": [
+            "sleep getsummary"
+          ]
+        },
+        "unit": "events/min",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Breathing Quality Assessment",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "breathing_quality_assessment"
+        },
+        "unit": "intensity (unit not stated)",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Heart Rate",
+        "source": {
+          "endpoint": "sleep get",
+          "endpoint_id": "sleepv2-get",
+          "field": "hr"
+        },
+        "unit": "bpm",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Snoring duration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "snoring"
+        },
+        "unit": "s",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      }
+    ]
+  },
+  {
+    "device": "Sleep Analyzer",
+    "family": "sleep",
+    "model_ids": [],
+    "model_names": [],
+    "aliases": [],
+    "notes": "EU, Australia and UK only per the table note. model_id UNVERIFIED (probably 63, not documented).",
+    "readings": [
+      {
+        "name": "Sleep Score",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "sleep_score"
+        },
+        "unit": "score (0-100)",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep Efficiency",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "sleep_efficiency"
+        },
+        "unit": "ratio",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep Latency",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "sleep_latency"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep Time",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "total_sleep_time"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Time In Bed",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "total_timeinbed"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Wakeup Latency",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "wakeup_latency"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Out of bed count",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "out_of_bed_count"
+        },
+        "unit": "count",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Asleep Duration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "asleepduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Deep Sleep Duration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "deepsleepduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Light Sleep Duration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "lightsleepduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "REM Sleep Duration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "remsleepduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "REM Episodes Count",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "nb_rem_episodes"
+        },
+        "unit": "count",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Wake Up Count",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "wakeupcount"
+        },
+        "unit": "count",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Awake Duration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "wakeupduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Heart Rate Variability (Overnight): rmssd",
+        "source": {
+          "endpoint": "sleep get",
+          "endpoint_id": "sleepv2-get",
+          "field": "rmssd"
+        },
+        "unit": "ms",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Heart Rate Variability (Overnight): sdnn_1",
+        "source": {
+          "endpoint": "sleep get",
+          "endpoint_id": "sleepv2-get",
+          "field": "sdnn_1"
+        },
+        "unit": "ms",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Heart Rate Variability (Overnight): hrv_quality",
+        "source": {
+          "endpoint": "sleep get",
+          "endpoint_id": "sleepv2-get",
+          "field": "hrv_quality"
+        },
+        "unit": "score",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Snoring duration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "snoring"
+        },
+        "unit": "s",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Heart Rate",
+        "source": {
+          "endpoint": "sleep get",
+          "endpoint_id": "sleepv2-get",
+          "field": "hr"
+        },
+        "unit": "bpm",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Respiration Rate",
+        "source": {
+          "endpoint": "sleep get",
+          "endpoint_id": "sleepv2-get",
+          "field": "rr"
+        },
+        "unit": "breaths/min",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Movement score",
+        "source": {
+          "endpoint": "sleep get",
+          "endpoint_id": "sleepv2-get",
+          "field": "mvt_score",
+          "also_endpoints": [
+            "sleep getsummary"
+          ]
+        },
+        "unit": "score (0-255)",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep Apnea Index",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "apnea_hypopnea_index"
+        },
+        "unit": "events/h",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      }
+    ]
+  },
+  {
+    "device": "Sleep Rx",
+    "family": "sleep",
+    "model_ids": [],
+    "model_names": [],
+    "aliases": [],
+    "notes": "US only (prescription) per the table note. model_id UNVERIFIED.",
+    "readings": [
+      {
+        "name": "Sleep Score",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "sleep_score"
+        },
+        "unit": "score (0-100)",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep Efficiency",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "sleep_efficiency"
+        },
+        "unit": "ratio",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep Latency",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "sleep_latency"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep Time",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "total_sleep_time"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Time In Bed",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "total_timeinbed"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Wakeup Latency",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "wakeup_latency"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Out of bed count",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "out_of_bed_count"
+        },
+        "unit": "count",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Asleep Duration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "asleepduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Deep Sleep Duration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "deepsleepduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Light Sleep Duration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "lightsleepduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "REM Sleep Duration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "remsleepduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "REM Episodes Count",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "nb_rem_episodes"
+        },
+        "unit": "count",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Wake Up Count",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "wakeupcount"
+        },
+        "unit": "count",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Awake Duration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "wakeupduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Respiratory Rhythm",
+        "source": {
+          "endpoint": "sleep get",
+          "endpoint_id": "sleepv2-get",
+          "field": "chest_movement_rate",
+          "also_endpoints": [
+            "sleep getsummary"
+          ]
+        },
+        "unit": "events/min",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Snoring duration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "snoring"
+        },
+        "unit": "s",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Heart Rate",
+        "source": {
+          "endpoint": "sleep get",
+          "endpoint_id": "sleepv2-get",
+          "field": "hr"
+        },
+        "unit": "bpm",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Movement score",
+        "source": {
+          "endpoint": "sleep get",
+          "endpoint_id": "sleepv2-get",
+          "field": "mvt_score",
+          "also_endpoints": [
+            "sleep getsummary"
+          ]
+        },
+        "unit": "score (0-255)",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Withings AHI",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "withings_index"
+        },
+        "unit": "events/h",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Breathing sounds duration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "breathing_sounds"
+        },
+        "unit": "s",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      }
+    ]
+  },
+  {
+    "device": "All Watches",
+    "family": "watches",
+    "model_ids": [
+      51,
+      52,
+      53,
+      54,
+      55,
+      58,
+      59,
+      90,
+      91,
+      92,
+      93,
+      94,
+      95
+    ],
+    "model_names": [
+      "Pulse",
+      "Activite",
+      "Activite (Pop, Steel)",
+      "Withings Go",
+      "Activite Steel HR",
+      "Pulse HR",
+      "Activite Steel HR Sport Edition",
+      "Move",
+      "Move ECG",
+      "ScanWatch",
+      "ScanWatch 2",
+      "ScanWatch Light"
+    ],
+    "aliases": [],
+    "notes": "Generic column of the Withings table: every Activity Tracker model.",
+    "readings": [
+      {
+        "name": "Steps",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "steps",
+          "also_endpoints": [
+            "measure getintradayactivity"
+          ]
+        },
+        "unit": "count",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Distance",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "distance",
+          "also_endpoints": [
+            "measure getintradayactivity"
+          ]
+        },
+        "unit": "m",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Calories: calories",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "calories"
+        },
+        "unit": "kcal",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Calories: totalcalories",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "totalcalories"
+        },
+        "unit": "kcal",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Intensity: soft",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "soft"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Intensity: moderate",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "moderate"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Intensity: intense",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "intense"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Intensity: active",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "active"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Workouts",
+        "source": {
+          "endpoint": "measure getworkouts",
+          "endpoint_id": "measurev2-getworkouts",
+          "field": "series"
+        },
+        "unit": "workout objects",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep Duration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "total_sleep_time"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep State Duration (Awake, Light, Deep, REM): lightsleepduration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "lightsleepduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep State Duration (Awake, Light, Deep, REM): deepsleepduration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "deepsleepduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep State Duration (Awake, Light, Deep, REM): remsleepduration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "remsleepduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep State Duration (Awake, Light, Deep, REM): wakeupduration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "wakeupduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep Wakeup Counts",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "wakeupcount"
+        },
+        "unit": "count",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      }
+    ]
+  },
+  {
+    "device": "Steel HR / Pulse HR",
+    "family": "watches",
+    "model_ids": [
+      55,
+      58,
+      59
+    ],
+    "model_names": [
+      "Activite Steel HR",
+      "Pulse HR",
+      "Activite Steel HR Sport Edition"
+    ],
+    "aliases": [
+      "Steel HR",
+      "Pulse HR"
+    ],
+    "readings": [
+      {
+        "name": "Steps",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "steps",
+          "also_endpoints": [
+            "measure getintradayactivity"
+          ]
+        },
+        "unit": "count",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Distance",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "distance",
+          "also_endpoints": [
+            "measure getintradayactivity"
+          ]
+        },
+        "unit": "m",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Calories: calories",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "calories"
+        },
+        "unit": "kcal",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Calories: totalcalories",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "totalcalories"
+        },
+        "unit": "kcal",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Intensity: soft",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "soft"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Intensity: moderate",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "moderate"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Intensity: intense",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "intense"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Intensity: active",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "active"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Workouts",
+        "source": {
+          "endpoint": "measure getworkouts",
+          "endpoint_id": "measurev2-getworkouts",
+          "field": "series"
+        },
+        "unit": "workout objects",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Continuous Heart Rate",
+        "source": {
+          "endpoint": "measure getintradayactivity",
+          "endpoint_id": "measurev2-getintradayactivity",
+          "field": "heart_rate"
+        },
+        "unit": "bpm",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Punctual Heart Rate",
+        "source": {
+          "endpoint": "measure getintradayactivity",
+          "endpoint_id": "measurev2-getintradayactivity",
+          "field": "heart_rate"
+        },
+        "unit": "bpm",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "VO2 Max",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 123
+        },
+        "unit": "ml/min/kg",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep Heart Rate",
+        "source": {
+          "endpoint": "sleep get",
+          "endpoint_id": "sleepv2-get",
+          "field": "hr"
+        },
+        "unit": "bpm",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep Duration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "total_sleep_time"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep State Duration (Awake, Light, Deep, REM): lightsleepduration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "lightsleepduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep State Duration (Awake, Light, Deep, REM): deepsleepduration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "deepsleepduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep State Duration (Awake, Light, Deep, REM): remsleepduration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "remsleepduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep State Duration (Awake, Light, Deep, REM): wakeupduration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "wakeupduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep Wakeup Counts",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "wakeupcount"
+        },
+        "unit": "count",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      }
+    ]
+  },
+  {
+    "device": "ScanWatch Light",
+    "family": "watches",
+    "model_ids": [
+      95
+    ],
+    "model_names": [
+      "ScanWatch Light"
+    ],
+    "aliases": [
+      "Scanwatch Light"
+    ],
+    "readings": [
+      {
+        "name": "Steps",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "steps",
+          "also_endpoints": [
+            "measure getintradayactivity"
+          ]
+        },
+        "unit": "count",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Distance",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "distance",
+          "also_endpoints": [
+            "measure getintradayactivity"
+          ]
+        },
+        "unit": "m",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Calories: calories",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "calories"
+        },
+        "unit": "kcal",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Calories: totalcalories",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "totalcalories"
+        },
+        "unit": "kcal",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Intensity: soft",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "soft"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Intensity: moderate",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "moderate"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Intensity: intense",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "intense"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Intensity: active",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "active"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Workouts",
+        "source": {
+          "endpoint": "measure getworkouts",
+          "endpoint_id": "measurev2-getworkouts",
+          "field": "series"
+        },
+        "unit": "workout objects",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Continuous Heart Rate",
+        "source": {
+          "endpoint": "measure getintradayactivity",
+          "endpoint_id": "measurev2-getintradayactivity",
+          "field": "heart_rate"
+        },
+        "unit": "bpm",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Punctual Heart Rate",
+        "source": {
+          "endpoint": "measure getintradayactivity",
+          "endpoint_id": "measurev2-getintradayactivity",
+          "field": "heart_rate"
+        },
+        "unit": "bpm",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "VO2 Max",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 123
+        },
+        "unit": "ml/min/kg",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep Heart Rate",
+        "source": {
+          "endpoint": "sleep get",
+          "endpoint_id": "sleepv2-get",
+          "field": "hr"
+        },
+        "unit": "bpm",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep Duration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "total_sleep_time"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep State Duration (Awake, Light, Deep, REM): lightsleepduration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "lightsleepduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep State Duration (Awake, Light, Deep, REM): deepsleepduration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "deepsleepduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep State Duration (Awake, Light, Deep, REM): remsleepduration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "remsleepduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep State Duration (Awake, Light, Deep, REM): wakeupduration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "wakeupduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep Wakeup Counts",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "wakeupcount"
+        },
+        "unit": "count",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      }
+    ]
+  },
+  {
+    "device": "ScanWatch",
+    "family": "watches",
+    "model_ids": [
+      93
+    ],
+    "model_names": [
+      "ScanWatch"
+    ],
+    "aliases": [
+      "Scanwatch"
+    ],
+    "readings": [
+      {
+        "name": "Steps",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "steps",
+          "also_endpoints": [
+            "measure getintradayactivity"
+          ]
+        },
+        "unit": "count",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Distance",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "distance",
+          "also_endpoints": [
+            "measure getintradayactivity"
+          ]
+        },
+        "unit": "m",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Calories: calories",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "calories"
+        },
+        "unit": "kcal",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Calories: totalcalories",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "totalcalories"
+        },
+        "unit": "kcal",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Intensity: soft",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "soft"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Intensity: moderate",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "moderate"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Intensity: intense",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "intense"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Intensity: active",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "active"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Workouts",
+        "source": {
+          "endpoint": "measure getworkouts",
+          "endpoint_id": "measurev2-getworkouts",
+          "field": "series"
+        },
+        "unit": "workout objects",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Continuous Heart Rate",
+        "source": {
+          "endpoint": "measure getintradayactivity",
+          "endpoint_id": "measurev2-getintradayactivity",
+          "field": "heart_rate"
+        },
+        "unit": "bpm",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Punctual Heart Rate",
+        "source": {
+          "endpoint": "measure getintradayactivity",
+          "endpoint_id": "measurev2-getintradayactivity",
+          "field": "heart_rate"
+        },
+        "unit": "bpm",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "VO2 Max",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 123
+        },
+        "unit": "ml/min/kg",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep Heart Rate",
+        "source": {
+          "endpoint": "sleep get",
+          "endpoint_id": "sleepv2-get",
+          "field": "hr"
+        },
+        "unit": "bpm",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "SpO₂ Auto",
+        "source": {
+          "endpoint": "measure getintradayactivity",
+          "endpoint_id": "measurev2-getintradayactivity",
+          "field": "spo2_auto"
+        },
+        "unit": "%",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Manual SpO₂",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 54
+        },
+        "unit": "%",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep Duration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "total_sleep_time"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep State Duration (Awake, Light, Deep, REM): lightsleepduration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "lightsleepduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep State Duration (Awake, Light, Deep, REM): deepsleepduration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "deepsleepduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep State Duration (Awake, Light, Deep, REM): remsleepduration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "remsleepduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep State Duration (Awake, Light, Deep, REM): wakeupduration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "wakeupduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep Wakeup Counts",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "wakeupcount"
+        },
+        "unit": "count",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "QRS interval",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 135
+        },
+        "unit": "ms",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "PR interval",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 136
+        },
+        "unit": "ms",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "QT interval",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 137
+        },
+        "unit": "ms",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Corrected QT interval (QTc)",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 138
+        },
+        "unit": "ms",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "ECG Signal",
+        "source": {
+          "endpoint": "heart list",
+          "endpoint_id": "heartv2-list",
+          "field": "ecg.signalid",
+          "also_endpoints": [
+            "heart get"
+          ]
+        },
+        "unit": "signal id",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Atrial Fibrillation (PPG)",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 139
+        },
+        "unit": "classification code (values undocumented)",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Atrial Fibrillation (ECG)",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 130
+        },
+        "unit": "classification code",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      }
+    ]
+  },
+  {
+    "device": "ScanWatch 2",
+    "family": "watches",
+    "model_ids": [
+      94
+    ],
+    "model_names": [
+      "ScanWatch 2"
+    ],
+    "aliases": [
+      "Scanwatch 2"
+    ],
+    "readings": [
+      {
+        "name": "Steps",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "steps",
+          "also_endpoints": [
+            "measure getintradayactivity"
+          ]
+        },
+        "unit": "count",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Distance",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "distance",
+          "also_endpoints": [
+            "measure getintradayactivity"
+          ]
+        },
+        "unit": "m",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Calories: calories",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "calories"
+        },
+        "unit": "kcal",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Calories: totalcalories",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "totalcalories"
+        },
+        "unit": "kcal",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Intensity: soft",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "soft"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Intensity: moderate",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "moderate"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Intensity: intense",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "intense"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Intensity: active",
+        "source": {
+          "endpoint": "measure getactivity",
+          "endpoint_id": "measurev2-getactivity",
+          "field": "active"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Workouts",
+        "source": {
+          "endpoint": "measure getworkouts",
+          "endpoint_id": "measurev2-getworkouts",
+          "field": "series"
+        },
+        "unit": "workout objects",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Continuous Heart Rate",
+        "source": {
+          "endpoint": "measure getintradayactivity",
+          "endpoint_id": "measurev2-getintradayactivity",
+          "field": "heart_rate"
+        },
+        "unit": "bpm",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Punctual Heart Rate",
+        "source": {
+          "endpoint": "measure getintradayactivity",
+          "endpoint_id": "measurev2-getintradayactivity",
+          "field": "heart_rate"
+        },
+        "unit": "bpm",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "VO2 Max",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 123
+        },
+        "unit": "ml/min/kg",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep Heart Rate",
+        "source": {
+          "endpoint": "sleep get",
+          "endpoint_id": "sleepv2-get",
+          "field": "hr"
+        },
+        "unit": "bpm",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Heart Rate Variability (HRV): rmssd",
+        "source": {
+          "endpoint": "measure getintradayactivity",
+          "endpoint_id": "measurev2-getintradayactivity",
+          "field": "rmssd"
+        },
+        "unit": "ms",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Heart Rate Variability (HRV): sdnn1",
+        "source": {
+          "endpoint": "measure getintradayactivity",
+          "endpoint_id": "measurev2-getintradayactivity",
+          "field": "sdnn1"
+        },
+        "unit": "ms",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Heart Rate Variability (HRV): hrv_quality",
+        "source": {
+          "endpoint": "measure getintradayactivity",
+          "endpoint_id": "measurev2-getintradayactivity",
+          "field": "hrv_quality"
+        },
+        "unit": "score",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "SpO₂ Auto",
+        "source": {
+          "endpoint": "measure getintradayactivity",
+          "endpoint_id": "measurev2-getintradayactivity",
+          "field": "spo2_auto"
+        },
+        "unit": "%",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Manual SpO₂",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 54
+        },
+        "unit": "%",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Core Body Temperature",
+        "source": {
+          "endpoint": "measure getintradayactivity",
+          "endpoint_id": "measurev2-getintradayactivity",
+          "field": "core_body_temperature"
+        },
+        "unit": "°C",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Core Body Temperature (Night Summary): core_body_temperature_avg",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "core_body_temperature_avg"
+        },
+        "unit": "°C",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Core Body Temperature (Night Summary): core_body_temperature_min",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "core_body_temperature_min"
+        },
+        "unit": "°C",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Core Body Temperature (Night Summary): core_body_temperature_max",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "core_body_temperature_max"
+        },
+        "unit": "°C",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Core Body Temperature (Night Summary): core_body_temperature_status",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "core_body_temperature_status"
+        },
+        "unit": "enum (unknown, usual, elevated)",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep Duration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "total_sleep_time"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep State Duration (Awake, Light, Deep, REM): lightsleepduration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "lightsleepduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep State Duration (Awake, Light, Deep, REM): deepsleepduration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "deepsleepduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep State Duration (Awake, Light, Deep, REM): remsleepduration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "remsleepduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep State Duration (Awake, Light, Deep, REM): wakeupduration",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "wakeupduration"
+        },
+        "unit": "s",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Sleep Wakeup Counts",
+        "source": {
+          "endpoint": "sleep getsummary",
+          "endpoint_id": "sleepv2-getsummary",
+          "field": "wakeupcount"
+        },
+        "unit": "count",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Respiratory Rate (RR)",
+        "source": {
+          "endpoint": "measure getintradayactivity",
+          "endpoint_id": "measurev2-getintradayactivity",
+          "field": "rr"
+        },
+        "unit": "breaths/min",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "QRS interval",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 135
+        },
+        "unit": "ms",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "PR interval",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 136
+        },
+        "unit": "ms",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "QT interval",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 137
+        },
+        "unit": "ms",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Corrected QT interval (QTc)",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 138
+        },
+        "unit": "ms",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "ECG Signal",
+        "source": {
+          "endpoint": "heart list",
+          "endpoint_id": "heartv2-list",
+          "field": "ecg.signalid",
+          "also_endpoints": [
+            "heart get"
+          ]
+        },
+        "unit": "signal id",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Atrial Fibrillation (PPG)",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 139
+        },
+        "unit": "classification code (values undocumented)",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Atrial Fibrillation (ECG)",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 130
+        },
+        "unit": "classification code",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      }
+    ]
+  },
+  {
+    "device": "BPM Connect",
+    "family": "blood_pressure",
+    "model_ids": [
+      45
+    ],
+    "model_names": [
+      "BPM Connect"
+    ],
+    "aliases": [],
+    "readings": [
+      {
+        "name": "Diastolic Blood Pressure",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 9
+        },
+        "unit": "mmHg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Systolic Blood Pressure",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 10
+        },
+        "unit": "mmHg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Heart Rate",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 11
+        },
+        "unit": "bpm",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      }
+    ]
+  },
+  {
+    "device": "BPM Core",
+    "family": "blood_pressure",
+    "model_ids": [
+      44
+    ],
+    "model_names": [
+      "BPM Core"
+    ],
+    "aliases": [],
+    "readings": [
+      {
+        "name": "Diastolic Blood Pressure",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 9
+        },
+        "unit": "mmHg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Systolic Blood Pressure",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 10
+        },
+        "unit": "mmHg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Heart Rate",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 11
+        },
+        "unit": "bpm",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "ECG Signal",
+        "source": {
+          "endpoint": "heart list",
+          "endpoint_id": "heartv2-list",
+          "field": "ecg.signalid",
+          "also_endpoints": [
+            "heart get"
+          ]
+        },
+        "unit": "signal id",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      }
+    ]
+  },
+  {
+    "device": "BPM Connect Pro",
+    "family": "blood_pressure",
+    "model_ids": [
+      46
+    ],
+    "model_names": [
+      "BPM Connect Pro"
+    ],
+    "aliases": [],
+    "readings": [
+      {
+        "name": "Diastolic Blood Pressure",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 9
+        },
+        "unit": "mmHg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Systolic Blood Pressure",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 10
+        },
+        "unit": "mmHg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Heart Rate",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 11
+        },
+        "unit": "bpm",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      }
+    ]
+  },
+  {
+    "device": "BPM Pro 2",
+    "family": "blood_pressure",
+    "model_ids": [
+      47
+    ],
+    "model_names": [
+      "BPM Pro 2"
+    ],
+    "aliases": [],
+    "readings": [
+      {
+        "name": "Diastolic Blood Pressure",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 9
+        },
+        "unit": "mmHg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Systolic Blood Pressure",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 10
+        },
+        "unit": "mmHg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Heart Rate",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 11
+        },
+        "unit": "bpm",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Survey Feature",
+        "source": {
+          "endpoint": "answers get",
+          "endpoint_id": "answersv2-get",
+          "field": "answers"
+        },
+        "unit": "survey answers",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      }
+    ]
+  },
+  {
+    "device": "BPM Vision",
+    "family": "blood_pressure",
+    "model_ids": [
+      48
+    ],
+    "model_names": [
+      "BPM Vision"
+    ],
+    "aliases": [],
+    "readings": [
+      {
+        "name": "Diastolic Blood Pressure",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 9
+        },
+        "unit": "mmHg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Systolic Blood Pressure",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 10
+        },
+        "unit": "mmHg",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Heart Rate",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 11
+        },
+        "unit": "bpm",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      }
+    ]
+  },
+  {
+    "device": "Thermo",
+    "family": "thermo",
+    "model_ids": [
+      70
+    ],
+    "model_names": [
+      "Thermo"
+    ],
+    "aliases": [],
+    "readings": [
+      {
+        "name": "Body Temperature",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 71
+        },
+        "unit": "°C",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Skin Temperature",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 73
+        },
+        "unit": "°C",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      }
+    ]
+  },
+  {
+    "device": "BeamO",
+    "family": "beamo",
+    "model_ids": [
+      71
+    ],
+    "model_names": [
+      "BeamO"
+    ],
+    "aliases": [],
+    "readings": [
+      {
+        "name": "Body Temperature",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 71
+        },
+        "unit": "°C",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Heart Rate",
+        "source": {
+          "endpoint": "heart list",
+          "endpoint_id": "heartv2-list",
+          "field": "heart_rate"
+        },
+        "unit": "bpm",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Pulse Rate",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 11
+        },
+        "unit": "bpm",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "SpO₂",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 54
+        },
+        "unit": "%",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "ECG Signal",
+        "source": {
+          "endpoint": "heart list",
+          "endpoint_id": "heartv2-list",
+          "field": "ecg.signalid",
+          "also_endpoints": [
+            "heart get"
+          ]
+        },
+        "unit": "signal id",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "AFib Detection",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 130
+        },
+        "unit": "classification code",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Stethoscope Signal",
+        "source": {
+          "endpoint": "stetho list",
+          "endpoint_id": "stethov2-list",
+          "field": "signalid",
+          "also_endpoints": [
+            "stetho get"
+          ]
+        },
+        "unit": "signal id",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      }
+    ]
+  },
+  {
+    "device": "BeamO Pro",
+    "family": "beamo",
+    "model_ids": [],
+    "model_names": [],
+    "aliases": [],
+    "notes": "model / model_id not in the OpenAPI model table: UNVERIFIED.",
+    "readings": [
+      {
+        "name": "Body Temperature",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 71
+        },
+        "unit": "°C",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Heart Rate",
+        "source": {
+          "endpoint": "heart list",
+          "endpoint_id": "heartv2-list",
+          "field": "heart_rate"
+        },
+        "unit": "bpm",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Pulse Rate",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 11
+        },
+        "unit": "bpm",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "SpO₂",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 54
+        },
+        "unit": "%",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "ECG Signal",
+        "source": {
+          "endpoint": "heart list",
+          "endpoint_id": "heartv2-list",
+          "field": "ecg.signalid",
+          "also_endpoints": [
+            "heart get"
+          ]
+        },
+        "unit": "signal id",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "AFib Detection",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 130
+        },
+        "unit": "classification code",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Stethoscope Signal",
+        "source": {
+          "endpoint": "stetho list",
+          "endpoint_id": "stethov2-list",
+          "field": "signalid",
+          "also_endpoints": [
+            "stetho get"
+          ]
+        },
+        "unit": "signal id",
+        "plan": "advanced_biomarkers",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      }
+    ]
+  },
+  {
+    "device": "U-Scan",
+    "family": "uscan",
+    "model_ids": [
+      102
+    ],
+    "model_names": [
+      "WPA02"
+    ],
+    "aliases": [],
+    "notes": "102 \"WPA02\" is the only model of type \"Fluid Analyzer\" in the spec; that it is U-Scan is inferred, not stated: UNVERIFIED.",
+    "readings": [
+      {
+        "name": "Urinary pH",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 147
+        },
+        "unit": "pH",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Urine Specific Gravity",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 148
+        },
+        "unit": "specific gravity (unitless)",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Urinary Ketones",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 204
+        },
+        "unit": "mmol/L",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Urinary Vitamin C",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 205
+        },
+        "unit": "mmol/L",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Urinary Calcium",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 248
+        },
+        "unit": "mmol/L",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Urinary Creatinine",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 249
+        },
+        "unit": "mmol/L",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Calcium/Creatinine Ratio",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 251
+        },
+        "unit": "mmol/mmol",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      },
+      {
+        "name": "Urinary Nitrites",
+        "source": {
+          "endpoint": "measure getmeas",
+          "endpoint_id": "measure-getmeas",
+          "meastype": 151
+        },
+        "unit": "µmol/L",
+        "plan": "core",
+        "region": "all",
+        "per_segment": false,
+        "verified": true,
+        "source_url": "https://developer.withings.com/developer-guide/v3/data-api/all-available-health-data/"
+      }
+    ]
+  }
+]

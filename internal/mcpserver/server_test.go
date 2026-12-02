@@ -84,7 +84,7 @@ func envelopeOf(t *testing.T, text string) *envelope.Error {
 }
 
 var fixedTools = []string{
-	"withings_measures", "withings_weight", "withings_body", "withings_bp", "withings_devices",
+	"withings_measures", "withings_weight", "withings_body", "withings_bp", "withings_weighins", "withings_devices",
 	"withings_goals", "withings_whoami", "withings_auth_status", "withings_version",
 }
 
@@ -93,10 +93,10 @@ func TestToolListPerFlagCombination(t *testing.T) {
 		opts Options
 		want int
 	}{
-		{Options{}, 25},
-		{Options{AllowWrite: true}, 29},
-		{Options{Partner: true}, 40},
-		{Options{AllowWrite: true, Partner: true}, 66},
+		{Options{}, 26},
+		{Options{AllowWrite: true}, 30},
+		{Options{Partner: true}, 41},
+		{Options{AllowWrite: true, Partner: true}, 67},
 	}
 	for _, tc := range cases {
 		t.Run(fmt.Sprintf("write=%t,partner=%t", tc.opts.AllowWrite, tc.opts.Partner), func(t *testing.T) {
@@ -441,5 +441,34 @@ func TestDescriptionsAndResultsAreMCPNative(t *testing.T) {
 	text, _ = call(t, cs, "withings_weight", map[string]any{"start": "<&>"})
 	if strings.Contains(text, "\x5cu003c") || strings.Contains(text, "\x5cu0026") || !strings.Contains(text, "<&>") {
 		t.Errorf("error envelope is HTML-escaped: %s", text)
+	}
+}
+
+func TestWeighinsToolWarnsAboutAmbiguityInToolTerms(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"status":0,"body":{"more":0,"offset":0,"measuregrps":[`+
+			`{"grpid":7,"attrib":1,"date":500,"category":1,"deviceid":"a","measures":[{"value":72345,"type":1,"unit":-3}]}]}}`)
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv(withingsapi.EnvAPIBase, srv.URL)
+	t.Setenv(cliauth.EnvToken, "tok")
+	cs := session(t, Options{})
+	tool := listTools(t, cs)["withings_weighins"]
+	if tool == nil || !tool.Annotations.ReadOnlyHint {
+		t.Fatalf("withings_weighins must be a read-only tool in the default set: %+v", tool)
+	}
+	props := tool.InputSchema.(map[string]any)["properties"].(map[string]any)
+	if units, _ := props["units"].(map[string]any); units == nil || fmt.Sprint(units["enum"]) != "[metric imperial]" {
+		t.Errorf("units argument = %v", props["units"])
+	}
+	text, isErr := call(t, cs, "withings_weighins", map[string]any{"units": "imperial"})
+	if isErr || !strings.Contains(text, `"ambiguous":true`) || !strings.Contains(text, `"value":159.49,"unit":"lb"`) ||
+		!strings.Contains(text, "withings_measure_confirmuser") || strings.Contains(text, "--") || strings.Contains(text, "wcli ") {
+		t.Errorf("isError=%t %s", isErr, text)
+	}
+	for _, name := range []string{"withings_measures", "withings_weight", "withings_body", "withings_bp", "withings_goals"} {
+		if p := listTools(t, cs)[name].InputSchema.(map[string]any)["properties"].(map[string]any); p["units"] == nil {
+			t.Errorf("%s has no units argument", name)
+		}
 	}
 }

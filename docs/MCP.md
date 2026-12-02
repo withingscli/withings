@@ -8,7 +8,7 @@ Its tools are generated from the same endpoint registry
 `wcli <service> <action>` commands and the `wcli schema` manifest, so
 the three cannot drift apart. The tables below were generated from
 `wcli schema` and a `tools/list` call against the binary
-(`0.2.0`); regenerate them the same way, as shown at
+(built from the tree after `0.2.1`); regenerate them the same way, as shown at
 [the bottom of this file](#example-session).
 
 ```sh
@@ -59,12 +59,12 @@ client's `env` block for the server.
 
 | Flags | Tools | Contents |
 |-------|-------|----------|
-| (none) | 25 | 7 decoded tools, 2 diagnostic tools, 16 public read-only endpoints |
-| `--allow-write` | 29 | plus 4 public mutating endpoints |
-| `--partner` | 40 | plus 15 partner read-only endpoints |
-| `--allow-write --partner` | 66 | plus 22 partner mutating endpoints (they need both flags) |
+| (none) | 26 | 8 decoded tools, 2 diagnostic tools, 16 public read-only endpoints |
+| `--allow-write` | 30 | plus 4 public mutating endpoints |
+| `--partner` | 41 | plus 15 partner read-only endpoints |
+| `--allow-write --partner` | 67 | plus 22 partner mutating endpoints (they need both flags) |
 
-That is 9 fixed tools plus 57 of the 63 endpoints. The
+That is 10 fixed tools plus 57 of the 63 endpoints. The
 default is deliberately small and safe: a session cannot change anything at
 Withings unless it was started with `--allow-write`. Partner endpoints need
 a Withings partner or enterprise contract; an ordinary app is refused by them,
@@ -82,24 +82,33 @@ tool result:
 
 ## Tool list
 
-### Decoded and diagnostic tools (always present, 9)
+### Decoded and diagnostic tools (always present, 10)
 
 | Tool | CLI twin | Arguments (`*` = required) |
 |---|---|---|
-| `withings_measures` | `wcli measures` | `category`, `end`, `last_update`, `latest`, `offset`, `start`, `types` |
-| `withings_weight` | `wcli weight` | `category`, `end`, `last_update`, `latest`, `offset`, `start` |
-| `withings_body` | `wcli body` | `category`, `end`, `last_update`, `latest`, `offset`, `start` |
-| `withings_bp` | `wcli bp` | `category`, `end`, `last_update`, `latest`, `offset`, `start` |
+| `withings_measures` | `wcli measures` | `category`, `end`, `last_update`, `latest`, `offset`, `start`, `types`, `units` |
+| `withings_weight` | `wcli weight` | `category`, `end`, `last_update`, `latest`, `offset`, `start`, `units` |
+| `withings_body` | `wcli body` | `category`, `end`, `last_update`, `latest`, `offset`, `start`, `units` |
+| `withings_bp` | `wcli bp` | `category`, `end`, `last_update`, `latest`, `offset`, `start`, `units` |
+| `withings_weighins` | `wcli weighins` | `category`, `end`, `last_update`, `latest`, `offset`, `start`, `types`, `units` |
 | `withings_devices` | `wcli devices` | none |
-| `withings_goals` | `wcli goals` | none |
+| `withings_goals` | `wcli goals` | `units` |
 | `withings_whoami` | `wcli whoami` | none |
 | `withings_auth_status` | `wcli auth status` | none |
 | `withings_version` | `wcli version` | none |
 
 `withings_measures`, `withings_weight`, `withings_body` and `withings_bp`
-return `{measures:[...], count, more, offset, timezone, updatetime, window}`
+return `{measures:[...], count, more, offset, timezone, updatetime, window, units, warnings?}`
 with one record per measure and `value x 10^unit` already applied. Prefer them
-to `withings_measure_getmeas`. `withings_auth_status` and `withings_whoami`
+to `withings_measure_getmeas`. `withings_weighins` returns
+`{weighins:[...], ...}` instead: one record per step on the scale, with the
+measure groups of that weigh-in merged and every reading keyed by name
+(per-segment readings nested by limb). Each record carries `attrib_name` and
+`ambiguous`; when a result holds an ambiguous group it carries `warnings`,
+whose `resolve` text names the `withings_measure_confirmuser` tool and its
+`grpid` and `is_confirmed` arguments (that tool exists only in a session
+started with `--allow-write --partner`). `units` = `imperial` converts kg,
+m, °C and m/s to lb, in, °F and ft/s and keeps the metric value in `metric`. `withings_auth_status` and `withings_whoami`
 make no network call and return no secrets.
 
 ### Endpoint tools
@@ -316,7 +325,7 @@ Among the `tools/list` results, the entry for `withings_weight`:
     "idempotentHint": false,
     "readOnlyHint": true
   },
-  "description": "Weight history, decoded to kilograms.\nReads `measure getmeas` and flattens it to one record per measure:\n{time (RFC 3339), type (id), key (e.g. \"weight\"), value (raw value x 10^exponent, already applied),\nunit, grpid, deviceid, category, attrib, model, position?, position_name? (e.g. \"left_arm\" for a body segment), meaning?, raw:{value,exponent}}.\nOne call returns one page: {measures:[...], count, more, offset, timezone, updatetime, window}.\nThe default window is the last 30 days; pass start/end or last_update to change it.\nTypes returned: weight.",
+  "description": "Weight history, decoded to kilograms.\nReads `measure getmeas` and flattens it to one record per measure:\n{time (RFC 3339), type (id), key (e.g. \"weight\"), value (raw value x 10^exponent, already applied),\nunit, grpid, deviceid, category, attrib, attrib_name? (device, device_ambiguous, manual, manual_at_creation, bpm_auto, confirmed, guided_conditions),\nambiguous (true when the device could not tell which user it measured), model, position?, position_name? (e.g. \"left_arm\" for a body segment;\nabsent for a position code without a known name, the number is always kept), meaning?, metric?:{value,unit}, feet_inches?, raw:{value,exponent}}.\nOne call returns one page: {measures:[...], count, more, offset, timezone, updatetime, window, units, warnings?}.\nwarnings is present when the page holds an ambiguous group; it lists the grpids and says how to confirm or reject them.\nunits=imperial converts kg to lb, m to in, °C to °F and m/s to ft/s (rounded to 2 decimals) and keeps the metric value in metric.\nThe default window is the last 30 days; pass start/end or last_update to change it.\nTypes returned: weight.",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -348,6 +357,14 @@ Among the `tools/list` results, the entry for `withings_weight`:
       "start": {
         "description": "Start of the window: YYYY-MM-DD, RFC 3339 or unix seconds. Default: 30 days before end. Accepts YYYY-MM-DD, RFC 3339 or unix seconds.",
         "type": "string"
+      },
+      "units": {
+        "description": "Unit system of the decoded values. Default: metric. With imperial, every converted record also carries metric:{value,unit} next to raw; percentages, bpm, mmHg and unitless values are never converted. Values: metric = kg, m, °C, m/s as Withings sends them; imperial = lb, in (with feet_inches), °F, ft/s; the metric value stays in each record.",
+        "enum": [
+          "metric",
+          "imperial"
+        ],
+        "type": "string"
       }
     },
     "required": [],
@@ -362,7 +379,7 @@ to a local fake API (`WITHINGS_API_BASE` plus `WITHINGS_TOKEN`), so **the
 measurement values are illustrative**:
 
 ```json
-{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"measures\":[{\"time\":\"2026-11-30T13:00:00+01:00\",\"type\":1,\"key\":\"weight\",\"value\":72.345,\"unit\":\"kg\",\"grpid\":1001,\"deviceid\":\"f0e1d2c3b4a5968778695a4b3c2d1e0f\",\"category\":1,\"attrib\":0,\"model\":\"Body+\",\"raw\":{\"value\":72345,\"exponent\":-3}}],\"count\":1,\"more\":false,\"offset\":null,\"timezone\":\"Europe/Paris\",\"updatetime\":\"2026-11-30T12:01:00Z\",\"window\":{\"end\":\"2026-12-02T04:34:24Z\",\"start\":\"2026-11-02T04:34:24Z\"}}"}]}}
+{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"measures\":[{\"time\":\"2026-11-30T13:00:00+01:00\",\"type\":1,\"key\":\"weight\",\"value\":72.345,\"unit\":\"kg\",\"grpid\":1001,\"deviceid\":\"f0e1d2c3b4a5968778695a4b3c2d1e0f\",\"category\":1,\"attrib\":0,\"attrib_name\":\"device\",\"ambiguous\":false,\"model\":\"Body+\",\"raw\":{\"value\":72345,\"exponent\":-3}}],\"count\":1,\"more\":false,\"offset\":null,\"timezone\":\"Europe/Paris\",\"updatetime\":\"2026-11-30T12:01:00Z\",\"window\":{\"end\":\"2026-12-02T19:24:41Z\",\"start\":\"2026-11-02T19:24:41Z\"},\"units\":\"metric\"}"}]}}
 ```
 
 `withings_version` and `withings_auth_status` with no credentials stored:

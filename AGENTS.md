@@ -53,6 +53,7 @@ arithmetic done:
 | weight | `wcli weight` |
 | body composition (fat, muscle, bone, water, ...) | `wcli body` |
 | blood pressure and pulse | `wcli bp` |
+| one record per weigh-in, every reading in it | `wcli weighins` |
 | any measure type(s) | `wcli measures --types weight,fat_ratio` |
 | devices, battery, last sync | `wcli devices` |
 | step, sleep and weight goals | `wcli goals` |
@@ -64,19 +65,42 @@ arithmetic done:
 | sleep stages and overnight series | `wcli sleep get` |
 | ECG recordings, then one signal | `wcli heart list`, `wcli heart get --signalid N` |
 
-Useful flags on `measures`/`weight`/`body`/`bp`: `--latest` (newest measure of
-each type; follows pages itself; cannot be combined with `--all`),
-`--start`/`--end`, `--last-update`, `--all`.
+Useful flags on `measures`/`weight`/`body`/`bp`/`weighins`: `--latest` (newest
+measure of each type, or for `weighins` the newest whole weigh-in; follows
+pages itself; cannot be combined with `--all`), `--start`/`--end`,
+`--last-update`, `--all`, `--units imperial` (lb, in, °F, ft/s, rounded to 2
+decimals; the metric value stays in `metric`; also on `goals`).
 
 A decoded record:
 
 ```json
-{"time":"2026-11-30T13:00:00+01:00","type":1,"key":"weight","value":72.345,"unit":"kg","grpid":1001,"deviceid":"f0e1d2c3b4a5968778695a4b3c2d1e0f","category":1,"attrib":0,"model":"Body+","raw":{"value":72345,"exponent":-3}}
+{"time":"2026-11-30T13:00:00+01:00","type":1,"key":"weight","value":72.345,"unit":"kg","grpid":1001,"deviceid":"f0e1d2c3b4a5968778695a4b3c2d1e0f","category":1,"attrib":0,"attrib_name":"device","ambiguous":false,"model":"Body+","raw":{"value":72345,"exponent":-3}}
 ```
 
 (Illustrative values; produced by the binary against a local fake server.)
 Without `--all` the document is
-`{measures:[...], count, more, offset, timezone, updatetime, window}`.
+`{measures:[...], count, more, offset, timezone, updatetime, window, units, warnings?}`.
+
+- **Attribution.** `attrib_name` names `attrib` (`device`, `device_ambiguous`,
+  `manual`, `manual_at_creation`, `bpm_auto`, `confirmed`,
+  `guided_conditions`). `ambiguous: true` means the device could not tell
+  which user it measured: do not report that value as the user's. A page
+  holding one carries `warnings[]` with `code` `ambiguous_attribution`, the
+  `grpids` and a `resolve` string naming the exact call
+  (`wcli measure confirmuser --grpid <grpid> --is-confirmed=true|false`; it
+  writes to Withings and is a partner operation). With `--all` the warnings
+  are in the summary line.
+- **Weigh-ins.** `wcli weighins` returns `{weighins:[...], ...}`, one record
+  per step on the scale: `{time, deviceid, model, category, attrib,
+  attrib_name, ambiguous, grpids, readings, duplicates?}`. `readings.<key>` is
+  `{type, value, unit, metric?, grpid, raw}`; the three `*_segments` readings
+  are `{type, unit, segments:{right_arm|left_arm|left_leg|right_leg|torso|position_<code>: {...}}}`.
+  Groups merge when device, second, category and attribution match; manual
+  (no device) and ambiguous groups never merge. When `more` is true the last
+  weigh-in of a page may continue on the next: use `--latest` or `--all`.
+- **Unknown codes.** An unknown measure type is `type_<id>`; an unknown
+  position keeps `position` and has no `position_name` (`position_<code>` in
+  a weigh-in). Neither is dropped.
 
 ## Reacting to failure
 
@@ -145,7 +169,7 @@ instead. `--version` prints the same JSON as `wcli version`.
 - A plain date is local midnight as a start and 23:59:59 as an end. One whole
   day D is `--startdate D --enddate D` (or `--start D --end D`).
 - **Default windows** when you pass no dates: 30 days for
-  `measures`/`weight`/`body`/`bp`; 7 days for `measure getactivity`,
+  `measures`/`weight`/`body`/`bp`/`weighins`; 7 days for `measure getactivity`,
   `measure getworkouts` and `sleep getsummary`; 24 hours for `sleep get`.
   `measure getmeas`, `heart list`, `stetho list` and
   `measure getintradayactivity` send no window unless you give one.
@@ -278,7 +302,7 @@ Pass the whole URL, not the bare code, so `state` is verified.
 
 `wcli mcp serve` exposes the same operations as tools:
 `withings_<service>_<action>` for raw endpoints (`withings_measure_getactivity`)
-and `withings_weight`, `withings_body`, `withings_bp`, `withings_measures`,
+and `withings_weight`, `withings_body`, `withings_bp`, `withings_weighins`, `withings_measures`,
 `withings_devices`, `withings_goals`, `withings_whoami` for the decoded ones,
 plus `withings_auth_status` and `withings_version`.
 
@@ -288,9 +312,9 @@ plus `withings_auth_status` and `withings_version`.
   same kinds, same reactions as the table above.
 - **No `--all`:** each call returns one page; page with `offset`. For the
   24-hour endpoints call once per 24-hour window.
-- By default only public read-only tools exist (25). Mutating tools appear
-  only if the server was started with `--allow-write` (29), partner tools only
-  with `--partner` (40); both flags give 66. Calling a tool that is not
+- By default only public read-only tools exist (26). Mutating tools appear
+  only if the server was started with `--allow-write` (30), partner tools only
+  with `--partner` (41); both flags give 67. Calling a tool that is not
   exposed is a protocol error ("unknown tool"), not an envelope.
   `withings_version` reports which classes the session exposes.
 - **The six secret-returning endpoints above are never tools**, whatever the

@@ -25,7 +25,22 @@ const maxEnumInHelp = 16
 func flagName(param string) string { return strings.ReplaceAll(param, "_", "-") }
 
 func cliOpts() withingsapi.BuildOpts {
-	return withingsapi.BuildOpts{Label: func(name string) string { return "--" + flagName(name) }}
+	return withingsapi.BuildOpts{
+		Label:  func(name string) string { return "--" + flagName(name) },
+		Invoke: cliInvocation,
+	}
+}
+
+func cliInvocation(ep *withingsapi.Endpoint, args [][2]string) string {
+	line := "wcli " + ep.Name()
+	for _, a := range args {
+		separator := " "
+		if p, known := ep.Param(a[0]); known && p.Kind() == withingsapi.KindBool {
+			separator = "="
+		}
+		line += " --" + flagName(a[0]) + separator + a[1]
+	}
+	return line
 }
 
 func newServiceCmds() []*cobra.Command {
@@ -232,10 +247,18 @@ func collectParams(cmd *cobra.Command, params []withingsapi.Param) map[string]st
 }
 
 func streamAll(label string, run func(emit func(any) error) (requests int, err error)) error {
+	return streamAllWithWarnings(label, func(emit func(any) error) (int, []withingsapi.Warning, error) {
+		requests, err := run(emit)
+		return requests, nil, err
+	})
+}
+
+func streamAllWithWarnings(label string, run func(emit func(any) error) (requests int, warnings []withingsapi.Warning, err error)) error {
 	nd := output.NewNDJSON(stdout)
 	emitted := 0
 	var (
 		requests int
+		warnings []withingsapi.Warning
 		runErr   error
 	)
 	func() {
@@ -244,7 +267,7 @@ func streamAll(label string, run func(emit func(any) error) (requests int, err e
 				runErr = panicEnvelope(r)
 			}
 		}()
-		requests, runErr = run(func(rec any) error {
+		requests, warnings, runErr = run(func(rec any) error {
 			emitted++
 			return nd.Emit(rec)
 		})
@@ -253,6 +276,9 @@ func streamAll(label string, run func(emit func(any) error) (requests int, err e
 		return runErr
 	}
 	extra := map[string]any{"command": label, "requests": requests}
+	if len(warnings) > 0 {
+		extra["warnings"] = warnings
+	}
 	if runErr != nil {
 		extra["ok"] = false
 		extra["error"] = envelope.From(runErr)
