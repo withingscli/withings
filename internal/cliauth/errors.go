@@ -45,7 +45,9 @@ func Envelope(err error) *envelope.Error {
 		return envelope.New(envelope.KindNetwork, "timeout", "timed out talking to Withings",
 			"retry; run 'withings doctor' if it keeps happening")
 	case errors.Is(err, context.Canceled):
-		return envelope.New(envelope.KindInternal, "canceled", "the operation was canceled", "run the command again")
+		// The same kind data calls report for an interrupt (see
+		// withingsapi.transportError): Ctrl-C is not a bug to report.
+		return envelope.New(envelope.KindNetwork, "canceled", "the operation was canceled", "run the command again")
 	}
 	if e, ok := errors.AsType[*ListenError](err); ok {
 		return envelope.New(envelope.KindConfig, "callback_listen_failed", e.Error(),

@@ -321,3 +321,27 @@ func TestDiagnosticTools(t *testing.T) {
 		t.Errorf("withings_auth_status = %s", text)
 	}
 }
+
+// A panic inside one tool call becomes that call's error envelope; it must
+// not crash the server and with it the whole agent session.
+func TestToolPanicIsAnErrorResult(t *testing.T) {
+	server := New(BuildInfo{Version: "t"}, Options{}, func() *withingsapi.Client { panic("boom") })
+	st, ct := mcp.NewInMemoryTransports()
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	go func() { _ = server.Run(ctx, st) }()
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, nil).Connect(ctx, ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cs.Close() })
+
+	text, isError := call(t, cs, "withings_devices", nil)
+	if env := envelopeOf(t, text); !isError || env.Kind != envelope.KindInternal || env.Reason != "panic" {
+		t.Errorf("result = %s (isError=%t)", text, isError)
+	}
+	// The session is still alive.
+	if text, isError = call(t, cs, "withings_version", nil); isError || !strings.Contains(text, `"version":"t"`) {
+		t.Errorf("after the panic: %s (isError=%t)", text, isError)
+	}
+}

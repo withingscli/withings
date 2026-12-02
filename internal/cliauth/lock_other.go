@@ -1,4 +1,4 @@
-//go:build !unix
+//go:build !unix && !windows
 
 package cliauth
 
@@ -14,9 +14,10 @@ import (
 // longest a healthy holder keeps it.
 const lockStale = 60 * time.Second
 
-// tryLockFile emulates a lock with exclusive file creation where flock is
-// unavailable. Stealing a stale lock is inherently racy; the re-read-after-
-// failure path in refreshStored (see lock.go) absorbs that.
+// tryLockFile emulates a lock with exclusive file creation on platforms with
+// neither flock nor LockFileEx (plan9, wasm). Stealing a stale lock is
+// inherently racy; the re-read-after-failure path in refreshStored (see
+// lock.go) absorbs that.
 func tryLockFile(path string) (unlock func(), ok bool, err error) {
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err == nil {

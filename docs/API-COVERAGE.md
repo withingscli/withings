@@ -1,80 +1,174 @@
-# Oura API coverage
+# Withings API coverage
 
-Audited 2026-10-08 against [Oura’s current API documentation](https://cloud.ouraring.com/v2/docs)
-and its [OpenAPI 1.41 download](https://cloud.ouraring.com/v2/static/json/openapi-1.41.json).
-The unmodified spec is checked into `internal/ouraapi/testdata/openapi-1.41.json`.
+Audited 2026-12-01 against the Withings OpenAPI 3.0.3 document
+(<https://developer.withings.com/openapi.yaml>, `info.version` "2.0",
+retrieved 2026-12-01) and the Withings developer guide. The unmodified spec is
+checked in at `internal/withingsapi/testdata/withings-openapi.yaml`; the
+curated registry built from it is `internal/withingsapi/data/endpoints.json`.
+[API-ENDPOINTS.md](API-ENDPOINTS.md) is the full reference with sources.
 
-## Coverage
+The tables in this file were generated from `withings schema` and an MCP
+`tools/list` call against the binary (`0.1.0`), not typed by hand.
 
-The CLI implements all **35 production data GET routes**: 19 collection or
-personal-info routes and 16 individual-document routes. It also implements
-all **34 sandbox data GET routes**: 18 collections and 16 document routes.
-Personal info has no sandbox route. The MCP server exposes all 19 data types
-as tools; individual-document lookup is available through the CLI’s optional
-`document_id` argument, rather than a separate MCP tool.
+## Summary
 
-| API data type | CLI | MCP tool |
-|---|---|---|
-| `daily_sleep` | `oura sleep` | `oura_sleep` |
-| `sleep` | `oura sleep-periods` | `oura_sleep_periods` |
-| `sleep_time` | `oura sleep-time` | `oura_sleep_time` |
-| `daily_activity` | `oura activity` | `oura_activity` |
-| `daily_readiness` | `oura readiness` | `oura_readiness` |
-| `daily_stress` | `oura stress` | `oura_stress` |
-| `daily_resilience` | `oura resilience` | `oura_resilience` |
-| `daily_spo2` | `oura spo2` | `oura_spo2` |
-| `daily_cardiovascular_age` | `oura cardio-age` | `oura_cardio_age` |
-| `vO2_max` | `oura vo2max` | `oura_vo2max` |
-| `heartrate` | `oura heartrate` | `oura_heartrate` |
-| `ring_battery_level` | `oura battery` | `oura_battery` |
-| `workout` | `oura workouts` | `oura_workouts` |
-| `session` | `oura sessions` | `oura_sessions` |
-| `enhanced_tag` | `oura tags` | `oura_tags` |
-| `tag` | `oura tags-legacy` | `oura_tags_legacy` |
-| `rest_mode_period` | `oura rest-mode` | `oura_rest_mode` |
-| `ring_configuration` | `oura ring` | `oura_ring` |
-| `personal_info` | `oura profile` | `oura_profile` |
+The CLI implements **all 63 vendor operations**: the 62 RPC actions plus the
+browser authorization URL. Each one is a `withings <service> <action>` command
+and a `withings_<service>_<action>` MCP tool.
 
-The six webhook subscription operations are **not implemented**: list, create,
-get, update, delete, and renew. They use application client credentials and
-manage subscriptions to a hosted webhook receiver. The CLI is a read-only
-data client and does not host a receiver or manage webhook subscriptions.
-Coverage claims refer to user data, rather than the entire management API.
+| Service | Endpoints | Public read | Public mutating | Partner read | Partner mutating |
+|---|---|---|---|---|---|
+| `oauth2` | 7 | 2 | 2 | 1 | 2 |
+| `signature` | 1 | 1 | 0 | 0 | 0 |
+| `measure` | 5 | 4 | 0 | 0 | 1 |
+| `heart` | 2 | 2 | 0 | 0 | 0 |
+| `stetho` | 2 | 2 | 0 | 0 | 0 |
+| `sleep` | 2 | 2 | 0 | 0 | 0 |
+| `user` | 7 | 2 | 0 | 1 | 4 |
+| `notify` | 5 | 2 | 3 | 0 | 0 |
+| `rawdata` | 3 | 0 | 0 | 1 | 2 |
+| `device` | 4 | 0 | 0 | 1 | 3 |
+| `dropshipment` | 5 | 0 | 0 | 1 | 4 |
+| `order` | 1 | 0 | 0 | 1 | 0 |
+| `survey` | 5 | 0 | 0 | 3 | 2 |
+| `answers` | 1 | 0 | 0 | 1 | 0 |
+| `nudge` | 5 | 0 | 0 | 2 | 3 |
+| `nudgecampaign` | 8 | 0 | 0 | 3 | 5 |
+| **total** | **63** | **17** | **5** | **15** | **26** |
 
-## Changes since OpenAPI 1.35
+- **Audience.** "public" endpoints work with any app created in the
+  self-serve developer dashboard. "partner" endpoints need a Withings
+  contract (partner/enterprise plan, RPM, cellular devices, research); an
+  ordinary app is refused.
+- **Mutating** endpoints change state at Withings. They are sent once, never
+  retried, and take `--dry-run` (CLI) or `dry_run` (MCP).
+- **Served with** is the `withings mcp serve` flag set that exposes the tool:
+  none for public read-only tools, `--allow-write` for mutating ones,
+  `--partner` for partner ones, both for partner mutating ones. On the CLI
+  every command is always available.
+- **Auth.** "bearer" is the user's access token. "signed" is a nonce plus an
+  HMAC made with the application's client ID and secret, with no user token.
+  "none" is the authorization URL, which the CLI only builds.
+- **Paging.** `more`/`offset` endpoints accept `--offset` and `--all`.
 
-- No data paths or document fields were added or removed.
-- The server URL is now correctly `https://api.ouraring.com`.
-- OAuth scopes now include `heart_health`; the spec uses `spo2` instead of
-  its previous `spo2Daily` spelling. Default login omits the scope parameter
-  to request all available scopes, so no hardcoded scope list blocks them.
-  Re-run `oura auth login` if an earlier consent omitted heart-health access.
-- OAuth authorization and token URLs remain
-  `https://cloud.ouraring.com/oauth/authorize` and
-  `https://api.ouraring.com/oauth/token`. Application registration moved to
-  the [Oura Developer Portal](https://developer.ouraring.com/).
-- Validation errors can include `ctx` and `input`; the client already
-  preserves structured API error details. Rate-limit guidance emphasizes
-  the per-token and per-application response headers.
+## Endpoints
 
-## Verification and limits
+| # | Vendor operation | Service | Action | CLI command | MCP tool | Served with | Audience | Mutating | Auth | Scopes | Paging |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Authorization URL | `oauth2` | `authorize2` | `withings oauth2 authorize2` | `withings_oauth2_authorize2` | default | public | no | none | - | - |
+| 2 | OAuth 2.0 - Create OAuth2.0 application | `oauth2` | `createclient` | `withings oauth2 createclient` | `withings_oauth2_createclient` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 3 | OAuth 2.0 - Get access to demo account | `oauth2` | `getdemoaccess` | `withings oauth2 getdemoaccess` | `withings_oauth2_getdemoaccess` | default | public | no | signed | - | - |
+| 4 | OAuth 2.0 - Get user list | `oauth2` | `listusers` | `withings oauth2 listusers` | `withings_oauth2_listusers` | `--partner` | partner | no | signed | - | `more`/`offset` |
+| 5 | OAuth 2.0 - Retrieve a new authorization code | `oauth2` | `recoverauthorizationcode` | `withings oauth2 recoverauthorizationcode` | `withings_oauth2_recoverauthorizationcode` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 6 | OAuth 2.0 - Request Access and Refresh Tokens | `oauth2` | `requesttoken` | `withings oauth2 requesttoken` | `withings_oauth2_requesttoken` | `--allow-write` | public | yes | signed | - | - |
+| 7 | OAuth 2.0 - Revoke user access | `oauth2` | `revoke` | `withings oauth2 revoke` | `withings_oauth2_revoke` | `--allow-write` | public | yes | signed | - | - |
+| 8 | Signature v2 - Getnonce | `signature` | `getnonce` | `withings signature getnonce` | `withings_signature_getnonce` | default | public | no | signed | - | - |
+| 9 | Measure - Getmeas | `measure` | `getmeas` | `withings measure getmeas` | `withings_measure_getmeas` | default | public | no | bearer | user.metrics | `more`/`offset` |
+| 10 | Measure v2 - Confirmuser | `measure` | `confirmuser` | `withings measure confirmuser` | `withings_measure_confirmuser` | `--allow-write` + `--partner` | partner | yes | bearer | user.metrics | - |
+| 11 | Measure v2 - Getactivity | `measure` | `getactivity` | `withings measure getactivity` | `withings_measure_getactivity` | default | public | no | bearer | user.activity | `more`/`offset` |
+| 12 | Measure v2 - Getintradayactivity | `measure` | `getintradayactivity` | `withings measure getintradayactivity` | `withings_measure_getintradayactivity` | default | public | no | bearer | user.activity | - |
+| 13 | Measure v2 - Getworkouts | `measure` | `getworkouts` | `withings measure getworkouts` | `withings_measure_getworkouts` | default | public | no | bearer | user.activity | `more`/`offset` |
+| 14 | Heart v2 - Get | `heart` | `get` | `withings heart get` | `withings_heart_get` | default | public | no | bearer | user.metrics | - |
+| 15 | Heart v2 - List | `heart` | `list` | `withings heart list` | `withings_heart_list` | default | public | no | bearer | user.metrics | `more`/`offset` |
+| 16 | Stetho v2 - Get | `stetho` | `get` | `withings stetho get` | `withings_stetho_get` | default | public | no | bearer | user.metrics | - |
+| 17 | Stetho v2 - List | `stetho` | `list` | `withings stetho list` | `withings_stetho_list` | default | public | no | bearer | user.metrics | `more`/`offset` |
+| 18 | Sleep v2 - Get | `sleep` | `get` | `withings sleep get` | `withings_sleep_get` | default | public | no | bearer | user.activity | - |
+| 19 | Sleep v2 - Getsummary | `sleep` | `getsummary` | `withings sleep getsummary` | `withings_sleep_getsummary` | default | public | no | bearer | user.activity | `more`/`offset` |
+| 20 | User v2 - Activate | `user` | `activate` | `withings user activate` | `withings_user_activate` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 21 | User v2 - Addtorpm | `user` | `addtorpm` | `withings user addtorpm` | `withings_user_addtorpm` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 22 | User v2 - Get | `user` | `get` | `withings user get` | `withings_user_get` | `--partner` | partner | no | signed | - | - |
+| 23 | User v2 - Getdevice | `user` | `getdevice` | `withings user getdevice` | `withings_user_getdevice` | default | public | no | bearer | user.info | - |
+| 24 | User v2 - Getgoals | `user` | `getgoals` | `withings user getgoals` | `withings_user_getgoals` | default | public | no | bearer | user.metrics, user.info (any) | - |
+| 25 | User v2 - Link | `user` | `link` | `withings user link` | `withings_user_link` | `--allow-write` + `--partner` | partner | yes | bearer | user.info | - |
+| 26 | User v2 - Unlink | `user` | `unlink` | `withings user unlink` | `withings_user_unlink` | `--allow-write` + `--partner` | partner | yes | bearer | user.info | - |
+| 27 | Notify - Get | `notify` | `get` | `withings notify get` | `withings_notify_get` | default | public | no | bearer | user.activity, user.metrics (any) | - |
+| 28 | Notify - List | `notify` | `list` | `withings notify list` | `withings_notify_list` | default | public | no | bearer | user.activity, user.metrics, user.info, user.sleepevents (any) | - |
+| 29 | Notify - Revoke | `notify` | `revoke` | `withings notify revoke` | `withings_notify_revoke` | `--allow-write` | public | yes | bearer | user.activity, user.metrics (any) | - |
+| 30 | Notify - Subscribe | `notify` | `subscribe` | `withings notify subscribe` | `withings_notify_subscribe` | `--allow-write` | public | yes | bearer | user.activity, user.metrics, user.info, user.sleepevents (any) | - |
+| 31 | Notify - Update | `notify` | `update` | `withings notify update` | `withings_notify_update` | `--allow-write` | public | yes | bearer | user.activity, user.metrics (any) | - |
+| 32 | Rawdata v2 - Activate | `rawdata` | `activate` | `withings rawdata activate` | `withings_rawdata_activate` | `--allow-write` + `--partner` | partner | yes | bearer | - | - |
+| 33 | Rawdata v2 - Deactivate | `rawdata` | `deactivate` | `withings rawdata deactivate` | `withings_rawdata_deactivate` | `--allow-write` + `--partner` | partner | yes | bearer | - | - |
+| 34 | Rawdata v2 - Get | `rawdata` | `get` | `withings rawdata get` | `withings_rawdata_get` | `--partner` | partner | no | bearer | - | `more`/`offset` |
+| 35 | Device v2 - Disablefeature | `device` | `disablefeature` | `withings device disablefeature` | `withings_device_disablefeature` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 36 | Device v2 - Enablefeature | `device` | `enablefeature` | `withings device enablefeature` | `withings_device_enablefeature` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 37 | Device v2 - Endpartnerprogram | `device` | `endpartnerprogram` | `withings device endpartnerprogram` | `withings_device_endpartnerprogram` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 38 | Device v2 - Getfeatures | `device` | `getfeatures` | `withings device getfeatures` | `withings_device_getfeatures` | `--partner` | partner | no | signed | - | - |
+| 39 | Dropshipment v2 - Createorder | `dropshipment` | `createorder` | `withings dropshipment createorder` | `withings_dropshipment_createorder` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 40 | Dropshipment v2 - Createuserorder | `dropshipment` | `createuserorder` | `withings dropshipment createuserorder` | `withings_dropshipment_createuserorder` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 41 | Dropshipment v2 - Delete | `dropshipment` | `delete` | `withings dropshipment delete` | `withings_dropshipment_delete` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 42 | Dropshipment v2 - Getorderstatus | `dropshipment` | `getorderstatus` | `withings dropshipment getorderstatus` | `withings_dropshipment_getorderstatus` | `--partner` | partner | no | signed | - | - |
+| 43 | Dropshipment v2 - Update | `dropshipment` | `update` | `withings dropshipment update` | `withings_dropshipment_update` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 44 | Order v2 - Getdetail | `order` | `getdetail` | `withings order getdetail` | `withings_order_getdetail` | `--partner` | partner | no | signed | - | - |
+| 45 | Survey v2 - Activate | `survey` | `activate` | `withings survey activate` | `withings_survey_activate` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 46 | Survey v2 - Deactivate | `survey` | `deactivate` | `withings survey deactivate` | `withings_survey_deactivate` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 47 | Survey v2 - Get | `survey` | `get` | `withings survey get` | `withings_survey_get` | `--partner` | partner | no | signed | - | - |
+| 48 | Survey v2 - List | `survey` | `list` | `withings survey list` | `withings_survey_list` | `--partner` | partner | no | signed | - | `more`/`offset` |
+| 49 | Survey v2 - Listusers | `survey` | `listusers` | `withings survey listusers` | `withings_survey_listusers` | `--partner` | partner | no | signed | - | - |
+| 50 | Answers v2 - Get | `answers` | `get` | `withings answers get` | `withings_answers_get` | `--partner` | partner | no | signed | - | - |
+| 51 | Nudge v2 - Create | `nudge` | `create` | `withings nudge create` | `withings_nudge_create` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 52 | Nudge v2 - Delete | `nudge` | `delete` | `withings nudge delete` | `withings_nudge_delete` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 53 | Nudge v2 - Get | `nudge` | `get` | `withings nudge get` | `withings_nudge_get` | `--partner` | partner | no | signed | - | - |
+| 54 | Nudge v2 - List | `nudge` | `list` | `withings nudge list` | `withings_nudge_list` | `--partner` | partner | no | signed | - | `more`/`offset` |
+| 55 | Nudge v2 - Update | `nudge` | `update` | `withings nudge update` | `withings_nudge_update` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 56 | Nudgecampaign v2 - Addusers | `nudgecampaign` | `addusers` | `withings nudgecampaign addusers` | `withings_nudgecampaign_addusers` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 57 | Nudgecampaign v2 - Create | `nudgecampaign` | `create` | `withings nudgecampaign create` | `withings_nudgecampaign_create` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 58 | Nudgecampaign v2 - Delete | `nudgecampaign` | `delete` | `withings nudgecampaign delete` | `withings_nudgecampaign_delete` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 59 | Nudgecampaign v2 - Get | `nudgecampaign` | `get` | `withings nudgecampaign get` | `withings_nudgecampaign_get` | `--partner` | partner | no | signed | - | - |
+| 60 | Nudgecampaign v2 - List | `nudgecampaign` | `list` | `withings nudgecampaign list` | `withings_nudgecampaign_list` | `--partner` | partner | no | signed | - | `more`/`offset` |
+| 61 | Nudgecampaign v2 - Listusers | `nudgecampaign` | `listusers` | `withings nudgecampaign listusers` | `withings_nudgecampaign_listusers` | `--partner` | partner | no | signed | - | `more`/`offset` |
+| 62 | Nudgecampaign v2 - Removeusers | `nudgecampaign` | `removeusers` | `withings nudgecampaign removeusers` | `withings_nudgecampaign_removeusers` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
+| 63 | Nudgecampaign v2 - Update | `nudgecampaign` | `update` | `withings nudgecampaign update` | `withings_nudgecampaign_update` | `--allow-write` + `--partner` | partner | yes | signed | - | - |
 
-- `TestDataRoutesMatchOpenAPISpec` compares the complete production and
-  sandbox data route sets in both directions, including document lookup,
-  date/datetime filters, pagination, and query parameters. A new upstream
-  data route fails the test until the registry is updated.
-- Existing field-contract tests pass against 1.41. Live-verified exceptions
-  remain: heart-rate and battery samples contain `producer_timestamp` rather
-  than the spec’s `timestamp_unix`, and resilience ignores field projection.
-  The sandbox does not implement projection or latest-sample filtering.
-- All 18 sandbox collections returned valid JSON in live probes.
-- All 16 sandbox document routes returned upstream HTTP 500 when given IDs
-  returned by the corresponding sandbox collections. The CLI surfaced the
-  errors in its JSON error envelope. Use sandbox collections to explore
-  data; sandbox document lookup was not verified working.
-- Live production reads could not be verified: the installed CLI reported
-  `no_credentials`. Signing into the developer portal does not store CLI
-  credentials; run `oura auth login` to connect it. No private health data
-  or credentials are included in this report.
-- CLI, MCP, pagination, field validation, and error-handling unit tests pass
-  with the race detector.
+`dropshipment getorderstatus` is deprecated by Withings in favour of
+`order getdetail`.
+
+## Decoded commands
+
+Seven commands sit on top of the endpoints and decode their results. They are
+not vendor operations; they are listed here so the mapping is complete.
+
+| CLI command | MCP tool | Reads | Scopes | What it adds |
+|---|---|---|---|---|
+| `withings body` | `withings_body` | `measure getmeas` | user.metrics | Body composition from the scale (weight, fat, muscle, bone, water, ...), decoded. |
+| `withings bp` | `withings_bp` | `measure getmeas` | user.metrics | Blood pressure (systolic, diastolic) and pulse, decoded. |
+| `withings devices` | `withings_devices` | `user getdevice` | user.info | The user's devices (model, type, battery, last sync). |
+| `withings goals` | `withings_goals` | `user getgoals` | user.metrics, user.info | The user's goals: daily steps, sleep duration, target weight (decoded to kg). |
+| `withings measures` | `withings_measures` | `measure getmeas` | user.metrics | Measures decoded to one record per value (weight, body composition, blood pressure, ...). |
+| `withings weight` | `withings_weight` | `measure getmeas` | user.metrics | Weight history, decoded to kilograms. |
+| `withings whoami` | `withings_whoami` | stored credentials only | - | Who the stored credentials belong to (user id, scopes, demo flag). No network call. |
+
+`withings auth login|status|refresh|logout`, `withings doctor`,
+`withings schema`, `withings version` and `withings mcp serve` are tool
+commands with no vendor endpoint of their own. `auth login`, `auth refresh`
+and `auth logout` call `oauth2 requesttoken`, `signature getnonce` and
+`oauth2 revoke` internally. Over MCP, `withings_auth_status` and
+`withings_version` are the diagnostic tools.
+
+## How coverage is verified
+
+- `TestRegistryCoversVendorSpec` parses the vendor OpenAPI document and fails
+  if any operation lacks a registry entry with the same URL, method and
+  action, or the reverse. A new upstream operation fails the test until the
+  registry is updated.
+- `TestEveryEndpointHasACommand` fails if a registry entry lacks a CLI command
+  or a flag for one of its parameters.
+- Parameter validation, date conversion, the 24-hour window rule, pagination,
+  status-code mapping, retry rules and the MCP tool sets are covered by unit
+  tests against a local fake server.
+
+## Limits of this audit
+
+- **No live account was used.** Requests and response handling are tested
+  against fakes built from the spec and the guide. Live behaviour was probed
+  only without authentication (invalid token, missing parameters) to confirm
+  the error envelope.
+- **Partner endpoints are untested against Withings.** They are built from the
+  spec; no partner contract was available.
+- **Points the spec leaves open** are marked UNVERIFIED in
+  [API-ENDPOINTS.md](API-ENDPOINTS.md) and in the affected commands' help:
+  among them the `offset` input of `sleep getsummary`, the shape of
+  `sleep get`'s `series`, and which of the two documented window limits
+  `sleep get` enforces (the CLI assumes 24 hours).
+- **Plan gating applies to data, not only endpoints.** On the free plan many
+  advanced biomarkers are absent from the responses of public endpoints; see
+  the measure-type table in [API-ENDPOINTS.md](API-ENDPOINTS.md).

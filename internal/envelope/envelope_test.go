@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"testing"
 )
 
@@ -70,6 +71,13 @@ func TestFrom(t *testing.T) {
 		got := From(orig)
 		if got != orig {
 			t.Errorf("From(*Error) should return the same pointer, got a new one: %+v", got)
+		}
+	})
+	t.Run("a wrapped *Error keeps its kind", func(t *testing.T) {
+		orig := New(KindRateLimit, "rate_limited", "slow down", "wait")
+		got := From(fmt.Errorf("page 3: %w", orig))
+		if got != orig {
+			t.Errorf("From(wrapped *Error) = %+v, want the wrapped envelope", got)
 		}
 	})
 	t.Run("plain error coerces to KindInternal", func(t *testing.T) {

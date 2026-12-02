@@ -10,6 +10,7 @@ package envelope
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 )
@@ -107,8 +108,9 @@ func From(err error) *Error {
 	if err == nil {
 		return nil
 	}
-	if e, ok := err.(*Error); ok {
-		return e
+	var e *Error
+	if errors.As(err, &e) {
+		return e // also when wrapped with %w, so the kind survives
 	}
 	return New(KindInternal, "unexpected", err.Error(), "")
 }

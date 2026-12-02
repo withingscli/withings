@@ -12,6 +12,14 @@ An agent-first CLI and MCP server for the Withings API, in Go. Binary name: `wit
 - **Sanitized stderr.** Human progress goes to stderr, stripped of ANSI, bidi and zero-width characters.
 - **MCP server built in.** `withings mcp serve` exposes the same operations as MCP tools over stdio.
 
+The stdout rule has no exceptions an agent has to know about:
+
+- `--help`, `-h` and `withings help [command]` print the help text on stderr and one JSON document on stdout (`{"command","short","usage","subcommands"?,"schema"}`) whose `schema` field is the `withings schema ...` call that describes the same command. `help` with an unknown command is a `usage` error.
+- `--version` prints the same JSON as `withings version`.
+- A panic is reported as an `internal` envelope (exit 1), never a Go stack trace with Go's own exit code 2.
+- SIGINT and SIGTERM cancel the running command instead of killing the process: a plain command prints the `network`/`canceled` envelope, and an `--all` stream ends with its summary line (`"ok":false`). A second signal kills the process.
+- The one command whose stdout is not JSON is cobra's generated `withings completion <shell>`, which prints a shell script by definition; it is not in the schema.
+
 The Withings API itself (protocol, status codes, signing, date conventions, measure types, gotchas) is documented in [API-ENDPOINTS.md](API-ENDPOINTS.md). This file covers how the tool is built on it.
 
 ## Endpoint registry contract (single source of truth)
@@ -66,12 +74,19 @@ Curated commands (`withingsapi.CuratedCommands`: measures, weight, body, bp, dev
 
 ## HTTP client
 
-- `POST <base>/<path>`, form-encoded, `User-Agent: withings-cli/<version>`. The base URL is `https://wbsapi.withings.net`, overridable with `WITHINGS_API_BASE`.
+- `POST <base>/<path>`, form-encoded, `User-Agent: withings-cli/<version>`. The base URL is `https://wbsapi.withings.net`, overridable with `WITHINGS_API_BASE`. The override applies to every request the tool sends: data calls and also the token exchange, refresh, `getnonce` and revoke in `cliauth`. The browser consent URL is on another host and has its own override, `WITHINGS_AUTHORIZE_URL`. Both must be `https://`; plain `http://` is accepted for localhost only, because these hosts receive the client secret and the tokens. Anything else is a `config` error before a request is made.
+- Redirects are never followed: Go would re-send the form body (signature, refresh token, client secret) to the redirect target.
 - Withings answers HTTP 200 with `{"status","body","error"}`. Status 0 prints `body` as-is. Any other status becomes an error envelope carrying the status (table below).
 - Bearer endpoints use `cliauth.AccessToken` (the `--token` flag and `WITHINGS_TOKEN` override it). A stored token that Withings rejects is force-refreshed once and the call repeated.
 - Signed endpoints fetch a nonce through the registry's own `signature getnonce` and sign `action,client_id,nonce` with `cliauth.Signature`, the same HMAC that login and revoke use. The client id and secret come from `WITHINGS_CLIENT_ID`/`WITHINGS_CLIENT_SECRET` or the stored credentials.
 - Read-only calls are retried up to three times on transport errors, HTTP 5xx and status 522. Mutating calls are never retried. Status 601 (rate limit) is not retried: the limit is per minute.
 - Credentials are resolved lazily, so `--dry-run` and validation errors need none.
+- `--all` stops with `pagination_stuck` when Withings reports more data with an offset it has already handed out (the same one again, or a cycle), instead of looping.
+
+## Credential store and refresh
+
+- Tokens and the client secret are one JSON blob in the OS keyring, or in `credentials.enc` (AES-256-GCM, mode 0600, written through a temp file and rename) next to its key `credentials.key` (0600) when no keyring is available. The key is created once, atomically, and never replaced: an unreadable or corrupt key is reported as a `config` error, because a new key would make the stored refresh token undecryptable.
+- Withings rotates the refresh token on every refresh. A refresh is serialized across processes by a lock on `refresh.lock` in the config directory (`flock` on Unix, `LockFileEx` on Windows, both released by the system if the holder dies), the store is re-read under the lock, and the rotated pair is saved before the new access token is used.
 
 ## Error kinds and exit codes
 

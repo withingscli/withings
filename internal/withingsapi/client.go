@@ -20,11 +20,12 @@ import (
 )
 
 // DefaultBaseURL is the EU-cloud API host. Tests (and contracted US-cloud
-// partners) override it with the WITHINGS_API_BASE environment variable.
-const DefaultBaseURL = "https://wbsapi.withings.net"
+// partners) override it with the WITHINGS_API_BASE environment variable, which
+// the OAuth requests in cliauth honor too.
+const DefaultBaseURL = cliauth.DefaultAPIBase
 
 // EnvAPIBase overrides the API base URL.
-const EnvAPIBase = "WITHINGS_API_BASE"
+const EnvAPIBase = cliauth.EnvAPIBase
 
 const (
 	maxBodyBytes  = 64 << 20
@@ -56,13 +57,9 @@ type Client struct {
 
 // New builds a client with the given HTTP timeout, honoring WITHINGS_API_BASE.
 func New(version string, timeout time.Duration) *Client {
-	base := strings.TrimRight(os.Getenv(EnvAPIBase), "/")
-	if base == "" {
-		base = DefaultBaseURL
-	}
 	return &Client{
-		BaseURL:   base,
-		HTTP:      &http.Client{Timeout: timeout},
+		BaseURL:   cliauth.APIBase(),
+		HTTP:      &http.Client{Timeout: timeout, CheckRedirect: cliauth.NoRedirect},
 		UserAgent: "withings-cli/" + version,
 		Backoff:   500 * time.Millisecond,
 	}
@@ -83,7 +80,7 @@ func (ep *Endpoint) AuthMode(params url.Values) string {
 
 func (ep *Endpoint) requestURL(base string) string {
 	if !ep.RPC() {
-		return ep.URL
+		return cliauth.AuthorizeEndpoint() // the browser consent URL lives on another host
 	}
 	return base + "/" + ep.Path
 }
@@ -102,7 +99,10 @@ type Preview struct {
 	Params   map[string]string `json:"params"`
 }
 
-var secretParams = []string{"signature", "client_secret", "refresh_token", "code", "access_token"}
+// secretParams are redacted in a preview: credentials the client adds, and
+// caller-supplied values that are themselves bearer-like secrets.
+var secretParams = []string{"signature", "client_secret", "refresh_token", "code", "access_token",
+	"signal_token", "recovery_code"}
 
 // Preview describes the request Call would send for normalized params. It
 // touches neither the network nor the credential store.
@@ -312,7 +312,7 @@ func (c *Client) authorizeURL(ctx context.Context, ep *Endpoint, params url.Valu
 	}
 	q.Set("client_id", id)
 	return json.Marshal(map[string]string{
-		"url":  ep.URL + "?" + q.Encode(),
+		"url":  ep.requestURL(c.BaseURL) + "?" + q.Encode(),
 		"note": "open this URL in a browser; the redirect carries ?code=...&state=... and the code is valid for 30 seconds",
 	})
 }
@@ -324,7 +324,7 @@ func (c *Client) authorizeURL(ctx context.Context, ep *Endpoint, params url.Valu
 func (c *Client) Stream(ctx context.Context, ep *Endpoint, params url.Values, emit func(json.RawMessage) error) (int, error) {
 	pages := 0
 	for _, win := range ep.windows(params) {
-		offset := win.Get("offset")
+		seen := map[string]bool{win.Get("offset"): true}
 		for {
 			if pages >= maxPages {
 				return pages, envelope.New(envelope.KindAPI, "pagination_runaway",
@@ -348,12 +348,15 @@ func (c *Client) Stream(ctx context.Context, ep *Endpoint, params url.Values, em
 			if !ep.Paginated() || !more {
 				break
 			}
-			if next == offset {
+			// An offset already requested (the same one again, or a cycle
+			// A, B, A, ...) would loop until the page cap, re-emitting records
+			// and burning the rate limit the whole time.
+			if seen[next] {
 				return pages, envelope.New(envelope.KindAPI, "pagination_stuck",
 					fmt.Sprintf("%s: Withings reported more data but did not advance the offset (%s)", ep.Name(), next),
 					"retry later; pass --offset to resume manually")
 			}
-			offset = next
+			seen[next] = true
 			win = cloneValues(win)
 			win.Set("offset", next)
 		}

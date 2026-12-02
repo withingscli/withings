@@ -41,7 +41,6 @@ func run(t *testing.T, args ...string) (out string, env *envelope.Error, onStdou
 	t.Cleanup(func() { stdout = io.Discard })
 	root := newRootCmd()
 	root.SetArgs(args)
-	root.SetOut(io.Discard)
 	root.SetErr(io.Discard)
 	err := root.Execute()
 	if err == nil {

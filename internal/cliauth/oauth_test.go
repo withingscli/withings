@@ -83,10 +83,8 @@ func newFakeWithings(t *testing.T) *fakeWithings {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	origToken, origSig, origAuth := tokenURL, signatureURL, authorizeURL
-	tokenURL, signatureURL = srv.URL+"/v2/oauth2", srv.URL+"/v2/signature"
-	authorizeURL = srv.URL + "/oauth2_user/authorize2"
-	t.Cleanup(func() { tokenURL, signatureURL, authorizeURL = origToken, origSig, origAuth })
+	t.Setenv(EnvAPIBase, srv.URL)
+	t.Setenv(EnvAuthorizeURL, srv.URL+"/oauth2_user/authorize2")
 
 	t.Setenv(EnvConfigDir, t.TempDir())
 	t.Setenv(EnvKeyringBackend, "file")

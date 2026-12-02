@@ -218,3 +218,15 @@ func TestDevicesAndGoals(t *testing.T) {
 		t.Errorf("goals = %s\nwant    %s", raw, want)
 	}
 }
+
+// A corrupt exponent must not make Decimal build an enormous number.
+func TestDecimalRefusesAbsurdExponents(t *testing.T) {
+	for _, exp := range []int{1 << 30, -(1 << 30), 65, -65} {
+		if got := Decimal(json.Number("12"), exp); got.String() != "12" {
+			t.Errorf("Decimal(12, %d) = %.40s..., want the raw value back", exp, got)
+		}
+	}
+	if got := Decimal(json.Number("12"), -64); !strings.HasPrefix(got.String(), "0.000") {
+		t.Errorf("Decimal(12, -64) = %s", got)
+	}
+}

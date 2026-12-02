@@ -168,10 +168,18 @@ type measureGroup struct {
 	} `json:"measures"`
 }
 
+// maxExponent bounds the power of ten Decimal applies (Withings uses -9..3).
+const maxExponent = 64
+
 // Decimal returns value x 10^exponent as an exact JSON number (65750, -3 is
 // 65.75), with no floating-point rounding.
 func Decimal(value json.Number, exponent int) json.Number {
 	n, ok := new(big.Int).SetString(value.String(), 10)
+	if exponent > maxExponent || exponent < -maxExponent {
+		// Nothing real is near this; refuse to build a gigabyte-long number
+		// from a corrupt response. The raw pair is still in the record.
+		return value
+	}
 	if !ok {
 		// Not an integer (never documented); scale as a float rather than fail.
 		f, err := value.Float64()

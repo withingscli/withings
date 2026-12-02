@@ -163,16 +163,24 @@ func checkCredentialsPresent(creds cliauth.Credentials, credErr error, envToken 
 // the server's Date header and when it was observed, for the clock check.
 func checkNetwork(ctx context.Context) (doctorCheck, time.Time, time.Time) {
 	c := doctorCheck{Name: "network"}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+withingsAPIHost+"/", nil)
+	// The same base every other command talks to, so an override (a test
+	// server, a US-cloud host) is what gets diagnosed.
+	base := cliauth.APIBase()
+	host := base
+	if u, perr := url.Parse(base); perr == nil && u.Host != "" {
+		host = u.Host
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/", nil)
 	if err != nil {
 		c.Detail = err.Error()
 		return c, time.Time{}, time.Time{}
 	}
-	client := &http.Client{Timeout: time.Duration(globals.timeout) * time.Second}
+	req.Header.Set("User-Agent", "withings-cli/"+version)
+	client := &http.Client{Timeout: time.Duration(globals.timeout) * time.Second, CheckRedirect: cliauth.NoRedirect}
 	start := time.Now()
 	resp, err := client.Do(req)
 	if err != nil {
-		c.Detail = "cannot reach " + withingsAPIHost + ": " + err.Error()
+		c.Detail = "cannot reach " + host + ": " + err.Error()
 		c.Hint = "check your internet connection, DNS, or proxy settings, then run 'withings doctor' again"
 		return c, time.Time{}, time.Time{}
 	}
@@ -180,7 +188,7 @@ func checkNetwork(ctx context.Context) (doctorCheck, time.Time, time.Time) {
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
 	elapsed := time.Since(start)
 	c.OK = true
-	c.Detail = fmt.Sprintf("reached %s (HTTP %d in %s)", withingsAPIHost, resp.StatusCode, elapsed.Round(time.Millisecond))
+	c.Detail = fmt.Sprintf("reached %s (HTTP %d in %s)", host, resp.StatusCode, elapsed.Round(time.Millisecond))
 	serverDate, _ := http.ParseTime(resp.Header.Get("Date"))
 	// The Date header was stamped roughly mid-request.
 	return c, serverDate, start.Add(elapsed / 2)
@@ -226,7 +234,7 @@ func tokenResolveFailure(err error) doctorCheck {
 // answers HTTP 200 with a status field in the body, so the body decides.
 func checkTokenValid(ctx context.Context, token string) doctorCheck {
 	c := doctorCheck{Name: "token_valid"}
-	status, err := withingsStatus(ctx, "https://"+withingsAPIHost+"/v2/user", url.Values{"action": {"getdevice"}}, token)
+	status, err := withingsStatus(ctx, cliauth.APIBase()+"/v2/user", url.Values{"action": {"getdevice"}}, token)
 	if err != nil {
 		c.Detail = "could not reach Withings to validate the token: " + err.Error()
 		c.Hint = "check network connectivity, then run 'withings doctor' again"
@@ -297,7 +305,8 @@ func withingsStatus(ctx context.Context, endpoint string, form url.Values, token
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
-	client := &http.Client{Timeout: time.Duration(globals.timeout) * time.Second}
+	req.Header.Set("User-Agent", "withings-cli/"+version)
+	client := &http.Client{Timeout: time.Duration(globals.timeout) * time.Second, CheckRedirect: cliauth.NoRedirect}
 	resp, err := client.Do(req)
 	if err != nil {
 		return 0, err

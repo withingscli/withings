@@ -152,7 +152,9 @@ func (ep *Endpoint) applyDefaultWindow(form url.Values, o BuildOpts) {
 			if err != nil {
 				return
 			}
-			form.Set("startdateymd", endT.Add(-window).Format(time.DateOnly))
+			// Calendar days, not a duration: subtracting 168 hours from local
+			// midnight lands on the wrong date across a daylight-saving change.
+			form.Set("startdateymd", endT.AddDate(0, 0, -int(window/(24*time.Hour))).Format(time.DateOnly))
 		}
 		return
 	}
@@ -365,6 +367,12 @@ func splitCSV(s string) []string {
 func ParseTime(s string, endOfDay bool) (t time.Time, dateOnly bool, err error) {
 	s = strings.TrimSpace(s)
 	if n, perr := strconv.ParseInt(s, 10, 64); perr == nil && n >= 0 {
+		// 20261101 is a date somebody forgot the dashes in, not a moment in
+		// August 1970; reading it as seconds would silently query the wrong
+		// window and return nothing.
+		if _, cerr := time.Parse("20060102", s); cerr == nil && len(s) == 8 {
+			return time.Time{}, false, fmt.Errorf("ambiguous compact date %q", s)
+		}
 		return time.Unix(n, 0), false, nil
 	}
 	if t, perr := time.Parse(time.RFC3339, s); perr == nil {

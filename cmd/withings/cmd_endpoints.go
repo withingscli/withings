@@ -253,10 +253,23 @@ func collectParams(cmd *cobra.Command, params []withingsapi.Param) map[string]st
 func streamAll(label string, run func(emit func(any) error) (requests int, err error)) error {
 	nd := output.NewNDJSON(stdout)
 	emitted := 0
-	requests, runErr := run(func(rec any) error {
-		emitted++
-		return nd.Emit(rec)
-	})
+	var (
+		requests int
+		runErr   error
+	)
+	func() {
+		// A panic mid-stream must still end the stream with its summary line
+		// rather than a stack trace after half an NDJSON document.
+		defer func() {
+			if r := recover(); r != nil {
+				runErr = panicEnvelope(r)
+			}
+		}()
+		requests, runErr = run(func(rec any) error {
+			emitted++
+			return nd.Emit(rec)
+		})
+	}()
 	if runErr != nil && emitted == 0 && requests == 0 {
 		return runErr
 	}

@@ -5,7 +5,8 @@ package cliauth
 // Facts verified against developer.withings.com (integration guide + API
 // reference), which shape everything below:
 //
-//   - Authorize: GET https://account.withings.com/oauth2_user/authorize2 with
+//   - Authorize: GET https://account.withings.com/oauth2_user/authorize2 (see
+//     endpoints.go for the overrides) with
 //     response_type=code, client_id, state, a COMMA-separated scope and
 //     redirect_uri; the optional mode=demo logs in as Withings' demo user.
 //   - Token: POST https://wbsapi.withings.net/v2/oauth2, form-encoded, with
@@ -43,14 +44,6 @@ import (
 	"time"
 )
 
-// Endpoints are variables, not constants, so tests can point them at httptest
-// servers. Nothing outside tests assigns them.
-var (
-	authorizeURL = "https://account.withings.com/oauth2_user/authorize2"
-	tokenURL     = "https://wbsapi.withings.net/v2/oauth2"
-	signatureURL = "https://wbsapi.withings.net/v2/signature"
-)
-
 // DefaultRedirectURI is the loopback callback `withings auth login` listens on
 // unless --redirect-uri says otherwise. It must be registered verbatim as the
 // app's Callback URL at developer.withings.com. Withings' callback rules
@@ -67,7 +60,17 @@ var DefaultScopes = []string{"user.info", "user.metrics", "user.activity"}
 // oauthHTTP is a dedicated client for the token/signature endpoints so they
 // are not affected by a caller's API timeout choices. The timeout is kept
 // below the refresh lock's staleness threshold (see lock.go).
-var oauthHTTP = &http.Client{Timeout: 20 * time.Second}
+var oauthHTTP = &http.Client{Timeout: 20 * time.Second, CheckRedirect: NoRedirect}
+
+// UserAgent identifies this tool on the token, signature and revoke requests.
+// main sets it to "withings-cli/<version>", the same value data calls send.
+var UserAgent = "withings-cli"
+
+// NoRedirect is the redirect policy for every Withings API client: do not
+// follow. The API never redirects, and Go re-sends a POST body on a 307/308 —
+// here the client secret, refresh token or signature — to whatever host the
+// redirect names.
+func NoRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 // Operations, used to label APIError/NetError so Envelope can pick the hint.
 const (
@@ -192,6 +195,7 @@ func postForm(ctx context.Context, op, endpoint string, form url.Values, out any
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", UserAgent)
 
 	resp, err := oauthHTTP.Do(req)
 	if err != nil {
@@ -233,7 +237,7 @@ func postForm(ctx context.Context, op, endpoint string, form url.Values, out any
 func requestToken(ctx context.Context, op string, form url.Values) (tokenBody, error) {
 	var tb tokenBody
 	form.Set("action", "requesttoken")
-	if err := postForm(ctx, op, tokenURL, form, &tb); err != nil {
+	if err := postForm(ctx, op, tokenEndpoint(), form, &tb); err != nil {
 		return tb, err
 	}
 	if tb.AccessToken == "" {
@@ -271,7 +275,7 @@ func AuthorizeURL(clientID, redirectURI, state string, scopes []string, demo boo
 	if demo {
 		q.Set("mode", "demo")
 	}
-	return authorizeURL + "?" + q.Encode()
+	return AuthorizeEndpoint() + "?" + q.Encode()
 }
 
 // NewState returns an unguessable state value for one authorization attempt.
@@ -452,7 +456,6 @@ func Login(ctx context.Context, opts LoginOptions) (Credentials, error) {
 		} else {
 			fmt.Fprintln(stderr, "After approving, paste the full URL you were redirected to (within 30 seconds — the code expires fast) and press Enter:")
 		}
-		waiting++
 		go func() {
 			line, rerr := readLine(opts.Paste)
 			if strings.TrimSpace(line) == "" {
@@ -612,7 +615,7 @@ func getNonce(ctx context.Context, clientID, clientSecret string) (string, error
 	var body struct {
 		Nonce string `json:"nonce"`
 	}
-	err := postForm(ctx, opNonce, signatureURL, url.Values{
+	err := postForm(ctx, opNonce, signatureEndpoint(), url.Values{
 		"action":    {"getnonce"},
 		"client_id": {clientID},
 		"timestamp": {ts},
@@ -640,7 +643,7 @@ func Revoke(ctx context.Context, c Credentials) error {
 	if err != nil {
 		return err
 	}
-	return postForm(ctx, opRevoke, tokenURL, url.Values{
+	return postForm(ctx, opRevoke, tokenEndpoint(), url.Values{
 		"action":    {"revoke"},
 		"client_id": {c.ClientID},
 		"userid":    {c.UserID},

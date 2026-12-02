@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"sync"
 	"testing"
 	"time"
 )
@@ -174,5 +175,85 @@ func TestOpenHonorsFileBackendOverride(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "credentials.enc")); err != nil {
 		t.Errorf("expected credentials.enc under %s: %v", dir, err)
+	}
+}
+
+// Two processes saving for the first time must agree on one key: if the loser
+// overwrote the key file, the winner's credentials could never be decrypted.
+func TestFileStoreConcurrentFirstSaveSharesOneKey(t *testing.T) {
+	for round := 0; round < 20; round++ {
+		fs := newTestFileStore(t)
+		var wg sync.WaitGroup
+		errs := make(chan error, 8)
+		for i := 0; i < 8; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				errs <- fs.Save(sampleCreds())
+			}()
+		}
+		wg.Wait()
+		close(errs)
+		for err := range errs {
+			if err != nil {
+				t.Fatalf("round %d: concurrent Save: %v", round, err)
+			}
+		}
+		if _, err := fs.Load(); err != nil {
+			t.Fatalf("round %d: credentials are undecryptable after concurrent first saves: %v", round, err)
+		}
+		left, _ := filepath.Glob(filepath.Join(fs.dir, "*.tmp-*"))
+		if len(left) != 0 {
+			t.Errorf("round %d: temp files left behind: %v", round, left)
+		}
+	}
+}
+
+// A key that cannot be read must be reported, not replaced: replacing it
+// destroys the only way to decrypt the stored refresh token.
+func TestFileStoreUnreadableKeyIsNotReplaced(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("needs enforced Unix permission bits")
+	}
+	fs := newTestFileStore(t)
+	if err := fs.Save(sampleCreds()); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := os.ReadFile(fs.keyPath())
+	if err := os.Chmod(fs.keyPath(), 0o000); err != nil {
+		t.Fatal(err)
+	}
+	if err := fs.Save(sampleCreds()); err == nil {
+		t.Error("Save with an unreadable key must fail")
+	}
+	if _, err := fs.Load(); err == nil {
+		t.Error("Load with an unreadable key must fail")
+	}
+	if err := os.Chmod(fs.keyPath(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	after, _ := os.ReadFile(fs.keyPath())
+	if string(before) != string(after) {
+		t.Fatal("the unreadable key was overwritten with a new one")
+	}
+	if _, err := fs.Load(); err != nil {
+		t.Errorf("credentials no longer decrypt: %v", err)
+	}
+}
+
+// Reading never creates a key.
+func TestFileStoreLoadDoesNotCreateAKey(t *testing.T) {
+	fs := newTestFileStore(t)
+	if err := fs.Save(sampleCreds()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(fs.keyPath()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fs.Load(); err == nil {
+		t.Error("Load without the key must fail")
+	}
+	if _, err := os.Stat(fs.keyPath()); !os.IsNotExist(err) {
+		t.Error("Load created a new key file")
 	}
 }

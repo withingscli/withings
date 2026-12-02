@@ -121,7 +121,9 @@ var envDocs = []schemaEnv{
 	{cliauth.EnvClientSecret, "OAuth client secret, for `auth login` and signed endpoints"},
 	{cliauth.EnvConfigDir, "config directory holding stored credentials (same as --config)"},
 	{cliauth.EnvKeyringBackend, "set to \"file\" to force the encrypted-file credential store instead of the OS keyring"},
-	{withingsapi.EnvAPIBase, "API base URL override (default " + withingsapi.DefaultBaseURL + "); for tests and US-cloud partners"},
+	{cliauth.EnvAPIBase, "API base URL override (default " + cliauth.DefaultAPIBase + ") for every call including login, refresh and revoke; " +
+		"must be https (http only for localhost); for tests and US-cloud partners"},
+	{cliauth.EnvAuthorizeURL, "browser consent URL override (default " + cliauth.DefaultAuthorizeURL + "); same https rule"},
 }
 
 // localMutating are the non-endpoint commands that change state.

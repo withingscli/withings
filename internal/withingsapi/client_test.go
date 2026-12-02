@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -653,5 +654,67 @@ func TestNewHonorsBaseURLOverride(t *testing.T) {
 	t.Setenv(EnvAPIBase, "")
 	if c := New("dev", time.Second); c.BaseURL != DefaultBaseURL {
 		t.Errorf("BaseURL = %q", c.BaseURL)
+	}
+}
+
+// A redirect must not be followed: Go re-sends the POST body (signature,
+// refresh token, client secret) on a 307/308 to whichever host is named.
+func TestRedirectsAreNotFollowed(t *testing.T) {
+	var leaked atomic.Int32
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		leaked.Add(1)
+		fmt.Fprint(w, `{"status":0,"body":{}}`)
+	}))
+	defer other.Close()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL+r.URL.Path, http.StatusTemporaryRedirect)
+	}))
+	defer srv.Close()
+
+	t.Setenv(EnvAPIBase, srv.URL)
+	c := New("test", 5*time.Second)
+	c.Backoff = time.Millisecond
+	c.Token = func(context.Context) (string, error) { return "tok", nil }
+	_, err := c.Call(context.Background(), MustFind("measure", "getmeas"), url.Values{})
+	if env := envelope.From(err); err == nil || env.Kind != envelope.KindAPI || env.Reason != "http_error" {
+		t.Errorf("redirected call: got %v, want api/http_error", err)
+	}
+	if n := leaked.Load(); n != 0 {
+		t.Errorf("the request was re-sent to the redirect target %d time(s)", n)
+	}
+}
+
+// Offsets that cycle (5, 9, 5, ...) advance on every page, so comparing with
+// the previous offset alone never notices; the walk must still stop instead
+// of looping to the page cap and re-emitting the same records.
+func TestStreamStopsWhenOffsetsCycle(t *testing.T) {
+	f := newFake(t, func(c call) string {
+		next := "5"
+		if c.form.Get("offset") == "5" {
+			next = "9"
+		}
+		return ok(`{"series":[{"id":1}],"more":true,"offset":` + next + `}`)
+	})
+	_, err := f.client().Stream(context.Background(), MustFind("heart", "list"), nil,
+		func(json.RawMessage) error { return nil })
+	if env := envelope.From(err); env.Reason != "pagination_stuck" {
+		t.Errorf("err = %v, want pagination_stuck", err)
+	}
+	if f.count() != 3 {
+		t.Errorf("made %d requests, want 3", f.count())
+	}
+
+	// The decoded measure walk (--latest, --all) has the same guard.
+	g := newFake(t, func(c call) string {
+		next := "5"
+		if c.form.Get("offset") == "5" {
+			next = "9"
+		}
+		return ok(`{"measuregrps":[],"more":1,"offset":` + next + `}`)
+	})
+	cu, _ := FindCurated("weight")
+	_, err = cu.Run(context.Background(), g.client(), map[string]string{"latest": "true"}, BuildOpts{})
+	if env := envelope.From(err); env.Reason != "pagination_stuck" || g.count() != 3 {
+		t.Errorf("weight --latest: err = %v after %d requests, want pagination_stuck after 3", err, g.count())
 	}
 }

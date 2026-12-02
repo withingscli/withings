@@ -278,6 +278,7 @@ func measuresPage(ctx context.Context, c *Client, ep *Endpoint, params url.Value
 // page's decoded measures to fn. It returns the number of pages fetched.
 func walkMeasures(ctx context.Context, c *Client, ep *Endpoint, params url.Values, fn func(measuresHead, []Measure) error) (int, error) {
 	pages := 0
+	seen := map[string]bool{params.Get("offset"): true}
 	for {
 		head, ms, err := measuresPage(ctx, c, ep, params)
 		if err != nil {
@@ -290,10 +291,11 @@ func walkMeasures(ctx context.Context, c *Client, ep *Endpoint, params url.Value
 		if !head.more {
 			return pages, nil
 		}
-		if head.offset == params.Get("offset") || pages >= maxPages {
+		if seen[head.offset] || pages >= maxPages {
 			return pages, envelope.New(envelope.KindAPI, "pagination_stuck",
 				"measure getmeas: Withings reported more data but did not advance the offset", "retry later, or narrow the window")
 		}
+		seen[head.offset] = true
 		params = cloneValues(params)
 		params.Set("offset", head.offset)
 	}

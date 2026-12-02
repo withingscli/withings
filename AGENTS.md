@@ -1,129 +1,273 @@
-# AGENTS.md — operating manual for driving `oura`
+# AGENTS.md: operating manual for driving `withings`
 
-You are an LLM (or an agent runtime acting on one) calling the `oura` CLI, or
-its MCP twin (`oura mcp serve`). This file is the terse version of the
-contract; `README.md` has the prose and examples.
+You are an LLM (or an agent runtime acting for one) calling the `withings`
+CLI, or its MCP twin (`withings mcp serve`). This is the terse contract;
+`README.md` has the prose and examples.
 
 ## The contract
 
 - **stdout is JSON, and only JSON.** Exactly one of: a single JSON document,
-  an NDJSON stream terminated by a `{"type":"summary",...}` line, or an
-  error envelope `{"error":{...}}`. Never prose, never a partial line you
-  need to guess the end of.
-- **stderr is for humans.** Progress messages, warnings, onboarding hints.
-  It is sanitized (no ANSI/bidi/zero-width characters) and safe to read if
-  you want extra context, but you should never need to parse it to know
-  whether a call succeeded — the exit code and stdout already tell you that.
-- **Load `oura schema` once, at the start of a session**, instead of
-  shelling out to `--help`. It gives you every command's flags (name, type,
-  default, description), positional args, stdout shape (`"json"` or
-  `"json|ndjson(--all)"`), and exit codes, reflected live off the actual
-  command tree — it cannot go stale relative to the binary you're running.
-  `oura schema <command>` scopes it to one command.
+  an NDJSON stream ending in one `{"type":"summary",...}` line, or an error
+  envelope `{"error":{...}}`.
+- **stderr is for humans**: progress, warnings and a readable copy of any
+  error. It is sanitized (no ANSI, bidi or zero-width characters). You never
+  need it to know whether a call worked.
+- **The exit code and `.error.kind` always agree.** 0 is success.
+- **Secrets are not your business.** Credentials sit in the OS keyring. Do not
+  ask the user for tokens and do not print them. `withings auth status` tells
+  you whether you are logged in without revealing anything.
+
+## Start of session
+
+```sh
+withings schema --summary     # 1. compact index of every command (path, short, audience, mutating, stdout)
+withings schema weight        # 2. full detail for the commands you will use
+withings schema measure getactivity
+withings auth status          # 3. logged in? which scopes?
+```
+
+Do not load the full `withings schema` (about 175 KB) unless you need all of
+it, and do not scrape `--help`. A scoped entry gives each flag's `name`,
+`type`, `format`, `default`, `required`, `enum`, `enum_descriptions`, plus the
+command's `stdout`, `exit_codes`, `audience`, `mutating`, `auth`, `scopes`,
+`scopes_mode`, `one_of` and `endpoint`.
+
+In the summary, skip commands with `"audience":"partner"` unless the user has
+a Withings partner contract: an ordinary app is refused by them.
+
+## Which command
+
+Prefer the decoded commands. They return one record per measure with the
+arithmetic done:
+
+| Need | Command |
+|---|---|
+| weight | `withings weight` |
+| body composition (fat, muscle, bone, water, ...) | `withings body` |
+| blood pressure and pulse | `withings bp` |
+| any measure type(s) | `withings measures --types weight,fat_ratio` |
+| devices, battery, last sync | `withings devices` |
+| step, sleep and weight goals | `withings goals` |
+| who is logged in (no network) | `withings whoami` |
+| daily steps, distance, calories | `withings measure getactivity` |
+| workouts | `withings measure getworkouts` |
+| minute-level activity or heart rate | `withings measure getintradayactivity` |
+| nightly sleep summaries | `withings sleep getsummary` |
+| sleep stages and overnight series | `withings sleep get` |
+| ECG recordings, then one signal | `withings heart list`, `withings heart get --signalid N` |
+
+Useful flags on `measures`/`weight`/`body`/`bp`: `--latest` (newest measure of
+each type; follows pages itself; cannot be combined with `--all`),
+`--start`/`--end`, `--last-update`, `--all`.
+
+A decoded record:
+
+```json
+{"time":"2026-11-30T13:00:00+01:00","type":1,"key":"weight","value":72.345,"unit":"kg","grpid":1001,"deviceid":"f0e1d2c3b4a5968778695a4b3c2d1e0f","category":1,"attrib":0,"model":"Body+","raw":{"value":72345,"exponent":-3}}
+```
+
+(Illustrative values; produced by the binary against a local fake server.)
+Without `--all` the document is
+`{measures:[...], count, more, offset, timezone, updatetime, window}`.
 
 ## Reacting to failure
 
-Every non-zero exit prints exactly one JSON object to stdout:
+Every non-zero exit prints exactly one JSON object on stdout:
 
 ```json
-{"error":{"kind":"auth","code":2,"reason":"token_rejected","message":"HTTP 401: ...","hint":"run 'oura auth login' to store a valid token, or check OURA_TOKEN"}}
+{"error":{"kind":"auth","code":2,"reason":"no_credentials","message":"no Withings credentials are configured","hint":"run 'withings auth login', or set WITHINGS_TOKEN to an access token"}}
 ```
 
-`kind`/`code` are 1:1 and stable — branch on `.error.kind` (or the exit
-code, they always agree) to decide what to do next. `.error.hint` is always
-an actionable next command or fact, not filler; read it before improvising.
+`status` is present when Withings itself refused the call (its status
+number). Read `.error.hint` before improvising: it names the next command or
+the valid values.
 
 | code | kind | what happened | what you should do |
-|------|------|----------------|---------------------|
+|------|------|---------------|--------------------|
 | 0 | `ok` | success | proceed |
-| 1 | `internal` | a bug in ouracli | report it verbatim; don't retry blindly |
-| 2 | `auth` | missing/invalid/expired credentials, HTTP 401/403 | run `oura auth login`, or check `OURA_TOKEN` if you set it; **do not loop retrying** — it will not fix itself |
-| 3 | `usage` | you passed something invalid (bad flag, bad date, unknown command) | fix the invocation; consult `oura schema` if unsure of a flag name or type |
-| 4 | `config` | keyring/config-file problem, independent of any one request | run `oura doctor` and act on its hints before retrying |
-| 5 | `api` | Oura rejected or failed the request for a reason other than auth (4xx/5xx) | inspect `.error.reason` and `.error.message`; often not retryable without changing the request |
-| 6 | `network` | timeout, DNS failure, connection refused | transient — retry with backoff; consider raising `--timeout` |
-| 7 | `ratelimit` | HTTP 429 | back off; `.error.hint` carries the `Retry-After` seconds when Oura sent one |
-| 8 | `subscription` | HTTP 426 — this data requires an active Oura membership | not fixable by retrying or by you; tell the user |
+| 1 | `internal` | a bug in the CLI | report it verbatim; do not retry blindly |
+| 2 | `auth` | missing, invalid or expired credentials (Withings status 100-102, 200, 401) | ask the user to run `withings auth login`; **do not loop**. The CLI already tried one refresh |
+| 3 | `usage` | a bad flag, value or date, caught client-side or reported by Withings as invalid params | fix the invocation; the hint lists valid values; check `withings schema <command>` |
+| 4 | `config` | config directory or keyring problem | run `withings doctor` and act on its hints |
+| 5 | `api` | Withings failed or refused for another reason (not implemented, bad state, generic error) | inspect `.error.reason` and `.error.status`; usually not fixed by retrying unchanged |
+| 6 | `network` | timeout, DNS or connection failure, or Withings status 522 | retry with backoff; consider `--timeout` |
+| 7 | `ratelimit` | Withings status 601; 120 requests/minute per application on the free plan | wait 60 seconds, then retry with backoff. There is no `Retry-After` |
+| 8 | `forbidden` | missing OAuth scope, API plan or partner contract (Withings status 214, 277, 2553, 2555) | do not retry; tell the user. A missing scope needs a new `withings auth login` |
 
-A cobra-level usage error (unknown flag, wrong arg count) is coerced into the
-same `{"error":{"kind":"usage",...}}` shape and exit 3 — you never have to
-special-case cobra's own error text.
+Reasons you will meet most:
 
-## Sandbox mode
+| reason | kind | meaning |
+|---|---|---|
+| `no_credentials` | auth | nothing stored and no `WITHINGS_TOKEN` |
+| `no_client_credentials` | auth | a signed endpoint needs the app's client ID and secret and none are configured |
+| `invalid_token` | auth | Withings rejected the access token |
+| `bad_invocation` | usage | unknown command or flag |
+| `bad_date` | usage | a date is not `YYYY-MM-DD`, RFC 3339 or unix seconds |
+| `invalid_value` | usage | a value is outside the flag's enum; the hint lists valid values |
+| `unknown_measure_type` | usage | `--types` has an unknown key; the hint lists them |
+| `missing_required`, `missing_one_of` | usage | a required flag, or one of a group, is missing |
+| `conflicting_params`, `incomplete_params` | usage | flags that exclude each other, or half of a pair |
+| `window_too_large` | usage | more than 24 hours asked from a 24-hour endpoint |
+| `invalid_params` | usage | Withings rejected the parameters |
+| `rate_limited` | ratelimit | status 601 |
+| `not_entitled` | forbidden | scope, plan or partner contract missing |
+| `not_implemented`, `bad_state`, `upstream_error` | api | Withings status 2554, 524, anything else |
+| `request_failed`, `upstream_timeout` | network | could not reach Withings; Withings timed out |
 
-Every data command accepts `--sandbox`, which routes to Oura's public
-sandbox environment (`/v2/sandbox/usercollection/...`) instead of the real
-API. It requires **no credentials at all** and returns realistic fake data
-for every endpoint except `profile` (which has no sandbox route and returns
-a `usage`/`no_sandbox_route` error if you pass `--sandbox` to it). Use it to
-verify a query shape or explore the JSON before touching real credentials,
-or whenever you have none.
+Unknown commands and flags come back in the same envelope (exit 3), so you
+never parse cobra's own error text. `--help` prints its text on stderr and a
+small JSON pointer to the schema on stdout; use `withings schema <command>`
+instead. `withings doctor` always exits 0: read its
+`"ok"` field and per-check hints.
 
-`oura mcp serve --sandbox` runs the same sandbox routing for every MCP tool
-call in that server session.
+## Dates: read this before querying
 
-## Date windows — read this before querying
+- **Every date flag accepts `YYYY-MM-DD`, RFC 3339 or unix seconds.** Withings
+  wants epoch seconds on some endpoints (`startdate`, `enddate`, `lastupdate`)
+  and `YYYY-MM-DD` on others (`startdateymd`, `enddateymd`). The CLI converts,
+  so pass whichever form you have. Responses are not converted on raw
+  commands: `date`, `created`, `modified`, `startdate` come back as epoch
+  seconds, and `date` on activity and sleep summaries as `YYYY-MM-DD`.
+- A plain date is local midnight as a start and 23:59:59 as an end. One whole
+  day D is `--startdate D --enddate D` (or `--start D --end D`).
+- **Default windows** when you pass no dates: 30 days for
+  `measures`/`weight`/`body`/`bp`; 7 days for `measure getactivity`,
+  `measure getworkouts` and `sleep getsummary`; 24 hours for `sleep get`.
+  `measure getmeas`, `heart list`, `stetho list` and
+  `measure getintradayactivity` send no window unless you give one.
+- **A window or `lastupdate`, never both.** `--lastupdate` (`--last-update` on
+  decoded commands) means "everything created or modified since". Use it for
+  incremental sync: remember the largest `modified` you have seen and pass it
+  next time.
+- **24-hour limit.** `sleep get` and `measure getintradayactivity` return at
+  most 24 hours per call; Withings silently drops the rest. The CLI refuses a
+  longer window with `window_too_large`. Either narrow the window or pass
+  `--all`, which fetches the whole window in 24-hour chunks.
 
-**Never query a single day as `--start D --end D` (or
-`start_date=end_date`).** Oura's `end_date` is EXCLUSIVE on several
-endpoints — `activity`, `sleep-periods`, `workouts` — where a same-day query
-returns an empty `data` array with HTTP 200, indistinguishable from "no data
-exists". Worse, `workouts` filters on each workout's UTC start time rather
-than its `day`, so a `day=D` workout can even escape `[D, D+1)`.
+## Gotchas specific to Withings
 
-The reliable recipe: **query `--start D-1 --end D+1` and filter the returned
-documents on their `day` field yourself.** The daily score endpoints
-(`sleep`, `readiness`, `stress`, ...) happen to be end-inclusive, but the
-padded window is harmless there, so use one recipe everywhere.
-
-With no date flags at all you are safe: the default window is 7 days ago
-through **tomorrow**, chosen precisely so that today's activity and last
-night's sleep are always included.
-
-## Fields projection
-
-Most collection endpoints accept `--fields` (`fields` over MCP), a
-comma-separated projection that shrinks each document to just the fields you
-name (plus a per-endpoint anchor like `id`/`timestamp` that Oura always
-includes). The valid names for each command are listed in `oura schema`
-(the command's `fields` array and the `--fields` flag description) and in
-each MCP tool's description.
-
-Unknown names are validated **client-side** and rejected with an
-`unknown_field` usage error whose hint lists the valid names — the Oura API
-itself silently ignores unknown fields and would return full documents, so
-without this check a typo'd projection would "succeed" with the wrong,
-much larger payload. Note the sandbox ignores projections entirely; don't
-use `--sandbox` to check what a projection returns.
+- **`value x 10^unit`.** Raw `measure getmeas` returns integers with an
+  exponent: `{"value":72345,"type":1,"unit":-3}` is 72.345 kg. Use
+  `measures`/`weight`/`body`/`bp` instead, which apply it with exact decimal
+  arithmetic and name the type (`key`) and unit. Only use raw `getmeas` when
+  you need the untouched groups.
+- **`data_fields`.** Activity, workout and sleep metrics are returned only
+  when asked for. If you omit `--data-fields` the CLI sends every documented
+  field. Pass it to shrink a response. Names are validated client-side.
+- **Empty is not an error.** A measure type that needs Withings' Advanced
+  Biomarkers plan (ECG intervals, AFib, pulse wave velocity, vascular age,
+  VO2 max, skin temperature, visceral fat, segmental composition, nerve
+  scores, basal metabolic rate, ...) is simply absent on the free plan. Do not
+  tell the user their device did not measure it; say it may be plan-gated.
+- **`more` is 0/1 on `measure getmeas` and a boolean elsewhere.** Test
+  truthiness.
+- **`getintradayactivity` returns `series` as an object keyed by epoch
+  string**, not an array. With `--all` each entry is streamed as one record
+  with the key added as `timestamp`.
+- **Field names differ between endpoints**: `modelid` in activity, `model_id`
+  elsewhere; `sdnn1` in intraday activity, `sdnn_1` in `sleep get`.
+- **AFib and ECG values are classification codes**, not physical quantities.
+  Do not interpret them medically; report the value and the `meaning` the CLI
+  attaches when it has one.
+- **No profile endpoint.** An ordinary app cannot read the user's name, email
+  or birthdate. `whoami` gives the user id and scopes only.
+- **`user.sleepevents` is not in the default scopes.** It is only needed for
+  bed-in/bed-out notifications.
+- **Do not poll.** 120 requests per minute for the whole application; prefer
+  one `--lastupdate` call to repeated window scans.
 
 ## Pagination pattern
 
-Collection endpoints return `{"data":[...],"next_token":string|null}`. Two
-ways to consume it:
+Paged responses carry `more` and `offset`.
 
-1. **Manual paging** (CLI or MCP): call once, and if `next_token` is
-   non-null, call again passing it back as `--next-token`
-   (`next_token` as an MCP tool argument). Stop when it's null.
-2. **`--all`** (CLI only): pass `--all` and the CLI follows every page for
-   you, streaming one raw document per line to stdout as NDJSON, ending with
-   exactly one `{"type":"summary","count":N,"ok":bool}` line. If pagination
-   fails partway through, you still get exactly one summary line, with
-   `"ok":false` and an embedded `"error"` object — check `ok` before
-   trusting a `--all` run's `count`. There is no MCP equivalent of `--all`;
-   MCP tool calls always return a single page, so page manually there.
+1. **Manual** (CLI or MCP): if `more` is truthy, repeat the identical call
+   plus `--offset <offset>` (`offset` over MCP). Stop when `more` is falsy.
+2. **`--all`** (CLI only, on commands whose schema `stdout` is
+   `json|ndjson(--all)`): the CLI follows every page and streams one record
+   per line, then one summary line:
+
+   ```json
+   {"command":"bp","count":3,"ok":true,"requests":2,"type":"summary"}
+   ```
+
+   If a later page fails you still get exactly one summary line, with
+   `"ok":false` and an embedded `"error"`, and the error's exit code. **Check
+   `ok` before trusting `count`.** A stream with no summary line was cut off.
+   A failure before the first page prints the ordinary error envelope.
+
+`sleep get` and `measure getintradayactivity` are not paged; `--all` there
+walks the window in 24-hour chunks.
+
+## Mutating commands and `--dry-run`
+
+Commands with `"mutating": true` in the schema (`[mutating]` in their help)
+change state at Withings: `notify subscribe`, `notify update`,
+`notify revoke`, `oauth2 revoke`, `oauth2 requesttoken`, and most partner
+endpoints. `auth login`, `auth refresh` and `auth logout` change the stored
+credentials.
+
+- **Run `--dry-run` first** and show the user the request. It validates the
+  flags, prints the exact request with secrets redacted, sends nothing and
+  needs no credentials:
+
+  ```sh
+  withings notify subscribe --callbackurl https://example.com/hook --appli 1 --dry-run
+  ```
+
+  ```json
+  {"dry_run":true,"sent":false,"endpoint":"notify subscribe","mutating":true,"auth":"bearer","method":"POST","url":"https://wbsapi.withings.net/notify","headers":{"Authorization":"Bearer <redacted>","Content-Type":"application/x-www-form-urlencoded","User-Agent":"withings-cli/0.1.0"},"params":{"action":"subscribe","appli":"1","callbackurl":"https://example.com/hook"}}
+  ```
+
+- Only send a mutating command when the user asked for that change.
+- Mutating calls are never retried by the CLI. After a network error, check
+  the state (`withings notify list`) before sending again.
+- `--dry-run` exists on every raw `<service> <action>` command, not on the
+  decoded ones (they are read-only).
+- `withings auth logout` revokes the grant at Withings and removes that
+  user's notification subscriptions. Do not run it unprompted.
+- `oauth2 requesttoken` and `oauth2 getdemoaccess` print tokens on stdout.
+  Avoid them; `withings auth login` is the managed path.
+
+## Logging in
+
+Login needs a human with a browser and the client ID and secret of their own
+app from <https://developer.withings.com>. If you cannot open a browser for
+them, use the two-step flow:
+
+```sh
+withings auth login --print-url     # needs WITHINGS_CLIENT_ID; prints {"authorize_url": ...}
+```
+
+Have the user open `authorize_url`, approve, and give you the URL their
+browser was redirected to. The code in it is valid for **30 seconds**, so
+immediately run:
+
+```sh
+withings auth login --code '<the full redirected URL>'   # needs WITHINGS_CLIENT_SECRET
+```
+
+Pass the whole URL, not the bare code, so `state` is verified.
 
 ## MCP alternative
 
-Everything above applies identically over MCP: `oura mcp serve` exposes one
-tool per endpoint (`oura_sleep`, `oura_heartrate`, ...) plus
-`oura_auth_status` and `oura_version` (which build is serving the session:
-version, commit, build date, sandbox flag — call it when asked what version
-is running). Tool arguments mirror the CLI flags (`start_date`/
-`end_date` or `start_datetime`/`end_datetime`, `next_token`, `fields`,
-`latest`). A failed tool call returns the identical `{"error":{...}}`
-envelope as text content with `isError` set — same `.kind`/`.hint`
-semantics as the CLI table above. There is no schema-manifest tool; read
-each tool's `description` (generated from the same endpoint registry as
-`oura schema`) for its parameters, or shell out to `oura schema` once if
-you have CLI access alongside MCP. See `docs/MCP.md` for the full tool
-list.
+`withings mcp serve` exposes the same operations as tools:
+`withings_<service>_<action>` for raw endpoints (`withings_measure_getactivity`)
+and `withings_weight`, `withings_body`, `withings_bp`, `withings_measures`,
+`withings_devices`, `withings_goals`, `withings_whoami` for the decoded ones,
+plus `withings_auth_status` and `withings_version`.
+
+- Arguments are the CLI flags in snake_case (`data_fields`, `last_update`,
+  `startdateymd`); dates take the same three formats.
+- A failure is the same error envelope as text content with `isError` set:
+  same kinds, same reactions as the table above.
+- **No `--all`:** each call returns one page; page with `offset`. For the
+  24-hour endpoints call once per 24-hour window.
+- By default only public read-only tools exist. Mutating tools appear only if
+  the server was started with `--allow-write` (each takes `dry_run`), partner
+  tools only with `--partner`. Calling a tool that is not exposed is a
+  protocol error ("unknown tool"), not an envelope. `withings_version` reports
+  which classes the session exposes.
+- There is no schema tool: each tool's description and input schema carry the
+  same text as `withings schema`.
+
+See `docs/MCP.md` for the full tool list.

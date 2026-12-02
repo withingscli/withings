@@ -15,6 +15,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -126,7 +127,15 @@ func addTool(s *mcp.Server, name, desc string, schema map[string]any, readOnly b
 		InputSchema: schema,
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: readOnly, DestructiveHint: &destructive},
 	}
-	s.AddTool(tool, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	s.AddTool(tool, func(ctx context.Context, req *mcp.CallToolRequest) (res *mcp.CallToolResult, err error) {
+		// A panic in one tool call must not take the whole session down; it
+		// becomes that call's internal-error envelope.
+		defer func() {
+			if r := recover(); r != nil {
+				res, err = errorResult(envelope.New(envelope.KindInternal, "panic",
+					fmt.Sprintf("internal error in %s: %v", name, r), "this is a bug in withings; report it")), nil
+			}
+		}()
 		in := map[string]string{}
 		if raw := bytes.TrimSpace(req.Params.Arguments); len(raw) > 0 && !bytes.Equal(raw, []byte("null")) {
 			var args map[string]any

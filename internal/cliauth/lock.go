@@ -16,7 +16,8 @@ import (
 // has already superseded. Two layers guard against that:
 //
 //  1. Mutual exclusion. An advisory lock on <config dir>/refresh.lock (flock
-//     on Unix; an O_EXCL lock file with staleness detection elsewhere), plus
+//     on Unix, LockFileEx on Windows; an O_EXCL lock file with staleness
+//     detection elsewhere), plus
 //     an in-process mutex for concurrent MCP tool calls. A refresher re-reads
 //     the store AFTER acquiring the lock and skips the network call entirely
 //     if someone else already rotated. A file lock was chosen over a pure

@@ -1,9 +1,11 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -41,7 +43,14 @@ var globals globalOpts
 // stdout is where results go. Tests swap it.
 var stdout io.Writer = os.Stdout
 
+// stdoutWriter routes what cobra itself prints (--version) to the same stdout
+// as every command result.
+type stdoutWriter struct{}
+
+func (stdoutWriter) Write(p []byte) (int, error) { return stdout.Write(p) }
+
 func newRootCmd() *cobra.Command {
+	cliauth.UserAgent = "withings-cli/" + version
 	root := &cobra.Command{
 		Use:   "withings",
 		Short: "Agent-first CLI and MCP server for the Withings API",
@@ -50,7 +59,7 @@ func newRootCmd() *cobra.Command {
 			"manifest (`withings schema`).\n\n" +
 			"Decoded commands for everyday data: measures, weight, body, bp, devices, goals, whoami.\n" +
 			"Every Withings service action is also available raw as `withings <service> <action>`.",
-		Version:       fmt.Sprintf("%s (commit %s, built %s)", version, commit, date),
+		Version:       version,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		// --config is applied before any command runs by exporting it as
@@ -68,6 +77,15 @@ func newRootCmd() *cobra.Command {
 		"explicit access token override (not recommended; prefer the "+cliauth.EnvToken+" env var)")
 	root.PersistentFlags().StringVar(&globals.config, "config", "",
 		"config directory holding stored credentials (default: platform config dir)")
+
+	// --version, --help and `help` follow the stdout contract too: one JSON
+	// document on stdout, the human text on stderr.
+	root.SetOut(stdoutWriter{})
+	root.SetVersionTemplate(versionJSON() + "\n")
+	root.SetHelpFunc(helpAsJSON)
+	root.SetHelpCommand(newHelpCmd())
+	root.SetHelpCommandGroupID(groupTool)
+	root.SetCompletionCommandGroupID(groupTool)
 
 	root.AddGroup(
 		&cobra.Group{ID: groupCurated, Title: "Decoded data:"},
@@ -95,6 +113,15 @@ const (
 // resolution throughout the process (cliauth.ConfigDir) points at the chosen
 // directory.
 func applyGlobalConfig(cmd *cobra.Command, args []string) error {
+	if globals.timeout < 0 {
+		return envelope.New(envelope.KindUsage, "bad_timeout", "--timeout must not be negative",
+			"pass a number of seconds, e.g. --timeout 30 (0 disables the timeout)")
+	}
+	// The endpoint overrides receive credentials; refuse unusable or
+	// cleartext ones before any command can send anything.
+	if err := cliauth.CheckEndpoints(); err != nil {
+		return err
+	}
 	if globals.config != "" {
 		if err := os.Setenv(cliauth.EnvConfigDir, globals.config); err != nil {
 			return envelope.New(envelope.KindConfig, "config_dir_override", err.Error(),
@@ -102,6 +129,73 @@ func applyGlobalConfig(cmd *cobra.Command, args []string) error {
 		}
 	}
 	return nil
+}
+
+func versionInfo() map[string]any {
+	return map[string]any{"version": version, "commit": commit, "date": date}
+}
+
+// versionJSON is what --version prints: the same document as `withings version`.
+func versionJSON() string {
+	b, err := json.Marshal(versionInfo())
+	if err != nil {
+		return "{}"
+	}
+	// The string becomes a text/template; keep it inert.
+	return strings.NewReplacer("{{", "{ {", "}}", "} }").Replace(string(b))
+}
+
+// helpAsJSON serves --help and `withings help`: the usual help text goes to
+// stderr for the human, and stdout gets one JSON document pointing an agent
+// at the schema manifest, which is the machine-readable form of the same
+// information.
+func helpAsJSON(cmd *cobra.Command, _ []string) {
+	text := cmd.Long
+	if text == "" {
+		text = cmd.Short
+	}
+	fmt.Fprintln(os.Stderr, output.Sanitize(strings.TrimSpace(text)+"\n\n"+cmd.UsageString()))
+
+	schema := "withings schema"
+	if path := strings.TrimPrefix(cmd.CommandPath(), cmd.Root().Name()); path != "" {
+		schema += path
+	}
+	doc := map[string]any{
+		"command": cmd.CommandPath(),
+		"short":   cmd.Short,
+		"usage":   cmd.UseLine(),
+		"help":    "the help text was printed to stderr; the machine-readable description of this command is the schema",
+		"schema":  schema,
+	}
+	var subs []string
+	for _, c := range cmd.Commands() {
+		if c.IsAvailableCommand() {
+			subs = append(subs, c.Name())
+		}
+	}
+	if len(subs) > 0 {
+		doc["subcommands"] = subs
+	}
+	_ = printResult(doc)
+}
+
+// newHelpCmd replaces cobra's help command, which prints prose to stdout and
+// exits 0 even for a topic that does not exist.
+func newHelpCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:         "help [command...]",
+		Short:       "Help for a command (text on stderr; agents should read 'withings schema' instead)",
+		Annotations: map[string]string{annStdout: "json", annExitCodes: "0,3"},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			target := findCommand(cmd.Root(), args)
+			if target == nil {
+				return envelope.New(envelope.KindUsage, "unknown_command",
+					"no such command: "+strings.Join(args, " "), "run 'withings schema --summary' to list every command")
+			}
+			target.HelpFunc()(target, nil)
+			return nil
+		},
+	}
 }
 
 // newVersionCmd emits build metadata as JSON, the agent-readable counterpart to
@@ -113,11 +207,7 @@ func newVersionCmd() *cobra.Command {
 		Args:        cobra.NoArgs,
 		Annotations: map[string]string{annStdout: "json", annExitCodes: "0"},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return printResult(map[string]any{
-				"version": version,
-				"commit":  commit,
-				"date":    date,
-			})
+			return printResult(versionInfo())
 		},
 	}
 }

@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"time"
@@ -125,24 +126,85 @@ func (f fileStore) Backend() string { return "encrypted-file" }
 func (f fileStore) credPath() string { return filepath.Join(f.dir, "credentials.enc") }
 func (f fileStore) keyPath() string  { return filepath.Join(f.dir, "credentials.key") }
 
-func (f fileStore) loadOrCreateKey() ([]byte, error) {
-	if b, err := os.ReadFile(f.keyPath()); err == nil {
-		if len(b) != 32 {
-			return nil, fmt.Errorf("corrupt key file %s: want 32 bytes, got %d", f.keyPath(), len(b))
-		}
-		return b, nil
-	}
-	key := make([]byte, 32)
-	if _, err := rand.Read(key); err != nil {
+// loadKey reads the encryption key. A missing key is fs.ErrNotExist; any
+// other failure (permissions, a truncated file) is reported as it is and
+// never "repaired" by writing a new key, which would make the existing
+// credentials file permanently undecryptable.
+func (f fileStore) loadKey() ([]byte, error) {
+	b, err := os.ReadFile(f.keyPath())
+	if err != nil {
 		return nil, err
+	}
+	if len(b) != keySize {
+		return nil, fmt.Errorf("corrupt key file %s: want %d bytes, got %d", f.keyPath(), keySize, len(b))
+	}
+	return b, nil
+}
+
+const keySize = 32
+
+// loadOrCreateKey returns the key, creating it on first use. Creation is
+// atomic and never replaces an existing key: the key is written to a temp
+// file and hard-linked into place, so of two processes saving for the first
+// time exactly one key wins and both encrypt with it. (Writing the file in
+// place would let the loser overwrite the key the winner's credentials were
+// just sealed with.)
+func (f fileStore) loadOrCreateKey() ([]byte, error) {
+	key, err := f.loadKey()
+	if err == nil || !errors.Is(err, fs.ErrNotExist) {
+		return key, err
 	}
 	if err := os.MkdirAll(f.dir, 0o700); err != nil {
 		return nil, err
 	}
-	if err := os.WriteFile(f.keyPath(), key, 0o600); err != nil {
+	key = make([]byte, keySize)
+	if _, err := rand.Read(key); err != nil {
 		return nil, err
 	}
+	tmp, err := os.CreateTemp(f.dir, "credentials.key.tmp-*") // created 0600
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = os.Remove(tmp.Name()) }()
+	if _, err := tmp.Write(key); err != nil {
+		_ = tmp.Close()
+		return nil, err
+	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return nil, err
+	}
+	if err := tmp.Close(); err != nil {
+		return nil, err
+	}
+	if err := os.Link(tmp.Name(), f.keyPath()); err != nil {
+		existing, lerr := f.loadKey()
+		if lerr == nil {
+			return existing, nil // another process created it first
+		}
+		if !errors.Is(lerr, fs.ErrNotExist) {
+			return nil, lerr
+		}
+		// No hard links on this filesystem: fall back to an exclusive create.
+		return f.createKeyExclusive(key)
+	}
 	return key, nil
+}
+
+func (f fileStore) createKeyExclusive(key []byte) ([]byte, error) {
+	kf, err := os.OpenFile(f.keyPath(), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		if errors.Is(err, fs.ErrExist) {
+			return f.loadKey()
+		}
+		return nil, err
+	}
+	if _, err := kf.Write(key); err != nil {
+		_ = kf.Close()
+		_ = os.Remove(f.keyPath())
+		return nil, err
+	}
+	return key, kf.Close()
 }
 
 func (f fileStore) Save(c Credentials) error {
@@ -195,7 +257,16 @@ func writeFileAtomic(path string, data []byte) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), path)
+	// On Windows a rename onto a file another process has open for reading
+	// fails transiently; the file holds a rotated refresh token, so try again
+	// rather than lose it.
+	for try := 0; ; try++ {
+		err = os.Rename(tmp.Name(), path)
+		if err == nil || try >= 9 {
+			return err
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 }
 
 func (f fileStore) Load() (Credentials, error) {
@@ -207,8 +278,11 @@ func (f fileStore) Load() (Credentials, error) {
 	if err != nil {
 		return c, err
 	}
-	key, err := f.loadOrCreateKey()
+	key, err := f.loadKey()
 	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return c, fmt.Errorf("the credentials file exists but its key %s is missing", f.keyPath())
+		}
 		return c, err
 	}
 	block, err := aes.NewCipher(key)

@@ -63,6 +63,7 @@ func newMCPServeCmd() *cobra.Command {
 
 func runMCPServe(cmd *cobra.Command, opts mcpserver.Options) error {
 	output.Progressf(os.Stderr, "withings MCP server on stdio (allow-write=%t, partner=%t)", opts.AllowWrite, opts.Partner)
+	stdoutOwned.Store(true)
 	server := mcpserver.New(mcpserver.BuildInfo{Version: version, Commit: commit, Date: date}, opts, apiClient)
 	err := server.Run(cmd.Context(), &mcp.StdioTransport{})
 	if err == nil || isCleanShutdown(err) {
