@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `wcli weighins` showed whole-body readings from a real BodyFit (fat free
+  mass, muscle mass, bone mass, water, visceral fat, basal metabolic rate,
+  metabolic age) as a one-entry `segments` object, because the scale tags them
+  with a position. They are plain readings again and keep `position`.
+- `wcli weighins --latest` returns the fuller weigh-in when two share a
+  second. A BodyFit reports each step twice, once under the undocumented
+  attribution 10009 without weight, and that copy could be picked as latest.
+- BodyFit is named: model id 20, read from a live response, is in the model
+  table, so `wcli devices` and every decoded read carry `model_name`.
 - `wcli mcp serve --help` lists every decoded tool; the list is generated from
   the registry so it cannot fall behind again.
 

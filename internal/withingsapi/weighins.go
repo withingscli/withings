@@ -144,11 +144,25 @@ func readingOf(m Measure) Reading {
 	}
 }
 
-func segmentKey(m Measure) string {
-	if m.PositionName != "" {
-		return m.PositionName
+func segmentKey(m Measure) string { return positionKey(m.Position, m.PositionName) }
+
+func positionKey(position *int, name string) string {
+	if name != "" {
+		return name
 	}
-	return "position_" + strconv.Itoa(*m.Position)
+	return "position_" + strconv.Itoa(*position)
+}
+
+var segmentalTypes = []int{173, 174, 175}
+
+func startsSegmented(m Measure) bool {
+	return m.Position != nil && slices.Contains(segmentalTypes, m.Type)
+}
+
+func segmentsOf(key string, r Reading) SegmentedReading {
+	segmented := SegmentedReading{Type: r.Type, Unit: r.Unit, Segments: newOrderedObject()}
+	segmented.Segments.set(key, r)
+	return segmented
 }
 
 func (w *Weighin) add(m Measure) {
@@ -157,11 +171,15 @@ func (w *Weighin) add(m Measure) {
 	}
 	existing, taken := w.Readings.values[m.Key]
 	switch {
-	case !taken && m.Position == nil:
+	case !taken && !startsSegmented(m):
 		w.Readings.set(m.Key, readingOf(m))
 		return
 	case !taken:
 		existing = SegmentedReading{Type: m.Type, Unit: m.Unit, Segments: newOrderedObject()}
+		w.Readings.set(m.Key, existing)
+	}
+	if whole, isWhole := existing.(Reading); isWhole && whole.Position != nil && m.Position != nil && *whole.Position != *m.Position {
+		existing = segmentsOf(positionKey(whole.Position, whole.PositionName), whole)
 		w.Readings.set(m.Key, existing)
 	}
 	if segmented, isSegmented := existing.(SegmentedReading); isSegmented && m.Position != nil {
@@ -211,7 +229,7 @@ func newestWeighin(ws []Weighin) []Weighin {
 	}
 	best := 0
 	for i, w := range ws {
-		if w.date > ws[best].date {
+		if w.date > ws[best].date || (w.date == ws[best].date && len(w.Readings.keys) > len(ws[best].Readings.keys)) {
 			best = i
 		}
 	}

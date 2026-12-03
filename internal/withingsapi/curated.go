@@ -96,9 +96,10 @@ const measuresLong = "Reads `measure getmeas` and flattens it to one record per 
 
 const weighinsLong = "Reads `measure getmeas` and returns one record per weigh-in instead of one per value:\n" +
 	"{time (RFC 3339), deviceid, model, model_id?, model_name?, category, attrib, attrib_name?, ambiguous, grpids:[...], readings:{<key>:...}, duplicates?:[...]}.\n" +
-	"A reading is {type, value, unit, meaning?, note?, metric?, feet_inches?, grpid, raw:{value,exponent}}; a per-segment reading\n" +
+	"A reading is {type, position?, position_name?, value, unit, meaning?, note?, metric?, feet_inches?, grpid, raw:{value,exponent}}; a per-segment reading\n" +
 	"(fat_free_mass_segments, fat_mass_segments, muscle_mass_segments) is {type, unit, segments:{<limb>:{position, position_name?, value, ...}}}\n" +
 	"keyed by limb (right_arm, left_arm, right_leg, left_leg, torso) or position_<code> for a code without a known name.\n" +
+	"A whole-body reading the scale tags with one position (BodyFit sends 6 between_legs, and 7 for the water masses) stays a plain reading that carries that position.\n" +
 	"An unknown measure type is kept as type_<id>. A second value for a reading the weigh-in already has is kept in duplicates.\n" +
 	"Measure groups are one weigh-in when they share device, second, category and attribution. A group without a device (manual entry)\n" +
 	"and an ambiguous group (attrib 1) are never merged with another group: each is its own weigh-in.\n" +

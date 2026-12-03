@@ -34,8 +34,6 @@ var readingsWithingsDoesNotConfirm = map[string]string{
 	"Body Scan / ECG Signal (6-lead)":   "support pages describe a 6-lead ECG on the scale; no developer page says heart list returns it for a scale",
 	"Body Scan 2 / ECG Signal (6-lead)": "support pages describe a 6-lead ECG on the scale; no developer page says heart list returns it for a scale",
 	"Body Scan 2 / SpO2":                "support pages describe SpO2 on the scale; the per-device developer table lists type 54 for no scale",
-	"BodyFit / Fat Ratio":               "type 6 is in the vendor type list, but the per-device table has no fat ratio row for any scale",
-	"BodyFit / Metabolic Age":           "the BodyFit FAQ lists metabolic age, but no developer page ties type 227 to BodyFit",
 }
 
 var readingsWithoutADecodedCommand = map[string]string{
@@ -46,7 +44,6 @@ var readingsWithoutADecodedCommand = map[string]string{
 var devicesWithoutADocumentedModel = map[string]string{
 	"Body Smart":     "absent from the vendor model table; pass the model through unchanged",
 	"Body Scan 2":    "absent from the vendor model table; pass the model through unchanged",
-	"BodyFit":        "absent from the vendor model table (it stops at 18 Body Comp); pass the model through unchanged",
 	"Sleep Analyzer": "its model id is not documented (probably 63, unconfirmed)",
 	"Sleep Rx":       "its model id is not documented",
 	"BeamO Pro":      "absent from the vendor model table; pass the model through unchanged",

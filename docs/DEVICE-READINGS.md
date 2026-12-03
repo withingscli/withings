@@ -571,10 +571,10 @@ Family: uscan. `model_id`: 102. `model`: "WPA02". 102 "WPA02" is the only model 
 
 ### BodyFit (question 2)
 
-- **`model` / `model_id`**: not documented. The spec's scale models stop at `18 Body Comp`; BodyFit, BodyScan 2 and Body Smart are absent. The developer site only calls it "Body Fit". The support comparison article gives the hardware code WBS16. The spec does contain two unnamed scale entries, `11 WBS10` and `12 WBS11`, but nothing links them to a product. **UNVERIFIED**: read the real strings from a live `getmeas` / `getdevice` response.
+- **`model` / `model_id`**: not in the vendor documentation, whose scale models stop at `18 Body Comp`. A live `getmeas` response returned `model` "BodyFit" and `model_id` 20 (see "Verified against a live BodyFit"). The support comparison article gives the hardware code WBS16.
 - **The 16 readings are confirmed.** The device table lists exactly these for Body Fit: 1, 8, 5, 76, 88, 77 (core); 173, 174, 175, 169, 168 (Advanced Biomarkers); 11 (core); 91 (Advanced Biomarkers, EU only); 155, 170, 226 (Advanced Biomarkers). No Nerve Response Score (196) and no Nerve Health Score (167) for Body Fit.
-- **Fat ratio (6)**: **UNVERIFIED**. The device table has no Fat Ratio row for any scale, although type 6 is in the spec's meastype list. Nothing says BodyFit does or does not return it.
-- **Metabolic age (227)**: **UNVERIFIED**. The BodyFit support FAQ lists "Metabolic Age" as a feature and 227 is in the spec's list, but no developer page ties 227 to BodyFit (or to any device).
+- **Fat ratio (6)**: returned by a live BodyFit, although the device table has no Fat Ratio row for any scale.
+- **Metabolic age (227)**: returned by a live BodyFit, although no developer page ties 227 to it.
 - **Six zones**: marketing and support say "6 body zones (arms, legs, torso, abdomen)". The API documents five segment positions only: `2` right arm, `3` left arm, `10` left leg, `11` right leg, `12` torso. The Body Scan guide likewise names five ("left arm, right arm, left leg, right leg, trunk"). There is no documented position code for abdomen or for a trunk split. **UNVERIFIED** whether BodyFit sends a sixth code; the CLI should print unknown position codes as numbers rather than drop them. (One possibility, not stated anywhere, is that the sixth zone is the visceral fat index, type 170, rather than a segment.)
 - Other BodyFit facts from support pages: body composition needs the handle; without it only weight is recorded. Weight-Only Mode turns impedance off. BMI, lean mass, BodyProfile and BodyPath are app features; lean mass corresponds to fat free mass (type 5), BMI has no meastype.
 
@@ -590,7 +590,7 @@ No new `model_id` or `model` strings are documented beyond `docs/API-ENDPOINTS.m
 
 | Device | Where named | Hardware code | `model_id` |
 |---|---|---|---|
-| BodyFit / Body Fit | device table, support | WBS16 | UNVERIFIED |
+| BodyFit / Body Fit | device table, support | WBS16 | 20 (live response, 2026-12-02) |
 | BodyScan 2 / Body Scan 2 | device table, support | WBS15 | UNVERIFIED |
 | Body Smart | device table, support | WBS13 | UNVERIFIED |
 | BeamO Pro | device table | not stated | UNVERIFIED |
@@ -637,11 +637,20 @@ What is documented is narrower than "resolve attrib 1": the guide presents `conf
 12. **ECG on scales**. Support says Body Scan and BodyScan 2 record a 6-lead ECG with AFib detection (and BodyScan 2 SpO2); the device table lists no ECG, AFib or SpO2 row for any scale.
 13. **Thermo skin temperature (73)**: the tooltip says "measured at the user's wrist" on a row that belongs to the Thermo thermometer.
 
+## Verified against a live BodyFit (2026-12-02)
+
+Read from one account's `getmeas` and `getdevice` responses; none of it is in the vendor documentation.
+
+- `getmeas` returns `model` "BodyFit" and `model_id` 20. `getdevice` returns `model` null with `model_id` 20 for the same scale, so `wcli devices` names it from the id.
+- BodyFit returns fat ratio (6) and metabolic age (227).
+- Types 173, 174 and 175 arrive at the five documented positions only (2, 3, 10, 11, 12). No sixth segment code is sent.
+- Whole-body values (5, 8, 76, 77, 88, 170, 226, 227) arrive with `position` 6 (between legs). Extracellular and intracellular water (168, 169) arrive with `position` 7, a code the vendor table does not name; it is passed through without a name.
+- One weigh-in arrives as two sets of groups with the same timestamp: `attrib` 0 with every reading, and `attrib` 10009 with every reading except weight and fat ratio. 10009 is not in the vendor attribution table and its values are not all identical to the `attrib` 0 ones, so it is passed through unnamed and kept as its own weigh-in.
+- Not returned by this scale and account: heart rate (11), vascular age (155), pulse wave velocity (91).
+
 ## UNVERIFIED
 
-- BodyFit `model` string and `model_id`; the same for BodyScan 2, Body Smart, BeamO Pro, Sleep Analyzer, Sleep Rx; that `102 WPA02` is U-Scan; which Sleep variants report model 63.
-- Whether BodyFit returns fat ratio (6) or metabolic age (227).
-- Whether BodyFit sends a sixth segment `position` code (abdomen) for types 173, 174, 175.
+- The `model` string and `model_id` of BodyScan 2, Body Smart, BeamO Pro, Sleep Analyzer, Sleep Rx; that `102 WPA02` is U-Scan; which Sleep variants report model 63.
 - Value codes of meastype 139.
 - Whether a weigh-in arrives as several measure groups, and whether their `date` matches.
 - Which `attrib` values a scale actually emits; whether `confirmuser` applies to attrib 1 groups outside Program Member ID / Body Pro 2.

@@ -10,7 +10,7 @@ var modelNames = map[int]string{
 	4: "Smart Body Analyzer", 5: "Body+", 6: "Body Cardio",
 	7: "Body", 9: "Body Pro", 10: "Body Scan",
 	11: "WBS10", 12: "WBS11", 13: "Body+",
-	17: "Body Pro 2", 18: "Body Comp", 21: "Smart Baby Monitor",
+	17: "Body Pro 2", 18: "Body Comp", 20: "BodyFit", 21: "Smart Baby Monitor",
 	22: "Withings Home", 41: "Withings Blood Pressure Monitor V1", 42: "Withings Blood Pressure Monitor V2",
 	43: "Withings Blood Pressure Monitor V3", 44: "BPM Core", 45: "BPM Connect",
 	46: "BPM Connect Pro", 47: "BPM Pro 2", 48: "BPM Vision",

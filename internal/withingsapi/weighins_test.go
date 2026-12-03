@@ -479,3 +479,59 @@ func TestConversionLeavesAValueItCannotParseUntouched(t *testing.T) {
 		t.Errorf("measure = %+v", m)
 	}
 }
+
+var liveShapedWeighInBody = `{"updatetime":1764590400,"timezone":"America/Denver","more":0,"offset":0,"measuregrps":[` +
+	`{"grpid":201,"attrib":0,"date":1764576000,"category":1,"deviceid":"bf-1","model":"BodyFit","modelid":20,"measures":[` +
+	`{"value":97110,"type":1,"unit":-3},{"value":2104,"type":6,"unit":-2},` +
+	`{"value":7668,"type":5,"unit":-2,"position":6},{"value":2700,"type":169,"unit":-2,"position":7},` +
+	segmentMeasures(173, "") + `]}]}`
+
+func TestWeighinsShowsAWholeBodyReadingSentWithOnePositionAsAValue(t *testing.T) {
+	page, raw := runCurated(t, "weighins", liveShapedWeighInBody, nil, BuildOpts{})
+	readings := at(t, page, "weighins", 0, "readings").(map[string]any)
+	lean := readings["fat_free_mass"].(map[string]any)
+	if lean["value"] != 76.68 || lean["unit"] != "kg" || lean["position"] != float64(6) ||
+		lean["position_name"] != "between_legs" || lean["segments"] != nil {
+		t.Errorf("fat_free_mass = %v in %s", lean, raw)
+	}
+	water := readings["intracellular_water"].(map[string]any)
+	if water["value"] != float64(27) || water["position"] != float64(7) || water["position_name"] != nil || water["segments"] != nil {
+		t.Errorf("intracellular_water = %v", water)
+	}
+	if segments := at(t, readings, "fat_free_mass_segments", "segments").(map[string]any); len(segments) != 5 {
+		t.Errorf("fat_free_mass_segments = %v", readings["fat_free_mass_segments"])
+	}
+	if !strings.Contains(raw, `"readings":{"weight":{`) || strings.Index(raw, `"fat_free_mass":`) > strings.Index(raw, `"intracellular_water":`) {
+		t.Errorf("readings must keep the order Withings sent them in: %s", raw)
+	}
+}
+
+func TestBodyFitIsNamedFromTheModelIDALiveAccountReturned(t *testing.T) {
+	if got := ModelName(20); got != "BodyFit" {
+		t.Errorf("ModelName(20) = %q, want BodyFit", got)
+	}
+}
+
+func TestWeighinsSegmentsAnyReadingThatArrivesAtTwoPositions(t *testing.T) {
+	body := `{"updatetime":1764590400,"timezone":"UTC","more":0,"offset":0,"measuregrps":[` +
+		`{"grpid":301,"attrib":0,"date":1764576000,"category":1,"deviceid":"bs-1","model":"Body Scan","measures":[` +
+		`{"value":310,"type":168,"unit":-2,"position":2},{"value":305,"type":168,"unit":-2,"position":7}]}]}`
+	page, raw := runCurated(t, "weighins", body, nil, BuildOpts{})
+	segments := at(t, page, "weighins", 0, "readings", "extracellular_water", "segments").(map[string]any)
+	if at(t, segments, "right_arm", "value") != 3.1 || at(t, segments, "position_7", "value") != 3.05 {
+		t.Errorf("extracellular_water = %s", raw)
+	}
+}
+
+func TestWeighinsLatestPrefersTheFullerOfTwoWeighInsInTheSameSecond(t *testing.T) {
+	body := `{"updatetime":1764590400,"timezone":"UTC","more":0,"offset":0,"measuregrps":[` +
+		`{"grpid":401,"attrib":10009,"date":1764576000,"category":1,"deviceid":"bf-1","model":"BodyFit","measures":[` +
+		`{"value":7668,"type":5,"unit":-2,"position":6}]},` +
+		`{"grpid":402,"attrib":0,"date":1764576000,"category":1,"deviceid":"bf-1","model":"BodyFit","measures":[` +
+		`{"value":97110,"type":1,"unit":-3},{"value":7668,"type":5,"unit":-2,"position":6}]}]}`
+	page, raw := runCurated(t, "weighins", body, map[string]string{"latest": "true"}, BuildOpts{})
+	if page["count"] != float64(1) || at(t, page, "weighins", 0, "attrib") != float64(0) ||
+		at(t, page, "weighins", 0, "readings", "weight", "value") != 97.11 {
+		t.Errorf("latest = %s", raw)
+	}
+}

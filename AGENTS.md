@@ -106,7 +106,8 @@ Without `--all` the document is
 - **Weigh-ins.** `wcli weighins` returns `{weighins:[...], ...}`, one record
   per step on the scale: `{time, deviceid, model, category, attrib,
   attrib_name, ambiguous, grpids, readings, duplicates?}`. `readings.<key>` is
-  `{type, value, unit, metric?, grpid, raw}`; the three `*_segments` readings
+  `{type, position?, position_name?, value, unit, metric?, grpid, raw}` (a
+  BodyFit tags whole-body values with one position); the three `*_segments` readings
   are `{type, unit, segments:{right_arm|left_arm|left_leg|right_leg|torso|position_<code>: {...}}}`.
   Groups merge when device, second, category and attribution match; manual
   (no device) and ambiguous groups never merge. When `more` is true the last
@@ -125,7 +126,7 @@ Without `--all` the document is
   table. `vhd` on stethoscope and ECG records is likewise passed through
   unnamed.
 - **Device names.** `model_name` is added from one table when the record's
-  model id is documented. A model Withings has not documented (BodyFit, Body
+  model id is documented. A model Withings has not documented (Body
   Scan 2, Body Smart, BeamO Pro) passes through with whatever `model` and
   `model_id` Withings sent and no `model_name`; never branch on recognising a
   model.

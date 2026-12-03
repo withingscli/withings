@@ -1462,13 +1462,17 @@
   {
     "device": "BodyFit",
     "family": "scales",
-    "model_ids": [],
-    "model_names": [],
+    "model_ids": [
+      20
+    ],
+    "model_names": [
+      "BodyFit"
+    ],
     "aliases": [
       "Body Fit",
       "WBS16"
     ],
-    "notes": "model / model_id not documented anywhere (OpenAPI model table stops at 18 Body Comp): UNVERIFIED. Hardware code WBS16 comes from the support comparison article, not from the API.",
+    "notes": "A live getmeas response on 2026-12-02 returned model \"BodyFit\" with model_id 20; the vendor model table still stops at 18 Body Comp. user getdevice returns model null with model_id 20 for the same scale. Hardware code WBS16 comes from the support comparison article, not from the API.",
     "readings": [
       {
         "name": "Weight",
@@ -1730,9 +1734,9 @@
         "plan": "unspecified",
         "region": "all",
         "per_segment": false,
-        "verified": false,
+        "verified": true,
         "source_url": "https://developer.withings.com/api-reference",
-        "note": "UNVERIFIED: type 6 is in the OpenAPI meastype list but the per-device table has no Fat Ratio row for any scale. Whether BodyFit returns it needs a live response."
+        "note": "Confirmed by a live getmeas response from a BodyFit on 2026-12-02."
       },
       {
         "name": "Metabolic Age",
@@ -1745,9 +1749,9 @@
         "plan": "unspecified",
         "region": "all",
         "per_segment": false,
-        "verified": false,
+        "verified": true,
         "source_url": "https://support.withings.com/hc/en-us/articles/45163303853329-BodyFit-Frequently-asked-questions-FAQ",
-        "note": "UNVERIFIED: the BodyFit support FAQ lists Metabolic Age as a feature and type 227 is in the OpenAPI meastype list, but no developer page ties 227 to BodyFit."
+        "note": "Confirmed by a live getmeas response from a BodyFit on 2026-12-02."
       }
     ]
   },

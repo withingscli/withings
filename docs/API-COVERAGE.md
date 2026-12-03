@@ -202,14 +202,16 @@ and `auth logout` call `oauth2 requesttoken`, `signature getnonce` and
 
 ## Limits of this audit
 
-- **No live account was used.** v0.3.0 is verified against the vendor OpenAPI
-  document and a strict in-process fake built from the spec and the guide,
-  not yet against a live Withings account. Live behaviour was probed only
-  without authentication (invalid token, missing parameters) to confirm the
-  error envelope.
-- **The loopback callback is unconfirmed.** Whether Withings accepts
-  `http://localhost:8989/callback` as the Callback URL of a given app has not
-  been confirmed against the developer dashboard. The headless
+- **One live account was used, after the audit.** v0.3.0 is verified against
+  the vendor OpenAPI document and a strict in-process fake built from the
+  spec and the guide. On 2026-12-02 the login and every decoded read command
+  were run against one live account with a BodyFit scale; its findings are in
+  DEVICE-READINGS.md ("Verified against a live BodyFit"). Activity, sleep,
+  blood pressure, ECG and stethoscope reads returned empty lists there, and
+  no write or partner operation was called live.
+- **The loopback callback is confirmed for one app.** Withings accepted
+  `http://localhost:8989/callback` as the Callback URL of the app used for
+  the live run; whether it does for every app is unconfirmed. The headless
   `wcli auth login --print-url` / `--code` flow works with any callback
   URL the app has registered and is the fallback.
 - **Partner endpoints are untested against Withings.** They are built from the

@@ -44,9 +44,12 @@ Humans are welcome too: add `--pretty` to any command for indented JSON.
 v0.3.0 has been verified against Withings' OpenAPI document (every one of
 its 63 operations is covered, checked by a test) and against a strict
 in-process fake of the API that rejects requests the spec would not accept.
-**It has not yet been run against a live Withings account**, so treat real
-responses that differ from the documented ones as possible bugs and report
-them.
+On 2026-12-02 the OAuth login over the `http://localhost:8989/callback`
+loopback and every decoded read command were also run against one live
+account with a BodyFit scale. That account has no watch, sleep, blood
+pressure, ECG or stethoscope data, so those reads returned empty lists and
+their decoding is still verified against the fake only: treat real responses
+that differ from the documented ones as possible bugs and report them.
 
 One thing in particular is unconfirmed: whether Withings accepts an
 `http://localhost` Callback URL for a given app. The default login relies on
@@ -489,6 +492,9 @@ line, and 11 of the 16 readings are cut from the listing.)
 
 - `readings` is keyed by measure key, in the order Withings sent them. Each
   reading has `type`, `value`, `unit`, the `grpid` it came from and `raw`.
+  A whole-body reading the scale tags with a position (a BodyFit sends
+  `position` 6, `between_legs`) keeps `position` and `position_name` and is
+  still a plain reading.
 - The three per-segment readings (`fat_free_mass_segments`,
   `fat_mass_segments`, `muscle_mass_segments`) hold a `segments` object keyed
   by limb: `right_arm`, `left_arm`, `left_leg`, `right_leg`, `torso`. A
@@ -661,7 +667,7 @@ What every decoded command has in common:
   temperature (`_mi`, `_ft`, `_yd`, `_fahrenheit`) and keeps the metric one.
 - **Device names.** A record with a documented model id gains `model_name`
   from one table shared by every command. A model Withings has not documented
-  (BodyFit is one) passes through unchanged and nothing depends on
+  (Body Scan 2 is one) passes through unchanged and nothing depends on
   recognising it.
 
 ### Scales
