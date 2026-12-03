@@ -8,7 +8,7 @@ Its tools are generated from the same endpoint registry
 `wcli <service> <action>` commands and the `wcli schema` manifest, so
 the three cannot drift apart. The tables below were generated from
 `wcli schema` and a `tools/list` call against the binary
-(`0.3.0`); regenerate them the same way, as shown at
+(`0.3.1`); regenerate them the same way, as shown at
 [the bottom of this file](#example-session).
 
 ```sh
@@ -357,7 +357,7 @@ over stdio:
 The `initialize` result:
 
 ```json
-{"jsonrpc":"2.0","id":1,"result":{"capabilities":{"logging":{},"tools":{"listChanged":true}},"protocolVersion":"2025-06-18","serverInfo":{"name":"withings","version":"0.3.0"}}}
+{"jsonrpc":"2.0","id":1,"result":{"capabilities":{"logging":{},"tools":{"listChanged":true}},"protocolVersion":"2025-06-18","serverInfo":{"name":"withings","version":"0.3.1"}}}
 ```
 
 Among the `tools/list` results, the entry for `withings_weight`:
@@ -429,12 +429,12 @@ measurement values are illustrative**:
 `withings_version` and `withings_auth_status` with no credentials stored:
 
 ```json
-{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"version\":\"0.3.0\",\"commit\":\"9b4054c\",\"date\":\"2026-12-02T15:04:27Z\",\"allow_write\":false,\"partner\":false}"}]}}
+{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"version\":\"0.3.1\",\"commit\":\"9b4054c\",\"date\":\"2026-12-02T15:04:27Z\",\"allow_write\":false,\"partner\":false}"}]}}
 {"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"authenticated\":false,\"method\":null,\"userid\":null,\"backend\":\"encrypted-file\",\"scopes\":[],\"expires_at\":null,\"expired\":false,\"refreshable\":false,\"demo\":false,\"env_override\":false}"}]}}
 ```
 
 A `dry_run` call on a mutating tool (server started with `--allow-write`):
 
 ```json
-{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"dry_run\":true,\"sent\":false,\"endpoint\":\"notify subscribe\",\"mutating\":true,\"auth\":\"bearer\",\"method\":\"POST\",\"url\":\"https://wbsapi.withings.net/notify\",\"headers\":{\"Authorization\":\"Bearer <redacted>\",\"Content-Type\":\"application/x-www-form-urlencoded\",\"User-Agent\":\"withings-cli/0.3.0\"},\"params\":{\"action\":\"subscribe\",\"appli\":\"1\",\"callbackurl\":\"https://example.com/hook\"}}"}]}}
+{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"dry_run\":true,\"sent\":false,\"endpoint\":\"notify subscribe\",\"mutating\":true,\"auth\":\"bearer\",\"method\":\"POST\",\"url\":\"https://wbsapi.withings.net/notify\",\"headers\":{\"Authorization\":\"Bearer <redacted>\",\"Content-Type\":\"application/x-www-form-urlencoded\",\"User-Agent\":\"withings-cli/0.3.1\"},\"params\":{\"action\":\"subscribe\",\"appli\":\"1\",\"callbackurl\":\"https://example.com/hook\"}}"}]}}
 ```

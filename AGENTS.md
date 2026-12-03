@@ -338,7 +338,7 @@ credentials (`auth logout` also deletes the credential file and its key).
   ```
 
   ```json
-  {"dry_run":true,"sent":false,"endpoint":"notify subscribe","mutating":true,"auth":"bearer","method":"POST","url":"https://wbsapi.withings.net/notify","headers":{"Authorization":"Bearer <redacted>","Content-Type":"application/x-www-form-urlencoded","User-Agent":"withings-cli/0.3.0"},"params":{"action":"subscribe","appli":"1","callbackurl":"https://example.com/hook"}}
+  {"dry_run":true,"sent":false,"endpoint":"notify subscribe","mutating":true,"auth":"bearer","method":"POST","url":"https://wbsapi.withings.net/notify","headers":{"Authorization":"Bearer <redacted>","Content-Type":"application/x-www-form-urlencoded","User-Agent":"withings-cli/0.3.1"},"params":{"action":"subscribe","appli":"1","callbackurl":"https://example.com/hook"}}
   ```
 
 - Only send a mutating command when the user asked for that change.

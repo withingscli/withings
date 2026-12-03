@@ -329,7 +329,7 @@ Before these commands existed, only measures were decoded. Activity, workouts, s
 
 ## Verification status
 
-v0.3.0 is verified against the vendor OpenAPI document (`TestRegistryCoversVendorSpec`) and a strict in-process fake Withings that rejects requests the spec would not accept (`TestEndToEndLifecycle`). On 2026-12-02 the login and the decoded reads were run against one live account with a BodyFit scale, and Withings accepted the `http://localhost:8989/callback` Callback URL for that app. Whether it does for every app is unconfirmed; the headless `auth login --print-url` / `--code` flow works with whatever callback URL the app has registered and is the fallback.
+v0.3.1 is verified against the vendor OpenAPI document (`TestRegistryCoversVendorSpec`) and a strict in-process fake Withings that rejects requests the spec would not accept (`TestEndToEndLifecycle`). On 2026-12-02 the login and the decoded reads were run against one live account with a BodyFit scale, and Withings accepted the `http://localhost:8989/callback` Callback URL for that app. Whether it does for every app is unconfirmed; the headless `auth login --print-url` / `--code` flow works with whatever callback URL the app has registered and is the fallback.
 
 ## Package layout
 
