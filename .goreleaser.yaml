@@ -30,8 +30,18 @@ builds:
       - goos: windows
         goarch: arm64
 
+universal_binaries:
+  - id: wcli-universal
+    ids: [wcli]
+    replace: false
+    name_template: wcli
+    hooks:
+      post:
+        - cmd: bash scripts/build-mcpb.sh {{ .Version }}
+
 archives:
   - id: default
+    ids: [wcli]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     formats: [tar.gz]
     format_overrides:
@@ -45,6 +55,8 @@ archives:
 checksum:
   name_template: checksums.txt
   algorithm: sha256
+  extra_files:
+    - glob: ./dist/*.mcpb
 
 snapshot:
   version_template: "{{ incpatch .Version }}-next"
@@ -100,4 +112,6 @@ release:
     name: withings
   draft: false
   prerelease: auto
+  extra_files:
+    - glob: ./dist/*.mcpb
   name_template: "v{{ .Version }}"

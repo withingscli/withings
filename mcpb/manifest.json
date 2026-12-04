@@ -1,0 +1,199 @@
+{
+  "manifest_version": "0.3",
+  "name": "wcli",
+  "display_name": "Withings (wcli)",
+  "version": "0.0.0",
+  "description": "Read your Withings health data: weight, body composition, blood pressure, sleep, activity and ECG.",
+  "long_description": "Runs `wcli mcp serve`, the read-only MCP server of the wcli command line for the Withings Health Data API. Every tool returns decoded JSON: RFC 3339 times, units in the field names and a name beside every numeric code. Nothing at Withings can be changed from this bundle.\n\nYou need your own Withings developer app, and you log in once from a terminal with `wcli auth login` before the tools return data. See the documentation link for the steps.",
+  "author": {
+    "name": "withingscli",
+    "url": "https://withingscli.com/"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/withingscli/withings"
+  },
+  "homepage": "https://withingscli.com/",
+  "documentation": "https://github.com/withingscli/withings/blob/main/docs/MCP.md",
+  "support": "https://github.com/withingscli/withings/issues",
+  "server": {
+    "type": "binary",
+    "entry_point": "server/wcli",
+    "mcp_config": {
+      "command": "${__dirname}/server/wcli",
+      "args": [
+        "mcp",
+        "serve"
+      ],
+      "env": {},
+      "platform_overrides": {
+        "win32": {
+          "command": "${__dirname}/server/wcli.exe"
+        },
+        "linux": {
+          "command": "${__dirname}/server/wcli-linux"
+        }
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "withings_activity",
+      "description": "Daily activity totals (steps, distance, calories, active time, heart rate), one record per day, decoded."
+    },
+    {
+      "name": "withings_auth_status",
+      "description": "Report whether Withings credentials are stored and how (method, backend, user id, granted scopes, token expiry, demo flag)."
+    },
+    {
+      "name": "withings_body",
+      "description": "Body composition from the scale (weight, fat, muscle, bone, water, ...), decoded."
+    },
+    {
+      "name": "withings_bp",
+      "description": "Blood pressure (systolic, diastolic) and pulse, decoded."
+    },
+    {
+      "name": "withings_devices",
+      "description": "The user's devices (model, type, battery, last sync)."
+    },
+    {
+      "name": "withings_ecg",
+      "description": "ECG recordings with the atrial fibrillation result named, heart rate and blood pressure, decoded."
+    },
+    {
+      "name": "withings_ecg_signal",
+      "description": "One ECG waveform with its sampling rate, duration, wear position and device named."
+    },
+    {
+      "name": "withings_goals",
+      "description": "The user's goals: daily steps, sleep duration, target weight (decoded to kg)."
+    },
+    {
+      "name": "withings_heart_get",
+      "description": "One ECG recording's high-frequency signal."
+    },
+    {
+      "name": "withings_heart_list",
+      "description": "ECG recordings with AFib classification."
+    },
+    {
+      "name": "withings_intraday",
+      "description": "Intraday activity samples (steps, heart rate, SpO2, HRV, ...) as a time-ordered list, decoded."
+    },
+    {
+      "name": "withings_measure_getactivity",
+      "description": "Daily activity aggregates (steps, distance, calories, heart-rate zones)."
+    },
+    {
+      "name": "withings_measure_getintradayactivity",
+      "description": "High-frequency activity data, at most 24 hours per call."
+    },
+    {
+      "name": "withings_measure_getmeas",
+      "description": "Measures (weight, body composition, blood pressure, temperature, ...) as raw value/unit groups."
+    },
+    {
+      "name": "withings_measure_getworkouts",
+      "description": "Workout summaries."
+    },
+    {
+      "name": "withings_measures",
+      "description": "Measures decoded to one record per value (weight, body composition, blood pressure, ...)."
+    },
+    {
+      "name": "withings_nights",
+      "description": "Sleep summaries, one record per night (durations, score, heart and breathing rates, events), decoded."
+    },
+    {
+      "name": "withings_notify_get",
+      "description": "One notification subscription, by callback URL and appli."
+    },
+    {
+      "name": "withings_notify_list",
+      "description": "The user's notification subscriptions."
+    },
+    {
+      "name": "withings_oauth2_authorize2",
+      "description": "Build the browser authorization URL (prints it; nothing is called)."
+    },
+    {
+      "name": "withings_signature_getnonce",
+      "description": "Get a single-use nonce for a signed call (valid 30 minutes)."
+    },
+    {
+      "name": "withings_sleep_get",
+      "description": "High-frequency sleep data with sleep stages, at most 24 hours per call."
+    },
+    {
+      "name": "withings_sleep_getsummary",
+      "description": "Sleep summaries, one per night."
+    },
+    {
+      "name": "withings_sleep_stages",
+      "description": "Sleep detail: the stages of a night in order, each with its heart rate, breathing and movement samples as lists."
+    },
+    {
+      "name": "withings_stetho_get",
+      "description": "One stethoscope recording's audio signal."
+    },
+    {
+      "name": "withings_stetho_list",
+      "description": "Stethoscope recordings."
+    },
+    {
+      "name": "withings_stethoscope",
+      "description": "Stethoscope recordings (BeamO, BPM Core), each with its time and signal id, decoded."
+    },
+    {
+      "name": "withings_stethoscope_signal",
+      "description": "One stethoscope recording: the audio samples, their encoding and rate, the chest position and device named."
+    },
+    {
+      "name": "withings_user_getdevice",
+      "description": "The user's linked devices."
+    },
+    {
+      "name": "withings_user_getgoals",
+      "description": "The user's goals (steps, sleep, weight)."
+    },
+    {
+      "name": "withings_version",
+      "description": "Report the wcli build serving this MCP session (version, commit, build date) and which tool classes it exposes."
+    },
+    {
+      "name": "withings_weighins",
+      "description": "Scale weigh-ins, one record per step on the scale with every reading it produced, decoded."
+    },
+    {
+      "name": "withings_weight",
+      "description": "Weight history, decoded to kilograms."
+    },
+    {
+      "name": "withings_whoami",
+      "description": "Who the stored credentials belong to (user id, scopes, demo flag)."
+    },
+    {
+      "name": "withings_workouts",
+      "description": "Workouts with the activity named, start, end, duration and every metric, decoded."
+    }
+  ],
+  "tools_generated": false,
+  "keywords": [
+    "withings",
+    "health",
+    "weight",
+    "sleep",
+    "blood pressure",
+    "ecg",
+    "activity"
+  ],
+  "license": "Apache-2.0",
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ]
+  }
+}

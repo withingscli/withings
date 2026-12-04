@@ -41,7 +41,7 @@ Humans are welcome too: add `--pretty` to any command for indented JSON.
 
 ## Status
 
-v0.3.1 has been verified against Withings' OpenAPI document (every one of
+v0.3.2 has been verified against Withings' OpenAPI document (every one of
 its 63 operations is covered, checked by a test) and against a strict
 in-process fake of the API that rejects requests the spec would not accept.
 On 2026-12-02 the OAuth login over the `http://localhost:8989/callback`
@@ -114,7 +114,7 @@ wcli version
 ```
 
 ```json
-{"commit":"9b4054c","date":"2026-12-02T15:04:27Z","version":"0.3.1"}
+{"commit":"9b4054c","date":"2026-12-02T15:04:27Z","version":"0.3.2"}
 ```
 
 `wcli --version` prints the same JSON. For shell tab completion, run
@@ -148,7 +148,7 @@ wcli doctor --pretty                # config, keyring, network, clock
   "headers": {
     "Authorization": "Bearer <redacted>",
     "Content-Type": "application/x-www-form-urlencoded",
-    "User-Agent": "withings-cli/0.3.1"
+    "User-Agent": "withings-cli/0.3.2"
   },
   "params": {
     "action": "getactivity",
@@ -1003,7 +1003,7 @@ wcli notify subscribe --callbackurl https://example.com/hook --appli 1 --dry-run
   "headers": {
     "Authorization": "Bearer <redacted>",
     "Content-Type": "application/x-www-form-urlencoded",
-    "User-Agent": "withings-cli/0.3.1"
+    "User-Agent": "withings-cli/0.3.2"
   },
   "params": {
     "action": "subscribe",
@@ -1099,7 +1099,11 @@ JSON output is never HTML-escaped, so URLs such as the one from
 
 `wcli mcp serve` runs a Model Context Protocol server on stdio, built with
 the official [Go MCP SDK](https://github.com/modelcontextprotocol/go-sdk). It
-uses the credentials stored by `wcli auth login`, so log in first.
+uses the credentials stored by `wcli auth login`, so log in first. It is
+listed in the official [MCP Registry](https://registry.modelcontextprotocol.io)
+as `io.github.withingscli/wcli`, and each release carries an MCP bundle
+(`wcli_X.Y.Z.mcpb`) for clients that install bundles; see
+[docs/MCP.md](docs/MCP.md#registering-with-a-client).
 
 Claude Code:
 

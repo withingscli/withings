@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-03
+
+### Added
+
+- An MCP bundle, `wcli_0.3.2.mcpb`, on every release: macOS (universal),
+  Windows (amd64) and Linux (amd64, arm64). It runs the read-only
+  `wcli mcp serve`.
+- A listing in the official MCP Registry as `io.github.withingscli/wcli`,
+  published by CI from each release with GitHub OIDC.
+
 ## [0.3.1] - 2026-12-02
 
 The first release run against a live Withings account (one account, one
@@ -249,7 +259,8 @@ the headless `auth login --print-url` / `--code` flow is the fallback.
 - Documentation: README, AGENTS.md, docs/MCP.md, docs/API-COVERAGE.md,
   docs/API-ENDPOINTS.md and docs/DESIGN.md. Built with Go 1.27.4.
 
-[Unreleased]: https://github.com/withingscli/withings/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/withingscli/withings/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/withingscli/withings/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/withingscli/withings/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/withingscli/withings/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/withingscli/withings/compare/v0.2.0...v0.2.1
