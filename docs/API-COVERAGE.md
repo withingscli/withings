@@ -165,12 +165,13 @@ one of these commands.
 | `wcli whoami` | `withings_whoami` | stored credentials only | - | Who the stored credentials belong to (user id, scopes, demo flag). No network call. |
 | `wcli workouts` | `withings_workouts` | `measure getworkouts` | user.activity | Workouts with the activity named, start, end, duration and every metric, decoded. |
 
-`wcli auth login|status|refresh|logout`, `wcli doctor`,
+`wcli auth login|begin|complete|status|refresh|logout`, `wcli doctor`,
 `wcli schema`, `wcli version` and `wcli mcp serve` are tool
-commands with no vendor endpoint of their own. `auth login`, `auth refresh`
-and `auth logout` call `oauth2 requesttoken`, `signature getnonce` and
-`oauth2 revoke` internally. Over MCP, `withings_auth_status` and
-`withings_version` are the diagnostic tools.
+commands with no vendor endpoint of their own. `auth login`, `auth complete`,
+`auth refresh` and `auth logout` call `oauth2 requesttoken`,
+`signature getnonce` and `oauth2 revoke` internally. Over MCP,
+`withings_auth_status` and `withings_version` are the diagnostic tools, and
+`withings_auth_begin` and `withings_auth_complete` log in from the chat.
 
 ## How coverage is verified
 

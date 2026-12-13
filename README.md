@@ -234,7 +234,7 @@ wcli auth login --scopes user.info,user.metrics,user.activity,user.sleepevents
 ### Headless and remote machines
 
 The authorization code in the redirect is valid for **30 seconds**, so the
-hand-off has to be quick. Two ways to log in where no browser can reach the
+hand-off has to be quick. Three ways to log in where no browser can reach the
 CLI's listener:
 
 - **Paste.** Run `wcli auth login --no-browser` in a terminal. It prints
@@ -273,6 +273,40 @@ CLI's listener:
 
   Pass the whole redirected URL rather than the bare code so the `state` is
   verified.
+
+- **Begin and complete, for a NAS, a container or an MCP host.** The app
+  credentials come only from `WITHINGS_CLIENT_ID`/`WITHINGS_CLIENT_SECRET`
+  (or an earlier login's stored copy), never from flags:
+
+  ```sh
+  wcli auth begin
+  ```
+
+  prints the link and the instructions as JSON (here run with
+  `WITHINGS_CLIENT_ID=cid`; the state is from that run):
+
+  ```json
+  {
+    "authorize_url": "https://account.withings.com/oauth2_user/authorize2?client_id=cid&redirect_uri=http%3A%2F%2Flocalhost%3A8989%2Fcallback&response_type=code&scope=user.info%2Cuser.metrics%2Cuser.activity&state=dCfZY9eL7B9q4LncBr_tsM-I8lYFIYcZYcJ-X6vhoew",
+    "redirect_uri": "http://localhost:8989/callback",
+    "expires_at": "2026-12-13T20:45:23Z",
+    "instructions": "Ask the user to open authorize_url in a web browser on any device (phone or laptop), sign in to Withings and approve access. Withings then sends the browser to http://localhost:8989/callback?code=...&state=...; that page will fail to load, which is expected (nothing is listening there). Ask the user to copy the full address from the browser's address bar and give it to you straight away: the code in that address expires 30 seconds after the redirect, so it must be passed back within 30 seconds of approving. Then run: wcli auth complete '<address>' (or pipe it in: wcli auth complete -). The link can be opened until 2026-12-13T20:45:23Z (1 hour); after that, or if the code expired, run 'wcli auth begin' again."
+  }
+  ```
+
+  Open the link on any device, approve, and within 30 seconds:
+
+  ```sh
+  wcli auth complete 'http://localhost:8989/callback?code=...&state=...'
+  ```
+
+  (`-` instead of the address reads it from stdin.) A bare code is refused,
+  because its `state` cannot be checked. The MCP server offers the same flow
+  as the `withings_auth_begin` and `withings_auth_complete` tools, so a
+  server running headless can be logged in from the chat; see
+  [docs/MCP.md](docs/MCP.md#logging-in-on-a-headless-host).
+  `WITHINGS_REDIRECT_URI` replaces the default
+  `http://localhost:8989/callback` for this flow.
 
 If your app's Callback URL is a public HTTPS address, pass it with
 `--redirect-uri https://your.domain/path` (to `--print-url` as well; `--code`
@@ -327,6 +361,9 @@ Read the `hint` in the error. The common ones:
 | `code_exchange_failed` | Withings refused the code: it is older than 30 seconds, was already used, the client ID/secret is wrong, or the redirect URI differs from the app's Callback URL | Fix the cause and run `wcli auth login` again |
 | `state_mismatch` | The pasted redirect belongs to a different login attempt | Run `wcli auth login` again and use the redirect from that attempt |
 | `authorization_timeout` | Nobody approved in the browser within `--login-timeout` (300 seconds) | Log in again, or use `--print-url` then `--code` |
+| `missing_app_credentials` | `auth begin`/`auth complete` found neither both of `WITHINGS_CLIENT_ID` and `WITHINGS_CLIENT_SECRET` nor stored app credentials | Set both variables |
+| `no_pending_authorization`, `authorization_expired` | `auth complete` without an `auth begin` in the last hour | `wcli auth begin` again |
+| `invalid_redirect_url` | What was passed to `auth complete` is not the redirected address with a code | Pass the full address from the browser's address bar |
 | `invalid_token` | Withings rejected the access token | `wcli auth login` |
 | `not_refreshable` | The stored token came from `--token-stdin` and has no refresh token | `wcli auth login` |
 
@@ -1099,7 +1136,14 @@ JSON output is never HTML-escaped, so URLs such as the one from
 
 `wcli mcp serve` runs a Model Context Protocol server on stdio, built with
 the official [Go MCP SDK](https://github.com/modelcontextprotocol/go-sdk). It
-uses the credentials stored by `wcli auth login`, so log in first. It is
+uses the credentials stored by `wcli auth login`. On a host with no browser
+(a NAS, a container), set `WITHINGS_CLIENT_ID` and `WITHINGS_CLIENT_SECRET`
+in the server's environment and log in from the chat instead: a data tool
+called before logging in answers with the login link, and
+`withings_auth_begin` / `withings_auth_complete` finish the login (paste the
+address back within 30 seconds; see
+[docs/MCP.md](docs/MCP.md#logging-in-on-a-headless-host)). The bundle asks
+for the two values when it is installed. It is
 listed in the official [MCP Registry](https://registry.modelcontextprotocol.io)
 as `io.github.withingscli/wcli`, and each release carries an MCP bundle
 (`wcli_X.Y.Z.mcpb`) for clients that install bundles; see
@@ -1133,10 +1177,10 @@ it:
 
 | Flags | Tools | What is added |
 |-------|-------|---------------|
-| (none) | 35 | the 17 decoded tools, `withings_auth_status`, `withings_version` and the 16 public read-only endpoints |
-| `--allow-write` | 39 | the 4 public mutating endpoints (`notify subscribe/update/revoke`, `oauth2 revoke`) |
-| `--partner` | 50 | the 15 partner read-only endpoints |
-| `--allow-write --partner` | 76 | also the 22 partner mutating endpoints |
+| (none) | 37 | the 17 decoded tools, `withings_auth_status`, `withings_auth_begin`, `withings_auth_complete`, `withings_version` and the 16 public read-only endpoints |
+| `--allow-write` | 41 | the 4 public mutating endpoints (`notify subscribe/update/revoke`, `oauth2 revoke`) |
+| `--partner` | 52 | the 15 partner read-only endpoints |
+| `--allow-write --partner` | 78 | also the 22 partner mutating endpoints |
 
 Tokens never reach the model: the six endpoints whose response contains
 tokens, a client secret or an authorization code (`oauth2 requesttoken`,
@@ -1237,8 +1281,9 @@ These are Withings' rules, summarized from
   `WITHINGS_CLIENT_ID` and `WITHINGS_CLIENT_SECRET` supply the app credentials
   without putting them in argv. Environment variables are visible to the
   process and its children; prefer the keyring on a shared machine.
-- **Nothing sensitive on stdout.** `auth login`, `auth status`, `auth refresh`
-  and `whoami` never print a token. `--dry-run` redacts the bearer token, the
+- **Nothing sensitive on stdout.** `auth login`, `auth begin`,
+  `auth complete`, `auth status`, `auth refresh` and `whoami` never print a
+  token. `--dry-run` redacts the bearer token, the
   signature and secret parameters. stderr is stripped of ANSI, bidi and
   zero-width characters.
 - **Exception: six raw endpoints return credentials.** `oauth2 requesttoken`
@@ -1253,7 +1298,12 @@ These are Withings' rules, summarized from
 - **Tokens never reach a model's context over MCP.** Those six endpoints are
   not MCP tools under any flag combination, `--allow-write --partner`
   included. The rule is an attribute in the endpoint registry and is enforced
-  by a test.
+  by a test. The login tools `withings_auth_begin` and
+  `withings_auth_complete` take no client ID or secret (the app credentials
+  come only from the server's environment or store) and return none; the
+  authorization code does pass through the chat, but it is single-use,
+  expires 30 seconds after the redirect and is useless without the client
+  secret.
 - **Requests** go only to `wbsapi.withings.net` and, in your browser,
   `account.withings.com`, unless you override them with `WITHINGS_API_BASE` /
   `WITHINGS_AUTHORIZE_URL`. Redirects are never followed. There is no
@@ -1266,8 +1316,9 @@ Report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
 | Variable | Purpose |
 |---|---|
 | `WITHINGS_TOKEN` | access token used as-is instead of stored credentials (never refreshed; tokens last 3 hours) |
-| `WITHINGS_CLIENT_ID` | OAuth client id, for `auth login` and signed endpoints |
-| `WITHINGS_CLIENT_SECRET` | OAuth client secret, for `auth login` and signed endpoints |
+| `WITHINGS_CLIENT_ID` | OAuth client id, for `auth login`, `auth begin`/`auth complete`, the MCP login tools and signed endpoints |
+| `WITHINGS_CLIENT_SECRET` | OAuth client secret, for `auth login`, `auth begin`/`auth complete`, the MCP login tools and signed endpoints |
+| `WITHINGS_REDIRECT_URI` | redirect URI for `auth begin`/`auth complete` and the MCP login tools (default `http://localhost:8989/callback`); must be the app's Callback URL exactly |
 | `WITHINGS_CONFIG_DIR` | config directory holding stored credentials (same as `--config`) |
 | `WITHINGS_KEYRING_BACKEND` | set to `file` to force the encrypted-file credential store instead of the OS keyring |
 | `WITHINGS_API_BASE` | endpoint override: API base URL (default `https://wbsapi.withings.net`) for every call, including login, refresh and revoke |

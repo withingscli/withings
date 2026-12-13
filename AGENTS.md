@@ -209,6 +209,8 @@ Reasons you will meet most:
 | `no_client_credentials` | auth | a signed endpoint needs the app's client ID and secret and none are configured |
 | `no_client_id` | auth | `oauth2 authorize2` needs the app's client ID (`WITHINGS_CLIENT_ID` or a stored login) and none is configured |
 | `invalid_token` | auth | Withings rejected the access token |
+| `missing_app_credentials` | config | `auth begin`/`auth complete` need `WITHINGS_CLIENT_ID` and `WITHINGS_CLIENT_SECRET` (both) or stored app credentials |
+| `code_exchange_failed` | auth | Withings refused the authorization code: older than 30 seconds, already used, or wrong secret or Callback URL; start the login over |
 | `bad_invocation` | usage | unknown command or flag |
 | `bad_timeout` | usage | `--timeout` is negative (0 disables the timeout) |
 | `bad_date` | usage | a date is not `YYYY-MM-DD`, RFC 3339 or unix seconds |
@@ -326,8 +328,9 @@ not paged; `--all` there walks the window in 24-hour chunks.
 Commands with `"mutating": true` in the schema (`[mutating]` in their help)
 change state at Withings: `notify subscribe`, `notify update`,
 `notify revoke`, `oauth2 revoke`, `oauth2 requesttoken`, and most partner
-endpoints. `auth login`, `auth refresh` and `auth logout` change the stored
-credentials (`auth logout` also deletes the credential file and its key).
+endpoints. `auth login`, `auth complete`, `auth refresh` and `auth logout`
+change the stored credentials (`auth logout` also deletes the credential file
+and its key).
 
 - **Run `--dry-run` first** and show the user the request. It validates the
   flags, prints the exact request with secrets redacted, sends nothing and
@@ -378,6 +381,29 @@ wcli auth login --code '<the full redirected URL>'   # needs WITHINGS_CLIENT_SEC
 
 Pass the whole URL, not the bare code, so `state` is verified.
 
+On a host with no browser (SSH, a container, a NAS) where
+`WITHINGS_CLIENT_ID` and `WITHINGS_CLIENT_SECRET` are already in the
+environment, use begin and complete instead; neither takes app credentials
+as flags:
+
+```sh
+wcli auth begin                  # prints {authorize_url, redirect_uri, expires_at, instructions}
+```
+
+Relay `authorize_url` and `instructions` to the user. They approve on any
+device and give you the address the browser lands on (the page fails to load;
+that is expected). Within **30 seconds** of their approval run:
+
+```sh
+wcli auth complete '<the full address>'    # or: ... | wcli auth complete -
+```
+
+The link stays valid for an hour, but each code dies 30 seconds after the
+redirect and works once. On `code_exchange_failed` or
+`authorization_expired`, run `wcli auth begin` again and give the user the
+new link. **Never ask the user for the client secret**: it must come from the
+environment, not from the conversation.
+
 ## MCP alternative
 
 `wcli mcp serve` exposes the same operations as tools:
@@ -387,8 +413,8 @@ and `withings_weight`, `withings_body`, `withings_bp`, `withings_weighins`, `wit
 `withings_intraday`, `withings_workouts`, `withings_nights`,
 `withings_sleep_stages`, `withings_ecg`, `withings_ecg_signal`,
 `withings_stethoscope`, `withings_stethoscope_signal` for the decoded ones,
-plus `withings_auth_status` and `withings_version`. Prefer the decoded tools
-there too.
+plus `withings_auth_status`, `withings_auth_begin`, `withings_auth_complete`
+and `withings_version`. Prefer the decoded tools there too.
 
 - Arguments are the CLI flags in snake_case (`data_fields`, `last_update`,
   `startdateymd`); dates take the same three formats.
@@ -396,9 +422,19 @@ there too.
   same kinds, same reactions as the table above.
 - **No `--all`:** each call returns one page; page with `offset`. For the
   24-hour endpoints call once per 24-hour window.
-- By default only public read-only tools exist (35). Mutating tools appear
-  only if the server was started with `--allow-write` (39), partner tools only
-  with `--partner` (50); both flags give 76. Calling a tool that is not
+- **Logging in from the chat.** If a data tool fails with `no_credentials`,
+  `refresh_token_rejected` or `token_expired` and its result carries a
+  `login` object, show the user `login.authorize_url` and relay
+  `login.instructions`; then call `withings_auth_complete` with the address
+  they paste back as `redirect_url`, within 30 seconds of their approval, and
+  retry. Calling `withings_auth_begin` yourself gives the same link and
+  instructions. Never ask for the client secret; no tool accepts it. Without
+  a `login` object, the server has no app credentials: tell the user to set
+  `WITHINGS_CLIENT_ID` and `WITHINGS_CLIENT_SECRET` in the MCP host's
+  settings, or to run `wcli auth login` in a terminal.
+- By default only public read-only tools and the login tools exist (37).
+  Mutating tools appear only if the server was started with `--allow-write`
+  (41), partner tools only with `--partner` (52); both flags give 78. Calling a tool that is not
   exposed is a protocol error ("unknown tool"), not an envelope.
   `withings_version` reports which classes the session exposes.
 - **The six secret-returning endpoints above are never tools**, whatever the
@@ -416,7 +452,9 @@ See `docs/MCP.md` for the full tool list.
 
 `WITHINGS_TOKEN` (an access token used as given, never refreshed),
 `WITHINGS_CLIENT_ID` / `WITHINGS_CLIENT_SECRET` (the app's credentials, for
-login and signed endpoints), `WITHINGS_CONFIG_DIR` (same as `--config`) and
+login, `auth begin`/`auth complete` and signed endpoints),
+`WITHINGS_REDIRECT_URI` (the Callback URL for `auth begin`/`auth complete`,
+default `http://localhost:8989/callback`), `WITHINGS_CONFIG_DIR` (same as `--config`) and
 `WITHINGS_KEYRING_BACKEND=file`. `WITHINGS_API_BASE` and
 `WITHINGS_AUTHORIZE_URL` are endpoint overrides for testing against a local
 fake server: they must be `https://` (plain `http://` only for localhost),

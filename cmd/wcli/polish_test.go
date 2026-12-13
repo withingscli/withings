@@ -61,6 +61,7 @@ func TestSchemaNamesEachCommandsOwnMCPTool(t *testing.T) {
 		"weight": "withings_weight", "body": "withings_body", "bp": "withings_bp", "measures": "withings_measures", "weighins": "withings_weighins",
 		"devices": "withings_devices", "goals": "withings_goals", "whoami": "withings_whoami",
 		"measure getmeas": "withings_measure_getmeas", "auth status": "withings_auth_status", "version": "withings_version",
+		"auth begin": "withings_auth_begin", "auth complete": "withings_auth_complete",
 		"auth login": "", "doctor": "", "oauth2 requesttoken": "",
 	} {
 		out, env, _ := run(t, append([]string{"schema"}, strings.Fields(path)...)...)
@@ -111,7 +112,7 @@ func TestSchemaEnvListsEveryVariable(t *testing.T) {
 	}
 	for _, want := range []string{
 		cliauth.EnvToken, cliauth.EnvClientID, cliauth.EnvClientSecret, cliauth.EnvConfigDir,
-		cliauth.EnvKeyringBackend, cliauth.EnvAPIBase, cliauth.EnvAuthorizeURL,
+		cliauth.EnvKeyringBackend, cliauth.EnvAPIBase, cliauth.EnvAuthorizeURL, cliauth.EnvRedirectURI,
 	} {
 		if !slices.Contains(names, want) {
 			t.Errorf("schema env lacks %s (has %v)", want, names)

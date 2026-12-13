@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Paste-back login for hosts with no browser, such as `wcli mcp serve` on a
+  NAS or in a container behind an MCP host. The MCP tools
+  `withings_auth_begin` (optional `scopes`, `demo`) and
+  `withings_auth_complete` (`redirect_url`) return a link to approve on any
+  device and finish the login from the address the browser lands on, which
+  must be passed back within 30 seconds (Withings codes expire that fast).
+  The CLI has the same flow as `wcli auth begin` and
+  `wcli auth complete <address>` (or `-` for stdin). The app's client ID and
+  secret come only from `WITHINGS_CLIENT_ID`/`WITHINGS_CLIENT_SECRET` or an
+  earlier login's stored copy, never from tool arguments or flags, and no
+  result contains a secret. `WITHINGS_REDIRECT_URI` replaces the default
+  `http://localhost:8989/callback`. New error reasons:
+  `missing_app_credentials`, `invalid_redirect_uri`,
+  `no_pending_authorization`, `authorization_expired`,
+  `invalid_redirect_url`, `app_credentials_changed`; a refused code is
+  `code_exchange_failed` with a hint to start over.
+- With the app credentials configured, a data tool called without a usable
+  login (`no_credentials`, `refresh_token_rejected`, `token_expired`) now
+  returns the login link in a `login` object next to the error. Calls made
+  together get the same link, and a login already in progress is never
+  replaced.
+- `withings_auth_status` reports `app_credentials` (`env`, `stored` or
+  `null`) and, when not logged in, a `hint`.
+- The MCP bundle asks for the Withings app's client ID and client secret
+  (`user_config`, the secret marked sensitive) and passes them to the server
+  as `WITHINGS_CLIENT_ID` and `WITHINGS_CLIENT_SECRET`.
+
+### Changed
+
+- A default MCP session has 37 tools (41, 52 and 78 with the flags).
+  The two login tools are annotated neither read-only nor destructive.
+- `wcli schema` lists `WITHINGS_REDIRECT_URI`, and marks `auth complete` as
+  mutating (it changes the stored credentials).
+
 ## [0.3.3] - 2026-12-13
 
 ### Changed

@@ -4,7 +4,7 @@
   "display_name": "Withings (wcli)",
   "version": "0.0.0",
   "description": "Read your Withings health data: weight, body composition, blood pressure, sleep, activity and ECG.",
-  "long_description": "Runs `wcli mcp serve`, the read-only MCP server of the wcli command line for the Withings Health Data API. Every tool returns decoded JSON: RFC 3339 times, units in the field names and a name beside every numeric code. Nothing at Withings can be changed from this bundle.\n\nYou need your own Withings developer app, and you log in once from a terminal with `wcli auth login` before the tools return data. See the documentation link for the steps.",
+  "long_description": "Runs `wcli mcp serve`, the read-only MCP server of the wcli command line for the Withings Health Data API. Every data tool returns decoded JSON: RFC 3339 times, units in the field names and a name beside every numeric code. Nothing at Withings can be changed from this bundle.\n\nBefore installing, create your own app at https://developer.withings.com and set its Callback URL to http://localhost:8989/callback, then enter its client ID and client secret when the host asks. Log in from the chat: ask your assistant to connect your Withings account. It calls `withings_auth_begin` and gives you a link to approve on any device (phone or laptop); after you approve, the browser lands on a localhost page that fails to load, which is expected. Copy that page's full address back into the chat within 30 seconds (Withings codes expire that fast) and the assistant finishes with `withings_auth_complete`. The client secret stays in the host's settings and never passes through the chat. You can also log in once from a terminal with `wcli auth login`. See the documentation link for details.",
   "author": {
     "name": "withingscli",
     "url": "https://withingscli.com/"
@@ -25,7 +25,10 @@
         "mcp",
         "serve"
       ],
-      "env": {},
+      "env": {
+        "WITHINGS_CLIENT_ID": "${user_config.client_id}",
+        "WITHINGS_CLIENT_SECRET": "${user_config.client_secret}"
+      },
       "platform_overrides": {
         "win32": {
           "command": "${__dirname}/server/wcli.exe"
@@ -36,10 +39,34 @@
       }
     }
   },
+  "user_config": {
+    "client_id": {
+      "type": "string",
+      "title": "Withings client ID",
+      "description": "Client ID of your app at https://developer.withings.com (its Callback URL must be http://localhost:8989/callback).",
+      "required": true,
+      "sensitive": false
+    },
+    "client_secret": {
+      "type": "string",
+      "title": "Withings client secret",
+      "description": "Client secret of the same app. Stored by the host and passed to the server as WITHINGS_CLIENT_SECRET; it is never sent through the chat.",
+      "required": true,
+      "sensitive": true
+    }
+  },
   "tools": [
     {
       "name": "withings_activity",
       "description": "Daily activity totals (steps, distance, calories, active time, heart rate), one record per day, decoded."
+    },
+    {
+      "name": "withings_auth_begin",
+      "description": "Start logging in to Withings from the chat: returns a link to approve on any device; the address the browser lands on goes to withings_auth_complete within 30 seconds."
+    },
+    {
+      "name": "withings_auth_complete",
+      "description": "Finish the login started by withings_auth_begin from the address the user's browser landed on; stores the credentials on the server."
     },
     {
       "name": "withings_auth_status",

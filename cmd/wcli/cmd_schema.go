@@ -98,8 +98,10 @@ var exitCodeDocs = []schemaExitCodeDoc{
 
 var envDocs = []schemaEnv{
 	{cliauth.EnvToken, "access token used as-is instead of stored credentials (never refreshed; tokens last 3 hours)"},
-	{cliauth.EnvClientID, "OAuth client id, for `auth login` and signed endpoints"},
-	{cliauth.EnvClientSecret, "OAuth client secret, for `auth login` and signed endpoints"},
+	{cliauth.EnvClientID, "OAuth client id, for `auth login`, `auth begin`/`auth complete`, the MCP login tools and signed endpoints"},
+	{cliauth.EnvClientSecret, "OAuth client secret, for `auth login`, `auth begin`/`auth complete`, the MCP login tools and signed endpoints"},
+	{cliauth.EnvRedirectURI, "redirect URI for `auth begin`/`auth complete` and the MCP login tools (default " + cliauth.DefaultRedirectURI +
+		"); must be the app's Callback URL exactly"},
 	{cliauth.EnvConfigDir, "config directory holding stored credentials (same as --config)"},
 	{cliauth.EnvKeyringBackend, "set to \"file\" to force the encrypted-file credential store instead of the OS keyring"},
 	{cliauth.EnvAPIBase, "API base URL override (default " + cliauth.DefaultAPIBase + ") for every call including login, refresh and revoke; " +
@@ -107,7 +109,7 @@ var envDocs = []schemaEnv{
 	{cliauth.EnvAuthorizeURL, "browser consent URL override (default " + cliauth.DefaultAuthorizeURL + "); same https rule"},
 }
 
-var localMutating = map[string]bool{"auth login": true, "auth logout": true, "auth refresh": true}
+var localMutating = map[string]bool{"auth login": true, "auth complete": true, "auth logout": true, "auth refresh": true}
 
 type schemaIndexEntry struct {
 	Path           string `json:"path"`

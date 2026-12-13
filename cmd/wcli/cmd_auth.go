@@ -14,6 +14,7 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
+	"github.com/withingscli/withings/internal/authflow"
 	"github.com/withingscli/withings/internal/cliauth"
 	"github.com/withingscli/withings/internal/envelope"
 	"github.com/withingscli/withings/internal/output"
@@ -24,20 +25,86 @@ const withingsDevPortal = "https://developer.withings.com"
 func newAuthCmd() *cobra.Command {
 	auth := &cobra.Command{
 		Use:   "auth",
-		Short: "Manage Withings credentials (login, status, refresh, logout)",
+		Short: "Manage Withings credentials (login, begin/complete, status, refresh, logout)",
 		Long: "auth stores Withings credentials out-of-band from agent context, in the OS\n" +
 			"keyring where available or an encrypted file otherwise. `login` runs the\n" +
 			"OAuth2 authorization-code flow against your own Withings developer app;\n" +
-			"access tokens (3 hours) are then refreshed automatically.",
+			"access tokens (3 hours) are then refreshed automatically. `begin` and\n" +
+			"`complete` are the paste-back flow for hosts with no usable browser or\n" +
+			"loopback (SSH sessions, containers, a NAS).",
 		Annotations: map[string]string{annStdout: "json", annExitCodes: "0,3"},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return envelope.New(envelope.KindUsage, "missing_subcommand",
 				"auth requires a subcommand",
-				"run 'wcli auth login', 'wcli auth status', 'wcli auth refresh', or 'wcli auth logout'")
+				"run 'wcli auth login', 'wcli auth begin', 'wcli auth status', 'wcli auth refresh', or 'wcli auth logout'")
 		},
 	}
-	auth.AddCommand(newAuthLoginCmd(), newAuthStatusCmd(), newAuthRefreshCmd(), newAuthLogoutCmd())
+	auth.AddCommand(newAuthLoginCmd(), newAuthBeginCmd(), newAuthCompleteCmd(), newAuthStatusCmd(), newAuthRefreshCmd(), newAuthLogoutCmd())
 	return auth
+}
+
+func newAuthBeginCmd() *cobra.Command {
+	var scopes string
+	var demo bool
+	cmd := &cobra.Command{
+		Use:   "begin",
+		Short: "Start a paste-back OAuth2 login for hosts without a usable browser",
+		Long: "begin starts Withings' authorization-code flow without a local browser or\n" +
+			"loopback listener (SSH sessions, containers, a NAS). It prints authorize_url\n" +
+			"to open on any device; after approving, the browser lands on redirect_uri,\n" +
+			"which fails to load (expected). Pass that full address to `wcli auth\n" +
+			"complete` within 30 seconds: Withings codes expire 30 seconds after the\n" +
+			"redirect. The link itself stays usable for an hour. The app's client ID and\n" +
+			"secret come from " + cliauth.EnvClientID + "/" + cliauth.EnvClientSecret + ", or from an earlier\n" +
+			"login's stored credentials. The redirect URI is " + cliauth.EnvRedirectURI + ",\n" +
+			"default " + cliauth.DefaultRedirectURI + ", and must be the app's Callback URL.",
+		Args:        cobra.NoArgs,
+		Annotations: map[string]string{annStdout: "json", annExitCodes: "0,3,4", annTool: "withings_auth_begin"},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			res, err := authflow.Begin(cmd.Context(), authflow.CLI, authflow.ParseScopes(scopes), demo)
+			if err != nil {
+				return err
+			}
+			output.Progressf(os.Stderr, "Open this URL on any device and approve access:")
+			output.Progressf(os.Stderr, "  %s", res.AuthorizeURL)
+			output.Progressf(os.Stderr, "Then, within 30 seconds, run: wcli auth complete '<the address your browser lands on>'")
+			return printResult(res)
+		},
+	}
+	cmd.Flags().StringVar(&scopes, "scopes", "", "scopes, comma or space separated (default "+strings.Join(cliauth.DefaultScopes, ",")+")")
+	cmd.Flags().BoolVar(&demo, "demo", false, "authorize as the Withings demo user (mode=demo) instead of a real account")
+	return cmd
+}
+
+func newAuthCompleteCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "complete <redirect-url>",
+		Short: "Finish a paste-back login from the address the browser landed on",
+		Long: "complete finishes the login started by `wcli auth begin`. Pass the full\n" +
+			"address the browser landed on after approving (e.g.\n" +
+			cliauth.DefaultRedirectURI + "?code=...&state=...), or - to read it from stdin,\n" +
+			"within 30 seconds of approving. It checks the state, exchanges the one-time\n" +
+			"code, and stores the credentials like `wcli auth login`.",
+		Args:        cobra.ExactArgs(1),
+		Annotations: map[string]string{annStdout: "json", annExitCodes: "0,2,3,4,5,6,7", annTool: "withings_auth_complete"},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			pasted := args[0]
+			if pasted == "-" {
+				line, err := readLine(os.Stdin)
+				if err != nil {
+					return envelope.New(envelope.KindUsage, "read_redirect_url", err.Error(),
+						"pass the address as an argument instead: wcli auth complete '<address>'")
+				}
+				pasted = line
+			}
+			res, err := authflow.Complete(cmd.Context(), authflow.CLI, pasted)
+			if err != nil {
+				return err
+			}
+			output.Progressf(os.Stderr, "Authorized. Credentials saved (%s).", res["backend"])
+			return printResult(res)
+		},
+	}
 }
 
 type authLoginOpts struct {
@@ -121,7 +188,7 @@ func runAuthLogin(cmd *cobra.Command, opts *authLoginOpts) error {
 	if redirectURI == "" {
 		redirectURI = cliauth.DefaultRedirectURI
 	}
-	scopes := parseScopes(opts.scopes)
+	scopes := authflow.ParseScopes(opts.scopes)
 	if len(scopes) == 0 && havePending {
 		scopes = pending.Scopes
 	}
@@ -250,7 +317,7 @@ func runAuthLogin(cmd *cobra.Command, opts *authLoginOpts) error {
 	}
 	cliauth.ClearPending(dir)
 	output.Progressf(os.Stderr, "Authorized. Credentials saved to the %s.", cliauth.BackendLabel(store))
-	return printResult(loginResult(creds, store.Backend()))
+	return printResult(authflow.LoginResult(creds, store.Backend()))
 }
 
 func runPrintURL(dir string, opts *authLoginOpts, redirectURI string, scopes []string) error {
@@ -297,31 +364,7 @@ func runTokenStdinLogin(store cliauth.Store) error {
 		return envelope.New(envelope.KindConfig, "credential_save", err.Error(), "run 'wcli doctor'")
 	}
 	output.Progressf(os.Stderr, "Stored access token in the %s. It cannot be refreshed; Withings expires it after about 3 hours.", cliauth.BackendLabel(store))
-	return printResult(loginResult(creds, store.Backend()))
-}
-
-func loginResult(c cliauth.Credentials, backend string) map[string]any {
-	scopes := c.Scopes
-	if scopes == nil {
-		scopes = []string{}
-	}
-	var expiresAt, userID any
-	if !c.Expiry.IsZero() {
-		expiresAt = c.Expiry.UTC().Format(time.RFC3339)
-	}
-	if c.UserID != "" {
-		userID = c.UserID
-	}
-	return map[string]any{
-		"stored":      true,
-		"backend":     backend,
-		"method":      string(c.Method),
-		"userid":      userID,
-		"scopes":      scopes,
-		"expires_at":  expiresAt,
-		"refreshable": c.RefreshToken != "",
-		"demo":        c.Demo,
-	}
+	return printResult(authflow.LoginResult(creds, store.Backend()))
 }
 
 func newAuthStatusCmd() *cobra.Command {
@@ -352,7 +395,7 @@ func newAuthRefreshCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			res := loginResult(creds, store.Backend())
+			res := authflow.LoginResult(creds, store.Backend())
 			res["refreshed"] = true
 			if os.Getenv(cliauth.EnvToken) != "" {
 				output.Progressf(os.Stderr, "note: %s is set and overrides the stored credentials that were just refreshed", cliauth.EnvToken)
@@ -413,12 +456,6 @@ func runAuthLogout(cmd *cobra.Command, noRevoke bool) error {
 		output.Progressf(os.Stderr, "note: %s is still set in the environment and will keep being used", cliauth.EnvToken)
 	}
 	return printResult(out)
-}
-
-func parseScopes(s string) []string {
-	return strings.FieldsFunc(s, func(r rune) bool {
-		return r == ',' || r == ' ' || r == '\t' || r == '\n'
-	})
 }
 
 func readLine(r io.Reader) (string, error) {

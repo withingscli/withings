@@ -124,6 +124,7 @@ wcli devices | goals | whoami             # decoded devices and goals; local ide
 wcli <service> <action>                   # all 63 registry endpoints, raw; --dry-run on each, --all where it pages
                                               #   ([prints secrets] on the six that return credentials)
 wcli auth login|status|refresh|logout     # OAuth2, credential store
+wcli auth begin|complete                  # paste-back OAuth2 for hosts without a browser
 wcli doctor                               # onboarding diagnostics
 wcli schema [command...] [--summary]      # manifest
 wcli mcp serve [--allow-write] [--partner]
@@ -140,14 +141,14 @@ In the schema, every command entry carries `deprecated` and `returns_secrets` (b
 
 ## MCP
 
-`wcli mcp serve` uses the official Go SDK over stdio. Tools: the seventeen curated commands, one per endpoint that returns no secrets, `withings_auth_status` and `withings_version`. Input schemas are built from the registry (enums included) with `additionalProperties: false`, and the server enforces that: an undeclared argument is an `unknown_param` usage error on every tool. Read-only tools carry `readOnlyHint`. Every endpoint tool declares and honours `dry_run`; the curated and diagnostic tools do not.
+`wcli mcp serve` uses the official Go SDK over stdio. Tools: the seventeen curated commands, one per endpoint that returns no secrets, `withings_auth_status`, `withings_auth_begin`, `withings_auth_complete` and `withings_version`. Input schemas are built from the registry (enums included) with `additionalProperties: false`, and the server enforces that: an undeclared argument is an `unknown_param` usage error on every tool. Read-only tools carry `readOnlyHint`; the two login tools carry neither `readOnlyHint` nor `destructiveHint`, because they change only the server's pending login and stored credentials. Every endpoint tool declares and honours `dry_run`; the curated and diagnostic tools do not.
 
 | flags | tools |
 |-------|-------|
-| (none) | 35: 19 curated and diagnostic tools plus 16 public read-only endpoints |
-| `--allow-write` | 39: plus 4 public mutating endpoints |
-| `--partner` | 50: plus 15 partner read-only endpoints |
-| both | 76: plus 22 partner mutating endpoints |
+| (none) | 37: 21 curated, auth and diagnostic tools plus 16 public read-only endpoints |
+| `--allow-write` | 41: plus 4 public mutating endpoints |
+| `--partner` | 52: plus 15 partner read-only endpoints |
+| both | 78: plus 22 partner mutating endpoints |
 
 **Tokens never reach a model's context.** The six endpoints whose response contains access and refresh tokens (`oauth2 requesttoken`, `oauth2 getdemoaccess`), a client secret (`oauth2 createclient`) or an authorization code (`oauth2 recoverauthorizationcode`, `user activate`, `dropshipment createuserorder`) carry `returns_secrets` in the registry, and `mcpserver.Options.Exposed` excludes them under every flag combination. The mechanism is the registry attribute, not a name list in the server; `TestSecretReturningEndpointsAreNeverTools` checks both that marked endpoints are never tools and that no endpoint with a token, secret or code in its documented response is left unmarked. The raw CLI commands stay, tagged `[prints secrets]` with a warning in their help and `"returns_secrets": true` in the schema.
 
@@ -186,6 +187,15 @@ A failure is *transient* when it says nothing about the credentials: HTTP 5xx, W
 - Client credentials are taken from the flag, then the environment (the path that keeps the secret off the command line and serves automation), then a previous login's stored pair, then a prompt. The secret is never echoed and never written to stdout.
 - `auth login --print-url` and the later `--code` run are two processes. The first writes `login-pending.json` in the config directory: state, client id, redirect URI, scopes and the demo flag, no secret. The second verifies the state against it and reuses the exact redirect URI and scopes, because Withings rejects an exchange whose redirect URI differs. The file is trusted for one hour.
 - The browser is launched by invoking the platform opener directly, never through a shell, so the URL is not interpreted.
+
+### Paste-back login (`internal/cliauth/headless.go`, `internal/authflow`, `withings_auth_begin`/`withings_auth_complete`)
+
+- It exists for a server with no browser and no loopback the user's browser can reach: `wcli mcp serve` on a NAS or in a container behind an MCP host, where the person is on another device. Begin and complete may run in different processes, so they share the `login-pending.json` record of `--print-url` (state, client id, redirect URI, scopes, demo flag, no secret; trusted for one hour).
+- The app credentials come only from `WITHINGS_CLIENT_ID`/`WITHINGS_CLIENT_SECRET` or the store, never from a tool argument or flag, so the secret never passes through a model's context. If only one of the two variables is set the pair is reported missing, instead of being mixed with a different stored app. A value of the form `${...}` counts as unset: it is a bundle `user_config` placeholder the host did not substitute.
+- Complete refuses a bare code (unlike `--code`): an agent relays the address, and only a URL carries the state to check. The state is checked before an `error` parameter, as on the loopback.
+- A mismatched or malformed paste, a refused code and a failed save keep the pending record, so the user can paste the right address or re-open the same link; success, denial, expiry and a changed client id clear it. A refused code is reported as `code_exchange_failed` with "start over": the code lives 30 seconds, so the realistic cause is a slow paste.
+- A data tool called without a usable login hands out the link in its error (`login`). Agents call tools in parallel, and a begin replaces the pending record, which would leave only the last link working; so this path reuses any live pending login for the same app and redirect URI, whatever its scopes, and begins one only when none is live. Begins in one process are serialized for the same reason. An explicit begin always starts afresh.
+- There is no preflight of the authorize URL: Withings' consent page is the only place an unregistered Callback URL shows up.
 
 ### Request signature (`internal/cliauth/oauth.go`, `signing.go`)
 

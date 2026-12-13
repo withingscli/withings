@@ -38,7 +38,10 @@ func newMCPServeCmd() *cobra.Command {
 		Long: "Runs an MCP server on stdio using the official Go SDK. Tools are generated from\n" +
 			"the same registry as the CLI: the decoded commands\n(" + decodedToolNames() + "),\n" +
 			"one tool per endpoint (withings_<service>_<action>), plus\n" +
-			"withings_auth_status and withings_version.\n\n" +
+			"withings_auth_status, withings_auth_begin and withings_auth_complete (log in\n" +
+			"from the chat on a host with no browser; the app's client ID and secret come\n" +
+			"from WITHINGS_CLIENT_ID/WITHINGS_CLIENT_SECRET, never from tool arguments)\n" +
+			"and withings_version.\n\n" +
 			"By default only public, read-only tools are exposed, so a session stays small\n" +
 			"and safe. --allow-write adds the mutating tools and --partner adds the\n" +
 			"partner-only endpoints; every endpoint tool takes dry_run. Endpoints whose\n" +
