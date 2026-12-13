@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-13
+
 ### Added
 
 - Paste-back login for hosts with no browser, such as `wcli mcp serve` on a
@@ -304,7 +306,8 @@ the headless `auth login --print-url` / `--code` flow is the fallback.
 - Documentation: README, AGENTS.md, docs/MCP.md, docs/API-COVERAGE.md,
   docs/API-ENDPOINTS.md and docs/DESIGN.md. Built with Go 1.27.4.
 
-[Unreleased]: https://github.com/withingscli/withings/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/withingscli/withings/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/withingscli/withings/compare/v0.3.3...v0.4.0
 [0.3.3]: https://github.com/withingscli/withings/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/withingscli/withings/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/withingscli/withings/compare/v0.3.0...v0.3.1

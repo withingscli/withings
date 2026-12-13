@@ -8,7 +8,7 @@ curated registry built from it is `internal/withingsapi/data/endpoints.json`.
 [API-ENDPOINTS.md](API-ENDPOINTS.md) is the full reference with sources.
 
 The tables in this file were generated from `wcli schema` and an MCP
-`tools/list` call against the binary (`0.3.3`), not
+`tools/list` call against the binary (`0.4.0`), not
 typed by hand.
 
 ## Summary
@@ -203,7 +203,7 @@ commands with no vendor endpoint of their own. `auth login`, `auth complete`,
 
 ## Limits of this audit
 
-- **One live account was used, after the audit.** v0.3.3 is verified against
+- **One live account was used, after the audit.** v0.4.0 is verified against
   the vendor OpenAPI document and a strict in-process fake built from the
   spec and the guide. On 2026-12-02 the login and every decoded read command
   were run against one live account with a BodyFit scale; its findings are in
