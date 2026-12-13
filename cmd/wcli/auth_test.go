@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/withingscli/withings/internal/authflow"
 	"github.com/withingscli/withings/internal/cliauth"
 	"github.com/withingscli/withings/internal/envelope"
 )
@@ -385,10 +386,10 @@ func TestLogoutOfARawTokenSaysItCannotBeRevokedAndSendsNothing(t *testing.T) {
 }
 
 func TestParseScopesSplitsOnCommasAndAnyWhitespace(t *testing.T) {
-	if got := strings.Join(parseScopes("user.info, user.metrics\tuser.activity\nuser.sleepevents"), "|"); got != "user.info|user.metrics|user.activity|user.sleepevents" {
+	if got := strings.Join(authflow.ParseScopes("user.info, user.metrics\tuser.activity\nuser.sleepevents"), "|"); got != "user.info|user.metrics|user.activity|user.sleepevents" {
 		t.Errorf("parseScopes = %q", got)
 	}
-	if got := parseScopes(" , "); len(got) != 0 {
+	if got := authflow.ParseScopes(" , "); len(got) != 0 {
 		t.Errorf("parseScopes of separators only = %q", got)
 	}
 }
