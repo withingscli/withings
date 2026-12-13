@@ -1,12 +1,15 @@
 package mcpserver
 
 import (
+	"context"
 	"encoding/json"
 	"maps"
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -187,5 +190,127 @@ func TestAuthStatusWhenAuthenticatedHasNoHint(t *testing.T) {
 	text, _ := call(t, cs, "withings_auth_status", nil)
 	if st := decodeObject(t, text); st["authenticated"] != true || st["hint"] != nil || strings.Contains(text, "env-token") {
 		t.Errorf("status = %s", text)
+	}
+}
+
+func loginOffer(t *testing.T, cs *mcp.ClientSession, tool string) (reason, hint string, login map[string]any) {
+	t.Helper()
+	text, isError := call(t, cs, tool, nil)
+	if !isError {
+		t.Fatalf("%s succeeded without a login: %s", tool, text)
+	}
+	var res struct {
+		Error struct {
+			Reason string `json:"reason"`
+			Hint   string `json:"hint"`
+		} `json:"error"`
+		Login map[string]any `json:"login"`
+	}
+	if err := json.Unmarshal([]byte(text), &res); err != nil {
+		t.Fatalf("%s: not JSON: %s", tool, text)
+	}
+	return res.Error.Reason, res.Error.Hint, res.Login
+}
+
+func TestDataToolsWithoutALoginOfferTheLoginLink(t *testing.T) {
+	oauthtest.Start(t)
+	cs := headlessSession(t, "client-abc", "secret-xyz")
+	var links []any
+	for _, tool := range []string{"withings_weight", "withings_measure_getmeas", "withings_whoami"} {
+		reason, hint, login := loginOffer(t, cs, tool)
+		if reason != "no_credentials" || !strings.Contains(hint, "login.authorize_url") || !strings.Contains(hint, "withings_auth_complete") {
+			t.Errorf("%s: reason %q, hint %q", tool, reason, hint)
+		}
+		if got := slices.Sorted(maps.Keys(login)); !slices.Equal(got, []string{"authorize_url", "expires_at", "instructions", "redirect_uri"}) {
+			t.Fatalf("%s: login keys = %v", tool, got)
+		}
+		links = append(links, login["authorize_url"])
+	}
+	if links[0] != links[1] || links[1] != links[2] {
+		t.Errorf("each data tool offered a different link, so only the last would work: %v", links)
+	}
+	if !strings.Contains(links[0].(string), "client_id=client-abc") {
+		t.Errorf("link = %v", links[0])
+	}
+}
+
+func TestDataToolsOfferTheLoginTheAgentBeganInsteadOfReplacingIt(t *testing.T) {
+	fake := oauthtest.Start(t)
+	cs := headlessSession(t, "client-abc", "secret-xyz")
+	begun, q := beginLogin(t, cs, map[string]any{"scopes": "user.sleepevents"})
+	_, _, login := loginOffer(t, cs, "withings_nights")
+	if login["authorize_url"] != begun["authorize_url"] {
+		t.Fatalf("offered %v, want the begun login %v", login["authorize_url"], begun["authorize_url"])
+	}
+	text, isError := call(t, cs, "withings_auth_complete", map[string]any{
+		"redirect_url": callbackAddress(url.Values{"code": {"c"}, "state": {q.Get("state")}}),
+	})
+	if isError {
+		t.Fatalf("completing the begun login after a data tool offered it: %s", text)
+	}
+	if n := len(fake.TokenForms()); n != 1 {
+		t.Errorf("%d token requests, want 1", n)
+	}
+}
+
+func TestConcurrentDataToolsShareOneLoginLink(t *testing.T) {
+	oauthtest.Start(t)
+	cs := headlessSession(t, "client-abc", "secret-xyz")
+	const calls = 6
+	links := make([]any, calls)
+	var wg sync.WaitGroup
+	for i := range calls {
+		wg.Go(func() {
+			res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "withings_weight"})
+			if err != nil {
+				t.Errorf("CallTool: %v", err)
+				return
+			}
+			var out struct {
+				Login map[string]any `json:"login"`
+			}
+			_ = json.Unmarshal([]byte(res.Content[0].(*mcp.TextContent).Text), &out)
+			links[i] = out.Login["authorize_url"]
+		})
+	}
+	wg.Wait()
+	for _, l := range links {
+		if l == nil || l != links[0] {
+			t.Fatalf("concurrent calls got different links: %v", links)
+		}
+	}
+}
+
+func TestDataToolsOfferTheLoginWhenTheRefreshTokenIsRejected(t *testing.T) {
+	fake := oauthtest.Start(t)
+	cs := headlessSession(t, "client-abc", "secret-xyz")
+	if err := cliauth.Open(cliauth.ConfigDir()).Save(cliauth.Credentials{
+		Method: cliauth.MethodOAuth, AccessToken: "old-access", RefreshToken: "old-refresh",
+		Expiry: time.Now().Add(-time.Minute), ClientID: "client-abc", ClientSecret: "secret-xyz",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	fake.RefuseTokens(401, "invalid refresh token")
+	reason, _, login := loginOffer(t, cs, "withings_weight")
+	if reason != "refresh_token_rejected" || login["authorize_url"] == nil {
+		t.Errorf("reason %q, login %v", reason, login)
+	}
+}
+
+func TestDataToolsWithoutAppCredentialsKeepTheTerminalHint(t *testing.T) {
+	oauthtest.Start(t)
+	cs := headlessSession(t, "", "")
+	reason, hint, login := loginOffer(t, cs, "withings_weight")
+	if reason != "no_credentials" || login != nil || hint != "run 'wcli auth login', or set WITHINGS_TOKEN to an access token" {
+		t.Errorf("reason %q, hint %q, login %v", reason, hint, login)
+	}
+}
+
+func TestDataToolErrorsThatALoginCannotFixCarryNoLink(t *testing.T) {
+	oauthtest.Start(t)
+	cs := headlessSession(t, "client-abc", "secret-xyz")
+	text, isError := call(t, cs, "withings_measures", map[string]any{"types": "wieght"})
+	if !isError || strings.Contains(text, "authorize_url") || envelopeOf(t, text).Reason != "unknown_measure_type" {
+		t.Errorf("result = %s", text)
 	}
 }

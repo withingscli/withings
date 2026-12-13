@@ -45,7 +45,7 @@ func New(build BuildInfo, opts Options, newClient func() *withingsapi.Client) *m
 			func(ctx context.Context, in map[string]string) *mcp.CallToolResult {
 				doc, err := cu.Run(ctx, newClient(), in, withingsapi.BuildOpts{WideWindowHint: wideWindowHint})
 				if err != nil {
-					return errorResult(err)
+					return dataErrorResult(ctx, err)
 				}
 				return jsonResult(doc)
 			})
@@ -70,7 +70,7 @@ func New(build BuildInfo, opts Options, newClient func() *withingsapi.Client) *m
 				}
 				body, err := client.Call(ctx, ep, params)
 				if err != nil {
-					return errorResult(err)
+					return dataErrorResult(ctx, err)
 				}
 				return textResult(string(body))
 			})
@@ -305,6 +305,33 @@ func jsonResult(v any) *mcp.CallToolResult {
 		return errorResult(err)
 	}
 	return textResult(strings.TrimRight(buf.String(), "\n"))
+}
+
+var loginFixes = map[string]bool{"no_credentials": true, "refresh_token_rejected": true, "token_expired": true}
+
+func dataErrorResult(ctx context.Context, err error) *mcp.CallToolResult {
+	env := envelope.From(err)
+	if !loginFixes[env.Reason] {
+		return errorResult(env)
+	}
+	login, berr := authflow.BeginOrResume(ctx, authflow.MCP)
+	if berr != nil {
+		return errorResult(env)
+	}
+	return loginRequired(env, login)
+}
+
+func loginRequired(env *envelope.Error, login authflow.BeginResult) *mcp.CallToolResult {
+	offered := *env
+	offered.Hint = "the user is not logged in to Withings: show them login.authorize_url and follow login.instructions " +
+		"(they open it, approve, and paste back the address their browser lands on within 30 seconds; then call " +
+		"withings_auth_complete with it as redirect_url), then retry this tool"
+	result := jsonResult(struct {
+		Error *envelope.Error      `json:"error"`
+		Login authflow.BeginResult `json:"login"`
+	}{&offered, login})
+	result.IsError = true
+	return result
 }
 
 func errorResult(err error) *mcp.CallToolResult {
