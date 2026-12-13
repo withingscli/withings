@@ -8,7 +8,7 @@ or endorsed by Withings.
 
 ## Prerequisites
 
-- Go 1.27.4 or newer (the version in `go.mod`)
+- Go 1.27.5 or newer (the version in `go.mod`)
 - `make`
 - To run it against real data: a Withings account and your own developer app
   from <https://developer.withings.com> (see the README). Nothing in the test
