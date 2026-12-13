@@ -55,7 +55,7 @@ Neither needs credentials, syft or cosign. A snapshot is versioned as the next p
 | Name | Where | Purpose |
 |------|-------|---------|
 | `GITHUB_TOKEN` | provided by Actions | creates the GitHub release in this repository |
-| `RELEASER_APP_ID` | organization secret | id of the organization's releaser GitHub App |
+| `RELEASER_APP_CLIENT_ID` | organization variable | client ID of the organization's releaser GitHub App, `withingscli-releaser` (not secret) |
 | `RELEASER_APP_PRIVATE_KEY` | organization secret | that App's private key |
 | `HOMEBREW_TAP_GITHUB_TOKEN` | environment variable for GoReleaser | the token that pushes the cask |
 
@@ -111,7 +111,7 @@ A prerelease is not published. A version can be published once; the registry ref
 
 ## First release, or releasing from a laptop
 
-`make release-local` cuts a real release of the tag on `HEAD` from a maintainer's machine. It is the path for the very first release, when the organization's `RELEASER_APP_*` secrets do not exist yet, and the fallback when Actions is down.
+`make release-local` cuts a real release of the tag on `HEAD` from a maintainer's machine. It is the path for the very first release, when the organization's releaser App and its `RELEASER_APP_CLIENT_ID` variable and `RELEASER_APP_PRIVATE_KEY` secret do not exist yet, and the fallback when Actions is down.
 
 It publishes the GitHub release and pushes the cask using your own `gh` login for both tokens, so that login needs push access to `withingscli/withings` and `withingscli/homebrew-withings`.
 
@@ -123,7 +123,7 @@ make release-local
 
 The target refuses to run unless `goreleaser` is installed, `gh` is logged in, the working tree is clean and `HEAD` carries a tag.
 
-Pushing the tag also triggers `release.yml`. Until the `RELEASER_APP_*` secrets exist, that run fails at "Mint tap-push token", before it publishes anything, so it cannot collide with the local release. Once the secrets exist, let CI do the release and do not run `make release-local` for the same tag.
+Pushing the tag also triggers `release.yml`. If the releaser App's variable or secret is missing, that run fails at "Mint tap-push token", before it publishes anything, so it cannot collide with the local release. They exist now, so let CI do the release and do not run `make release-local` for the same tag.
 
 A local release has no SBOMs and no cosign signature unless you export `WITHINGS_RELEASE_ATTEST=1`. Without it the target passes `--skip=sign` to GoReleaser: the gated signer writes no signature file, and uploading that missing file would otherwise fail the release after the draft is created, which is what happened on the first v0.1.0 attempt. That needs syft and cosign installed, and the signature then carries your own identity, not the GitHub Actions one.
 
