@@ -129,7 +129,7 @@ func classifyComplete(s Surface, redirectURI string, err error) error {
 	}
 	if apiErr, ok := errors.AsType[*cliauth.APIError](err); ok && apiErr.CodeRefused() {
 		return envelope.New(envelope.KindAuth, "code_exchange_failed", err.Error(),
-			"Withings refused the authorization code: it expires 30 seconds after the redirect and works only once. "+
+			"Withings refused the authorization code (it expires 30 seconds after the redirect and works only once): "+
 				restart+", have the user approve again and pass the new address within 30 seconds. If it keeps failing, "+
 				"check that "+cliauth.EnvClientSecret+" is the app's current client secret and that "+redirectURI+
 				" is the app's Callback URL")
