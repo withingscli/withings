@@ -139,18 +139,19 @@ func TestAuthBeginAndCompleteAreInTheSchemaWithTheirMCPTools(t *testing.T) {
 	}
 	root := decodeSchema(t, out)
 	for path, want := range map[string]struct {
-		tool  string
-		codes []int
+		tool     string
+		codes    []int
+		mutating bool
 	}{
-		"begin":    {"withings_auth_begin", []int{0, 3, 4}},
-		"complete": {"withings_auth_complete", []int{0, 2, 3, 4, 5, 6, 7}},
+		"begin":    {"withings_auth_begin", []int{0, 3, 4}, false},
+		"complete": {"withings_auth_complete", []int{0, 2, 3, 4, 5, 6, 7}, true},
 	} {
 		c := schemaFind(root.Commands, "auth", path)
 		if c == nil {
 			t.Fatalf("schema has no auth %s", path)
 		}
-		if c.Stdout != "json" || c.MCPTool != want.tool || !slices.Equal(c.ExitCodes, want.codes) {
-			t.Errorf("auth %s: stdout %q, mcp_tool %q, exit codes %v", path, c.Stdout, c.MCPTool, c.ExitCodes)
+		if c.Stdout != "json" || c.MCPTool != want.tool || !slices.Equal(c.ExitCodes, want.codes) || c.Mutating != want.mutating {
+			t.Errorf("auth %s: stdout %q, mcp_tool %q, exit codes %v, mutating %t", path, c.Stdout, c.MCPTool, c.ExitCodes, c.Mutating)
 		}
 		for _, f := range c.Flags {
 			if strings.Contains(f.Name, "secret") || strings.Contains(f.Name, "client") {

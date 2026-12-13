@@ -112,7 +112,7 @@ func TestSchemaEnvListsEveryVariable(t *testing.T) {
 	}
 	for _, want := range []string{
 		cliauth.EnvToken, cliauth.EnvClientID, cliauth.EnvClientSecret, cliauth.EnvConfigDir,
-		cliauth.EnvKeyringBackend, cliauth.EnvAPIBase, cliauth.EnvAuthorizeURL,
+		cliauth.EnvKeyringBackend, cliauth.EnvAPIBase, cliauth.EnvAuthorizeURL, cliauth.EnvRedirectURI,
 	} {
 		if !slices.Contains(names, want) {
 			t.Errorf("schema env lacks %s (has %v)", want, names)
