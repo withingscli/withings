@@ -23,7 +23,10 @@ client secret or an authorization code; see
 [Endpoints that are never tools](#endpoints-that-are-never-tools).
 
 The server uses the credentials stored by `wcli auth login` (or
-`WITHINGS_TOKEN`); log in before starting it. stdout belongs to the MCP
+`WITHINGS_TOKEN`). On a host with no browser, such as a NAS or a container,
+log in from the chat instead with `withings_auth_begin` and
+`withings_auth_complete`; see
+[Logging in on a headless host](#logging-in-on-a-headless-host). stdout belongs to the MCP
 transport. A one-line banner goes to stderr, for example
 `wcli MCP server on stdio (allow-write=true, partner=true)`.
 
@@ -54,8 +57,12 @@ as `io.github.withingscli/wcli`. Each release also carries an MCP bundle,
 `wcli_X.Y.Z.mcpb`, for clients that install bundles (Claude Desktop:
 Settings, Extensions, "Install extension"). The bundle runs `wcli mcp serve`
 with no flags, so it is read-only. It contains its own copy of `wcli` and
-does not put it on your `PATH`; install `wcli` as well and run
-`wcli auth login` once, because logging in needs a terminal and a browser.
+does not put it on your `PATH`. When installed it asks for the client ID and
+client secret of your Withings app (`user_config.client_id`, and
+`user_config.client_secret` marked sensitive) and passes them to the server
+as `WITHINGS_CLIENT_ID` and `WITHINGS_CLIENT_SECRET`; then log in from the
+chat (see [Logging in on a headless host](#logging-in-on-a-headless-host)),
+or install `wcli` as well and run `wcli auth login` once in a terminal.
 On macOS the Keychain may ask once whether the bundled copy may read the
 stored credentials.
 
@@ -65,18 +72,133 @@ your `PATH`. To use the encrypted-file store or a non-default config
 directory, set `WITHINGS_KEYRING_BACKEND` / `WITHINGS_CONFIG_DIR` in the
 client's `env` block for the server.
 
+## Logging in on a headless host
+
+`wcli auth login` needs a browser on the machine running `wcli` that can
+reach a loopback listener there. A server hosted headless (a NAS or a
+container that runs MCP servers and exposes them over HTTP, such as
+mcphost) has neither, and the person using it is on another device. The
+paste-back login covers that case.
+
+**Setup, once:**
+
+1. Create an app at <https://developer.withings.com> and set its Callback
+   URL to `http://localhost:8989/callback`, exactly. (Use another URL by
+   setting `WITHINGS_REDIRECT_URI` on the server and registering that one
+   instead.) The page never has to load; only its address matters. A
+   localhost Callback URL keeps the app in Withings' development mode,
+   which allows 10 users; fine for personal use.
+2. Give the server the app's credentials as environment variables,
+   `WITHINGS_CLIENT_ID` and `WITHINGS_CLIENT_SECRET`. For the bundle, that
+   means filling in the client ID and secret fields in the MCP host's
+   settings for this server. Nothing else reads them: no tool accepts a
+   client ID or secret as an argument, so the secret never enters the
+   agent's context.
+3. Make sure the config directory is writable: `WITHINGS_CONFIG_DIR`, or
+   `HOME` (the default directory is under it). On a NAS or in a container
+   there is no OS keyring, so the credentials go to the encrypted file in
+   that directory (`WITHINGS_KEYRING_BACKEND=file` forces it). Nothing is
+   written anywhere else, so a read-only root filesystem is fine.
+
+**Flow:**
+
+1. The agent (or the host's "Sign in" button) calls `withings_auth_begin`
+   (optional `scopes`, comma or space separated, default
+   `user.info,user.metrics,user.activity`; optional `demo` for the
+   Withings demo user). The server saves a pending login and returns the
+   link plus instructions to relay.
+2. The user opens `authorize_url` on any device and approves. The browser
+   is sent to `http://localhost:8989/callback?code=...&state=...`, which
+   fails to load. That is expected.
+3. The user copies the full address from the address bar, and it goes to
+   `withings_auth_complete` as `redirect_url`. **Paste the address within
+   30 seconds**: Withings authorization codes expire 30 seconds after the
+   redirect, and work only once. The link itself can be opened for an
+   hour. The server checks the state, exchanges the code, and stores the
+   tokens (and the app credentials, so refresh keeps working if the env
+   vars are later removed).
+
+Example exchange, from the real server talking to a local fake token
+endpoint (**the user id and times are illustrative**):
+
+```json
+→ {"name":"withings_auth_begin","arguments":{}}
+← {"authorize_url":"https://account.withings.com/oauth2_user/authorize2?client_id=your-client-id&redirect_uri=http%3A%2F%2Flocalhost%3A8989%2Fcallback&response_type=code&scope=user.info%2Cuser.metrics%2Cuser.activity&state=telTPGjgJ_jpzbow8Qja9zyXbC1zUlSWkFurNnlRsF8","redirect_uri":"http://localhost:8989/callback","expires_at":"2026-12-13T20:43:40Z","instructions":"Ask the user to open authorize_url in a web browser on any device (phone or laptop), sign in to Withings and approve access. Withings then sends the browser to http://localhost:8989/callback?code=...&state=...; that page will fail to load, which is expected (nothing is listening there). Ask the user to copy the full address from the browser's address bar and give it to you straight away: the code in that address expires 30 seconds after the redirect, so it must be passed back within 30 seconds of approving. Then call withings_auth_complete with that address as redirect_url. The link can be opened until 2026-12-13T20:43:40Z (1 hour); after that, or if the code expired, call withings_auth_begin again."}
+→ {"name":"withings_auth_complete","arguments":{"redirect_url":"http://localhost:8989/callback?code=a1b2c3d4&state=telTPGjgJ_jpzbow8Qja9zyXbC1zUlSWkFurNnlRsF8"}}
+← {"backend":"encrypted-file","demo":false,"expires_at":"2026-12-13T22:43:40Z","method":"oauth","refreshable":true,"scopes":["user.info","user.metrics","user.activity"],"stored":true,"userid":"12345678"}
+```
+
+`withings_auth_status` then reports `"authenticated":true`. It also reports
+`app_credentials`: where `withings_auth_begin` would take the app
+credentials from (`env`, `stored`, or `null` when it would fail), and, while
+not logged in, a `hint` with the next step.
+
+Failures are envelopes like every other tool's. The ones specific to this
+flow:
+
+| reason | kind | meaning |
+|---|---|---|
+| `missing_app_credentials` | `config` | neither `WITHINGS_CLIENT_ID`/`WITHINGS_CLIENT_SECRET` (both, or neither) nor stored credentials provide the app credentials; set them in the host's settings |
+| `invalid_redirect_uri` | `config` | `WITHINGS_REDIRECT_URI` is not an absolute http(s) URL |
+| `pending_save` | `config` | the config directory is not writable |
+| `no_pending_authorization` | `auth` | `withings_auth_complete` without a prior `withings_auth_begin` (or after it already succeeded) |
+| `authorization_expired` | `auth` | more than an hour since `withings_auth_begin` |
+| `state_mismatch` | `auth` | the address is from a different or older attempt; use the newest link |
+| `authorization_denied` | `auth` | the user clicked Deny |
+| `invalid_redirect_url` | `usage` | the pasted text is not a redirect address with a code (a bare code is refused, because its state cannot be checked) |
+| `app_credentials_changed` | `config` | the client ID changed between begin and complete |
+| `code_exchange_failed` | `auth` | Withings refused the code: more than 30 seconds passed since the redirect, it was already used, or the client secret or Callback URL is wrong. Start over with `withings_auth_begin` |
+
+A code refused this way looks like this:
+
+```json
+{"error":{"kind":"auth","code":2,"reason":"code_exchange_failed","message":"Withings exchange request failed with status 503: Invalid Params: invalid code","hint":"Withings refused the authorization code (it expires 30 seconds after the redirect and works only once): call withings_auth_begin to start over, have the user approve again and pass the new address within 30 seconds. If it keeps failing, check that WITHINGS_CLIENT_SECRET is the app's current client secret and that http://localhost:8989/callback is the app's Callback URL"}}
+```
+
+### Offered without asking
+
+The agent does not have to know about step 1. When the app credentials are
+configured, a data tool called without a usable login (`no_credentials`,
+`refresh_token_rejected` or `token_expired`) answers with the same login
+`withings_auth_begin` would return, under a `login` key next to the error,
+so the first failed call already carries the link to show the user:
+
+```json
+{"error":{"kind":"auth","code":2,"reason":"no_credentials","message":"no Withings credentials are configured","hint":"the user is not logged in to Withings: show them login.authorize_url and follow login.instructions (they open it, approve, and paste back the address their browser lands on within 30 seconds; then call withings_auth_complete with it as redirect_url), then retry this tool"},
+ "login":{"authorize_url":"https://account.withings.com/oauth2_user/authorize2?client_id=your-client-id&...","redirect_uri":"http://localhost:8989/callback","expires_at":"2026-12-13T20:43:40Z","instructions":"..."}}
+```
+
+A data tool never replaces a login in flight: while a pending login for the
+same app and redirect URI has not expired, its link is handed out again,
+whatever scopes it asked for, so tools called together get the same link and
+a login begun with `withings_auth_begin` keeps working while the user
+approves it. An explicit `withings_auth_begin` always starts afresh. Without
+app credentials, or if no link can be made, the error keeps its usual hint.
+
+**Security notes.** The client secret only ever comes from the server's
+environment or its credential store. The authorization code does pass
+through the agent, but it is single-use, expires 30 seconds after the
+redirect, and cannot be exchanged without the client secret. The `state` is
+32 random bytes, saved only on the server (`login-pending.json` in the config
+dir, mode `0600`, no secrets, the same record `wcli auth login --print-url`
+uses), and checked before anything else in the pasted address is trusted.
+
+The same flow exists on the CLI as `wcli auth begin` and
+`wcli auth complete <redirect-url>` (or `-` to read the address from stdin).
+
 ## What each flag combination exposes
 
 | Flags | Tools | Contents |
 |-------|-------|----------|
-| (none) | 35 | 17 decoded tools, 2 diagnostic tools, 16 public read-only endpoints |
-| `--allow-write` | 39 | plus 4 public mutating endpoints |
-| `--partner` | 50 | plus 15 partner read-only endpoints |
-| `--allow-write --partner` | 76 | plus 22 partner mutating endpoints (they need both flags) |
+| (none) | 37 | 17 decoded tools, 4 auth and diagnostic tools, 16 public read-only endpoints |
+| `--allow-write` | 41 | plus 4 public mutating endpoints |
+| `--partner` | 52 | plus 15 partner read-only endpoints |
+| `--allow-write --partner` | 78 | plus 22 partner mutating endpoints (they need both flags) |
 
-That is 19 fixed tools plus 57 of the 63 endpoints. The
+That is 21 fixed tools plus 57 of the 63 endpoints. The
 default is deliberately small and safe: a session cannot change anything at
-Withings unless it was started with `--allow-write`. Partner endpoints need
+Withings unless it was started with `--allow-write` (the two login tools only
+change the credentials stored on the server). Partner endpoints need
 a Withings partner or enterprise contract; an ordinary app is refused by them,
 so leave `--partner` off unless you have one.
 
@@ -92,7 +214,7 @@ tool result:
 
 ## Tool list
 
-### Decoded and diagnostic tools (always present, 19)
+### Decoded, auth and diagnostic tools (always present, 21)
 
 | Tool | CLI twin | Arguments (`*` = required) |
 |---|---|---|
@@ -114,6 +236,8 @@ tool result:
 | `withings_stethoscope` | `wcli stethoscope` | `end`, `offset`, `start` |
 | `withings_stethoscope_signal` | `wcli stethoscope-signal` | `signalid`* |
 | `withings_auth_status` | `wcli auth status` | none |
+| `withings_auth_begin` | `wcli auth begin` | `demo`, `scopes` |
+| `withings_auth_complete` | `wcli auth complete` | `redirect_url`* |
 | `withings_version` | `wcli version` | none |
 
 **Prefer the decoded tools to the endpoint tools.** Each one requests every
@@ -285,6 +409,9 @@ endpoint tool takes `dry_run`.
   the bearer token are added by the server.
 - **Annotations**: read-only tools carry `readOnlyHint: true`; mutating tools
   carry `readOnlyHint: false` and `destructiveHint: true`.
+  `withings_auth_begin` and `withings_auth_complete` carry both `false`: they
+  change nothing at Withings, only the pending login and the credentials
+  stored on the server.
 
 ## Result and error shape
 
@@ -302,13 +429,17 @@ Every tool returns a single `text` content block.
 {"content":[{"type":"text","text":"{\"error\":{\"kind\":\"auth\",\"code\":2,\"reason\":\"no_credentials\",\"message\":\"no Withings credentials are configured\",\"hint\":\"run 'wcli auth login', or set WITHINGS_TOKEN to an access token\"}}"}],"isError":true}
 ```
 
+That is the shape without app credentials. With `WITHINGS_CLIENT_ID` and
+`WITHINGS_CLIENT_SECRET` set, a `login` object rides next to `error`; see
+[Offered without asking](#offered-without-asking).
+
 `kind` and `code` mean the same as on the CLI:
 
 | code | kind | meaning | what the model should do |
 |------|------|---------|--------------------------|
 | 0 | `ok` | success | continue |
 | 1 | `internal` | internal error (bug) | surface to caller |
-| 2 | `auth` | missing/invalid/expired credentials (Withings status 100-102, 200, 401) | run 'wcli auth login'; do not loop |
+| 2 | `auth` | missing/invalid/expired credentials (Withings status 100-102, 200, 401) | run 'wcli auth login', or call `withings_auth_begin`; do not loop |
 | 3 | `usage` | bad flags, values or dates, caught client-side or reported by Withings as invalid params | fix the invocation via 'wcli schema' |
 | 4 | `config` | config or keyring problem | run 'wcli doctor' |
 | 5 | `api` | Withings failed or refused the request for another reason (not implemented, bad state, generic error) | inspect .error.reason and .error.status |
@@ -349,8 +480,9 @@ other unknown tool.
 
 They remain CLI commands (`wcli schema` reports `"returns_secrets": true`
 and no `mcp_tool` for them, and their help carries a warning). A model does
-not need any of them to read data: `wcli auth login` on the command line
-is the managed way to obtain and store tokens, and it prints none.
+not need any of them to read data: `wcli auth login` on the command line,
+or `withings_auth_begin` and `withings_auth_complete` from the chat, are the
+managed ways to obtain and store tokens, and they return none.
 
 ## Example session
 
@@ -440,7 +572,7 @@ measurement values are illustrative**:
 
 ```json
 {"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"version\":\"0.3.3\",\"commit\":\"9b4054c\",\"date\":\"2026-12-02T15:04:27Z\",\"allow_write\":false,\"partner\":false}"}]}}
-{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"authenticated\":false,\"method\":null,\"userid\":null,\"backend\":\"encrypted-file\",\"scopes\":[],\"expires_at\":null,\"expired\":false,\"refreshable\":false,\"demo\":false,\"env_override\":false}"}]}}
+{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"authenticated\":false,\"method\":null,\"userid\":null,\"backend\":\"encrypted-file\",\"scopes\":[],\"expires_at\":null,\"expired\":false,\"refreshable\":false,\"demo\":false,\"env_override\":false,\"app_credentials\":null,\"hint\":\"set WITHINGS_CLIENT_ID and WITHINGS_CLIENT_SECRET in the MCP host's settings for this server (from an app at https://developer.withings.com whose Callback URL is http://localhost:8989/callback, or WITHINGS_REDIRECT_URI), then call withings_auth_begin; or run 'wcli auth login' in a terminal\"}"}]}}
 ```
 
 A `dry_run` call on a mutating tool (server started with `--allow-write`):
