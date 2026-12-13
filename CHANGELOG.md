@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-13
+
+### Changed
+
+- Built with Go 1.27.5, with every module dependency at its latest release,
+  including `modelcontextprotocol/go-sdk` v1.9.1. The MCP server's
+  `initialize` and `tools/list` output and the `wcli schema` manifest are
+  unchanged.
+
 ## [0.3.2] - 2026-12-03
 
 ### Added
@@ -259,7 +268,8 @@ the headless `auth login --print-url` / `--code` flow is the fallback.
 - Documentation: README, AGENTS.md, docs/MCP.md, docs/API-COVERAGE.md,
   docs/API-ENDPOINTS.md and docs/DESIGN.md. Built with Go 1.27.4.
 
-[Unreleased]: https://github.com/withingscli/withings/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/withingscli/withings/compare/v0.3.3...HEAD
+[0.3.3]: https://github.com/withingscli/withings/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/withingscli/withings/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/withingscli/withings/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/withingscli/withings/compare/v0.2.1...v0.3.0
