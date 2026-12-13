@@ -91,8 +91,8 @@ func beginResult(s Surface, authURL string, p cliauth.Pending) BeginResult {
 		Instructions: fmt.Sprintf("Ask the user to open authorize_url in a web browser on any device (phone or laptop), "+
 			"sign in to Withings and approve access. Withings then sends the browser to %s?code=...&state=...; that page "+
 			"will fail to load, which is expected (nothing is listening there). Ask the user to copy the full address from "+
-			"the browser's address bar and give it to you straight away, then %s: the code in that address expires 30 seconds "+
-			"after the redirect, so it must be passed back within 30 seconds of approving. The link can be opened until %s "+
+			"the browser's address bar and give it to you straight away: the code in that address expires 30 seconds after "+
+			"the redirect, so it must be passed back within 30 seconds of approving. Then %s. The link can be opened until %s "+
 			"(1 hour); after that, or if the code expired, %s again.",
 			p.RedirectURI, s.CompleteStep, expires, s.Begin),
 	}
