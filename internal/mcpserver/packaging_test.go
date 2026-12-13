@@ -6,7 +6,10 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
+
+	"github.com/withingscli/withings/internal/cliauth"
 )
 
 const (
@@ -31,11 +34,22 @@ type bundleLaunch struct {
 	Args    []string `json:"args"`
 }
 
+type bundleUserConfig struct {
+	Type        string `json:"type"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Required    bool   `json:"required"`
+	Sensitive   bool   `json:"sensitive"`
+}
+
 type bundleManifest struct {
-	Name           string `json:"name"`
-	Version        string `json:"version"`
-	ToolsGenerated bool   `json:"tools_generated"`
-	Tools          []struct {
+	ManifestVersion string                      `json:"manifest_version"`
+	Name            string                      `json:"name"`
+	Version         string                      `json:"version"`
+	LongDescription string                      `json:"long_description"`
+	UserConfig      map[string]bundleUserConfig `json:"user_config"`
+	ToolsGenerated  bool                        `json:"tools_generated"`
+	Tools           []struct {
 		Name        string `json:"name"`
 		Description string `json:"description"`
 	} `json:"tools"`
@@ -43,6 +57,7 @@ type bundleManifest struct {
 		Type      string `json:"type"`
 		MCPConfig struct {
 			bundleLaunch
+			Env               map[string]string       `json:"env"`
 			PlatformOverrides map[string]bundleLaunch `json:"platform_overrides"`
 		} `json:"mcp_config"`
 	} `json:"server"`
@@ -177,5 +192,47 @@ func TestBundleAndRegistryEntryCarryThePlaceholderVersionTheReleaseReplaces(t *t
 
 	if manifest.Version != "0.0.0" || entry.Version != "0.0.0" {
 		t.Errorf("committed versions are %q (bundle) and %q (registry entry), want the placeholder 0.0.0", manifest.Version, entry.Version)
+	}
+}
+
+func TestBundleAsksForTheAppCredentialsAndPassesThemAsEnv(t *testing.T) {
+	var manifest bundleManifest
+	readJSONFile(t, bundleManifestPath, &manifest)
+
+	if manifest.ManifestVersion != "0.3" {
+		t.Errorf("manifest_version = %q, want 0.3", manifest.ManifestVersion)
+	}
+	want := map[string]struct {
+		sensitive bool
+		env       string
+	}{
+		"client_id":     {false, cliauth.EnvClientID},
+		"client_secret": {true, cliauth.EnvClientSecret},
+	}
+	if got := slices.Sorted(maps.Keys(manifest.UserConfig)); !slices.Equal(got, slices.Sorted(maps.Keys(want))) {
+		t.Errorf("user_config keys = %v, want %v", got, slices.Sorted(maps.Keys(want)))
+	}
+	for key, w := range want {
+		uc, ok := manifest.UserConfig[key]
+		if !ok {
+			continue
+		}
+		if uc.Type != "string" || !uc.Required || uc.Title == "" || uc.Description == "" {
+			t.Errorf("user_config.%s = %+v, want a required string with a title and description", key, uc)
+		}
+		if uc.Sensitive != w.sensitive {
+			t.Errorf("user_config.%s.sensitive = %v, want %v", key, uc.Sensitive, w.sensitive)
+		}
+		if got, want := manifest.Server.MCPConfig.Env[w.env], "${user_config."+key+"}"; got != want {
+			t.Errorf("mcp_config.env.%s = %q, want %q", w.env, got, want)
+		}
+	}
+	if len(manifest.Server.MCPConfig.Env) != len(want) {
+		t.Errorf("mcp_config.env = %v, want only the two app credential variables", manifest.Server.MCPConfig.Env)
+	}
+	for _, mention := range []string{"withings_auth_begin", "withings_auth_complete", "30 seconds", cliauth.DefaultRedirectURI} {
+		if !strings.Contains(manifest.LongDescription, mention) {
+			t.Errorf("long_description does not mention %q: %q", mention, manifest.LongDescription)
+		}
 	}
 }
