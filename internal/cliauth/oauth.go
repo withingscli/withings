@@ -76,6 +76,10 @@ func (e *APIError) Transient() bool {
 	return e.HTTPStatus >= http.StatusInternalServerError || e.Status == statusServerTimeout || e.RateLimited()
 }
 
+func (e *APIError) CodeRefused() bool {
+	return e.Op == opExchange && !e.Transient()
+}
+
 type NetError struct {
 	Op  string
 	Err error

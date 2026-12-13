@@ -295,8 +295,8 @@ func TestCompleteOAuthWithAnExpiredOrUsedCodeKeepsThePendingLoginAndStoresNothin
 	_, err := CompleteOAuth(context.Background(), dir, store, headlessApp,
 		landedOn(url.Values{"code": {"stale"}, "state": {p.State}}))
 	apiErr, ok := errors.AsType[*APIError](err)
-	if !ok || apiErr.Op != opExchange || apiErr.Transient() {
-		t.Fatalf("err = %v (%T), want a non-transient exchange *APIError", err, err)
+	if !ok || !apiErr.CodeRefused() {
+		t.Fatalf("err = %v (%T), want an *APIError that says the code was refused", err, err)
 	}
 	if _, lerr := store.Load(); !errors.Is(lerr, ErrNotFound) {
 		t.Errorf("credentials saved despite a refused code (Load err = %v)", lerr)
@@ -383,6 +383,23 @@ func TestRedirectURIComesFromTheEnvironmentOrTheDefault(t *testing.T) {
 		t.Setenv(EnvRedirectURI, bad)
 		if _, err := RedirectURI(); err == nil {
 			t.Errorf("%q was accepted", bad)
+		}
+	}
+}
+
+func TestOnlyANonTransientExchangeFailureIsARefusedCode(t *testing.T) {
+	cases := []struct {
+		err  APIError
+		want bool
+	}{
+		{APIError{Op: opExchange, HTTPStatus: 200, Status: 503}, true},
+		{APIError{Op: opExchange, HTTPStatus: 200, Status: statusServerTimeout}, false},
+		{APIError{Op: opExchange, HTTPStatus: 502}, false},
+		{APIError{Op: opRefresh, HTTPStatus: 200, Status: 503}, false},
+	}
+	for _, tc := range cases {
+		if got := tc.err.CodeRefused(); got != tc.want {
+			t.Errorf("%+v: CodeRefused = %t, want %t", tc.err, got, tc.want)
 		}
 	}
 }
