@@ -42,6 +42,14 @@
       "description": "Daily activity totals (steps, distance, calories, active time, heart rate), one record per day, decoded."
     },
     {
+      "name": "withings_auth_begin",
+      "description": "Start logging in to Withings from the chat: returns a link to approve on any device; the address the browser lands on goes to withings_auth_complete within 30 seconds."
+    },
+    {
+      "name": "withings_auth_complete",
+      "description": "Finish the login started by withings_auth_begin from the address the user's browser landed on; stores the credentials on the server."
+    },
+    {
       "name": "withings_auth_status",
       "description": "Report whether Withings credentials are stored and how (method, backend, user id, granted scopes, token expiry, demo flag)."
     },

@@ -85,7 +85,7 @@ func envelopeOf(t *testing.T, text string) *envelope.Error {
 
 var fixedTools = []string{
 	"withings_measures", "withings_weight", "withings_body", "withings_bp", "withings_weighins", "withings_devices",
-	"withings_goals", "withings_whoami", "withings_auth_status", "withings_version",
+	"withings_goals", "withings_whoami", "withings_auth_status", "withings_auth_begin", "withings_auth_complete", "withings_version",
 	"withings_activity", "withings_intraday", "withings_workouts", "withings_nights", "withings_sleep_stages",
 	"withings_ecg", "withings_ecg_signal", "withings_stethoscope", "withings_stethoscope_signal",
 }
@@ -95,10 +95,10 @@ func TestToolListPerFlagCombination(t *testing.T) {
 		opts Options
 		want int
 	}{
-		{Options{}, 35},
-		{Options{AllowWrite: true}, 39},
-		{Options{Partner: true}, 50},
-		{Options{AllowWrite: true, Partner: true}, 76},
+		{Options{}, 37},
+		{Options{AllowWrite: true}, 41},
+		{Options{Partner: true}, 52},
+		{Options{AllowWrite: true, Partner: true}, 78},
 	}
 	for _, tc := range cases {
 		t.Run(fmt.Sprintf("write=%t,partner=%t", tc.opts.AllowWrite, tc.opts.Partner), func(t *testing.T) {
@@ -147,6 +147,9 @@ func TestToolListPerFlagCombination(t *testing.T) {
 func TestDefaultSessionIsReadOnlyAndPublic(t *testing.T) {
 	tools := listTools(t, session(t, Options{}))
 	for name, tool := range tools {
+		if name == "withings_auth_begin" || name == "withings_auth_complete" {
+			continue
+		}
 		if !tool.Annotations.ReadOnlyHint {
 			t.Errorf("%s is not read-only but is in the default session", name)
 		}
@@ -492,7 +495,7 @@ func TestDecodedToolsAreReadOnlyDefaultsThatAnswerInToolTerms(t *testing.T) {
 	t.Setenv(cliauth.EnvToken, "tok")
 	cs := session(t, Options{})
 	tools := listTools(t, cs)
-	for _, name := range fixedTools[10:] {
+	for _, name := range fixedTools[12:] {
 		tool := tools[name]
 		if tool == nil || !tool.Annotations.ReadOnlyHint || strings.Contains(name, "-") {
 			t.Fatalf("%s must be a read-only tool of the default set: %+v", name, tool)

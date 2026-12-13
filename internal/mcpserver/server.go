@@ -11,6 +11,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/withingscli/withings/internal/authflow"
 	"github.com/withingscli/withings/internal/cliauth"
 	"github.com/withingscli/withings/internal/envelope"
 	"github.com/withingscli/withings/internal/withingsapi"
@@ -40,7 +41,7 @@ func New(build BuildInfo, opts Options, newClient func() *withingsapi.Client) *m
 
 	for i := range withingsapi.CuratedCommands {
 		cu := &withingsapi.CuratedCommands[i]
-		addTool(server, cu.ToolName(), cu.Short+"\n"+cu.Long, inputSchema(cu.Params, false), true,
+		addTool(server, cu.ToolName(), cu.Short+"\n"+cu.Long, inputSchema(cu.Params, false), readOnly,
 			func(ctx context.Context, in map[string]string) *mcp.CallToolResult {
 				doc, err := cu.Run(ctx, newClient(), in, withingsapi.BuildOpts{WideWindowHint: wideWindowHint})
 				if err != nil {
@@ -55,7 +56,7 @@ func New(build BuildInfo, opts Options, newClient func() *withingsapi.Client) *m
 		if !opts.Exposed(ep) {
 			continue
 		}
-		addTool(server, ep.ToolName(), ep.Doc(), inputSchema(ep.UserParams(), true), !ep.Mutating,
+		addTool(server, ep.ToolName(), ep.Doc(), inputSchema(ep.UserParams(), true), endpointAnnotations(ep),
 			func(ctx context.Context, in map[string]string) *mcp.CallToolResult {
 				dryRun := in[dryRunArg] == "true"
 				delete(in, dryRunArg)
@@ -76,16 +77,46 @@ func New(build BuildInfo, opts Options, newClient func() *withingsapi.Client) *m
 	}
 
 	addTool(server, "withings_auth_status",
-		"Report whether Withings credentials are stored and how (method, backend, user id, granted scopes, token expiry, demo flag). "+
+		"Report whether Withings credentials are stored and how (method, backend, user id, granted scopes, token expiry, demo flag), "+
+			"and where withings_auth_begin would take the Withings app credentials from (app_credentials: env, stored or null). "+
 			"No secrets are returned and nothing is fetched. Call this first to diagnose auth before invoking data tools.",
-		inputSchema(nil, false), true,
+		inputSchema(nil, false), readOnly,
 		func(context.Context, map[string]string) *mcp.CallToolResult {
-			return jsonResult(cliauth.CurrentStatus())
+			return jsonResult(authStatus())
+		})
+
+	addTool(server, "withings_auth_begin",
+		"Start logging in to Withings from this chat, for a server with no browser of its own (e.g. hosted on a NAS or in a container). "+
+			"Returns authorize_url, redirect_uri, expires_at and instructions: have the user open authorize_url on any device and approve; "+
+			"the browser then lands on a page that fails to load (expected). The user copies that page's full address and it must be "+
+			"passed to withings_auth_complete within 30 seconds, because Withings authorization codes expire 30 seconds after the redirect. "+
+			"Takes optional scopes and demo only; the Withings app's client ID and secret come from the server's "+
+			cliauth.EnvClientID+"/"+cliauth.EnvClientSecret+" settings, never from tool arguments.",
+		inputSchema(authBeginParams, false), localState,
+		func(ctx context.Context, in map[string]string) *mcp.CallToolResult {
+			res, err := authflow.Begin(ctx, authflow.MCP, authflow.ParseScopes(in["scopes"]), in["demo"] == "true")
+			if err != nil {
+				return errorResult(err)
+			}
+			return jsonResult(res)
+		})
+
+	addTool(server, "withings_auth_complete",
+		"Finish the login started by withings_auth_begin: pass the full address the user's browser landed on as redirect_url, "+
+			"within 30 seconds of approving. Checks it, exchanges the one-time code, and stores the credentials on the server. "+
+			"Returns stored, backend, method, userid, scopes, expires_at, refreshable and demo; no secrets.",
+		inputSchema(authCompleteParams, false), localState,
+		func(ctx context.Context, in map[string]string) *mcp.CallToolResult {
+			res, err := authflow.Complete(ctx, authflow.MCP, in["redirect_url"])
+			if err != nil {
+				return errorResult(err)
+			}
+			return jsonResult(res)
 		})
 
 	addTool(server, "withings_version",
 		"Report the wcli build serving this MCP session (version, commit, build date) and which tool classes it exposes.",
-		inputSchema(nil, false), true,
+		inputSchema(nil, false), readOnly,
 		func(context.Context, map[string]string) *mcp.CallToolResult {
 			return jsonResult(struct {
 				BuildInfo
@@ -97,14 +128,43 @@ func New(build BuildInfo, opts Options, newClient func() *withingsapi.Client) *m
 	return server
 }
 
-func addTool(s *mcp.Server, name, desc string, schema map[string]any, readOnly bool,
+type toolEffect struct {
+	readOnly    bool
+	destructive bool
+}
+
+var (
+	readOnly   = toolEffect{readOnly: true}
+	localState = toolEffect{}
+	mutating   = toolEffect{destructive: true}
+)
+
+func endpointAnnotations(ep *withingsapi.Endpoint) toolEffect {
+	if ep.Mutating {
+		return mutating
+	}
+	return readOnly
+}
+
+var authBeginParams = []withingsapi.Param{
+	{Name: "scopes", Type: "string", Description: "Scopes to request, comma or space separated (user.info, user.metrics, user.activity, user.sleepevents); omit for " +
+		strings.Join(cliauth.DefaultScopes, ",")},
+	{Name: "demo", Type: "boolean", Description: "Log in as the Withings demo user instead of a real account"},
+}
+
+var authCompleteParams = []withingsapi.Param{
+	{Name: "redirect_url", Type: "string", Required: true, Description: "The full address the user's browser landed on after approving, " +
+		"e.g. " + cliauth.DefaultRedirectURI + "?code=...&state=... (copied from the address bar; the page itself fails to load)"},
+}
+
+func addTool(s *mcp.Server, name, desc string, schema map[string]any, effect toolEffect,
 	run func(ctx context.Context, in map[string]string) *mcp.CallToolResult) {
-	destructive := !readOnly
+	destructive := effect.destructive
 	tool := &mcp.Tool{
 		Name:        name,
 		Description: desc,
 		InputSchema: schema,
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: readOnly, DestructiveHint: &destructive},
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: effect.readOnly, DestructiveHint: &destructive},
 	}
 	s.AddTool(tool, func(ctx context.Context, req *mcp.CallToolRequest) (res *mcp.CallToolResult, err error) {
 		defer func() {
@@ -208,6 +268,29 @@ func enumDoc(p withingsapi.Param) string {
 		}
 	}
 	return strings.Join(parts, "; ")
+}
+
+type authStatusResult struct {
+	cliauth.Status
+	AppCredentials *string `json:"app_credentials"`
+	Hint           string  `json:"hint,omitempty"`
+}
+
+func authStatus() authStatusResult {
+	out := authStatusResult{Status: cliauth.CurrentStatus()}
+	if app, err := cliauth.ResolveAppCredentials(cliauth.Open(cliauth.ConfigDir())); err == nil {
+		out.AppCredentials = &app.Source
+	}
+	switch {
+	case out.Authenticated:
+	case out.AppCredentials == nil:
+		out.Hint = "set " + cliauth.EnvClientID + " and " + cliauth.EnvClientSecret + " in the MCP host's settings for this server " +
+			"(from an app at https://developer.withings.com whose Callback URL is " + cliauth.DefaultRedirectURI +
+			", or " + cliauth.EnvRedirectURI + "), then call withings_auth_begin; or run 'wcli auth login' in a terminal"
+	default:
+		out.Hint = "call withings_auth_begin to log in from this chat"
+	}
+	return out
 }
 
 func textResult(text string) *mcp.CallToolResult {
