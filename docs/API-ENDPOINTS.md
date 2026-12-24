@@ -2,7 +2,7 @@
 
 Generated from the official OpenAPI document served by the Withings developer site plus the developer guide. Machine-readable twin: `internal/withingsapi/data/endpoints.json` (one object per endpoint, full params). Raw spec: `internal/withingsapi/testdata/withings-openapi.yaml`.
 
-Sources (retrieved 2026-12-01):
+Sources (retrieved 2026-12-01, checked again 2026-12-24):
 
 - OpenAPI 3.0.3 spec: <https://developer.withings.com/openapi.yaml> (the same object is inlined in the Redoc page bundle at <https://developer.withings.com/api-reference>). `info.version` "2.0".
 - Developer guide: <https://developer.withings.com/developer-guide/v3/...> (pages cited inline).
@@ -360,7 +360,7 @@ Suggested CLI mapping: `0` ok; `100-102, 200, 401` => auth error (try one refres
 - Standard (free) plan: **120 requests per minute across the whole application** (guide: notification-overview "Why webhooks"). Exceeding it returns `status` 601 "Too many request". No `Retry-After` header is documented (**UNVERIFIED**): use exponential backoff.
 - Enterprise / Advanced Biomarkers plans: "1,500+ requests/minute" (plans page).
 - llms.md best practice: do not poll more than once every 10 minutes per user; prefer notifications + `lastupdate`.
-- Free plan ("Start for Free"): 10 users until Withings reviews the app; applications whose callback URL uses HTTP, localhost or a non-standard port stay in "restricted mode" capped at 10 linked users.
+- Free plan ("Start for Free"): 100 active users until Withings reviews the app (plans page, 2026-12-24); applications whose callback URL uses HTTP, localhost or a non-standard port stay in "restricted mode" capped at 10 linked users.
 - **Withings+ requirement**: per the plans page, Withings accounts created after October 12, 2026 need an active Withings+ membership to share health data with a free-plan app (accounts created before are unaffected; Enterprise can lift it).
 - Free plan data: "Core biomarkers: Activity, Sleep, Body, Heart". "FDA/CE cleared biomarkers: ECG, AFib, SpO2, vascular age, AHI, EDA/NHS", risk scores and questionnaires need the Advanced Biomarkers plan (section 13 lists which fields).
 
@@ -931,7 +931,7 @@ Special parameter types in the spec and how to encode them (all as form fields):
 - `goals`: JSON `{"steps": int, "sleep": seconds, "weight": {"value": int, "unit": int}}`.
 - `order`: JSON array (max 10) of `{customer_ref_id (unique), address: {name, company_name?, email, telephone?, address1, address2?, city, zip, state?, country (ISO2)}, products: [{quantity, ean | partner_ref}], force_address?}`.
 - Order `status`: CREATED, ADDRESS VERIFICATION, ADDRESS ERROR, VERIFIED, PROCESSING, FAILED, OPEN, SHIPPED, TRASHED, BACKHOLD. `parcel_status`: pending, info_received, in_transit, failed_attempt, exception, delayed, pickup, delivered, return, expired. `testmode`: 1 SHIPPED, 2 TRASHED, 3 FAILED, 4 BACKHOLD sequence.
-- `shortname`: must match `/^[a-zA-Z0-9]{3}$/`. `gender`: 0 man, 1 woman. `preflang`: e.g. en_EN, en_US, de_DE, es_ES, fr_FR, it_IT, ja_JA, ko_KR, nl_NL, pt_PT, ru_RU, zh_CN.
+- `shortname`: must match `/^[a-zA-Z0-9]{3}$/`. Some scales show it on their screen; other scales and the blood pressure monitors show `firstname`. `gender`: 0 man, 1 woman. `preflang`: e.g. en_EN, en_US, de_DE, es_ES, fr_FR, it_IT, ja_JA, ko_KR, nl_NL, pt_PT, ru_RU, zh_CN.
 
 ## 16. Gotchas for an agent or CLI calling this API
 
@@ -950,7 +950,7 @@ Special parameter types in the spec and how to encode them (all as form fields):
 13. There is no user-profile endpoint for public apps (`user get` is signature + partner only). Identity = `userid` from the token response.
 14. Revoke needs `userid` plus a nonce/signature, not the token; nonces are single use, valid 30 minutes.
 15. Many biomarkers (ECG, AFib, HRV, SpO2 auto, vascular age, sleep score, AHI, segmental body composition...) are plan-gated ("Advanced Biomarkers") and region-gated; an empty result is not necessarily a bug. From October 12, 2026 newly created Withings accounts need Withings+ to share data with free-plan apps.
-16. Free plan: 10 users, 120 requests/minute per application (status 601 when exceeded).
+16. Free plan: 100 active users (10 with a localhost callback URL), 120 requests/minute per application (status 601 when exceeded).
 17. Data only appears after the device syncs with Withings servers (app or cellular); "no data" right after a measurement is normal.
 18. Write/destructive actions exist even among bearer endpoints: notify subscribe/update/revoke, measure v2 confirmuser, user link/unlink, rawdata activate/deactivate; and among partner actions: orders, user activate (starts invoicing), device endpartnerprogram (terminates a SIM), oauth2 revoke/createclient. Gate them behind explicit confirmation.
 19. `dropshipment getorderstatus` is deprecated only in prose (no OpenAPI flag); use `order getdetail`.

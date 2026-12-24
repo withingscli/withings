@@ -1,14 +1,14 @@
 # Withings API coverage
 
-Audited 2026-12-01 against the Withings OpenAPI 3.0.3 document
+Audited 2026-12-24 against the Withings OpenAPI 3.0.3 document
 (<https://developer.withings.com/openapi.yaml>, `info.version` "2.0",
-retrieved 2026-12-01) and the Withings developer guide. The unmodified spec is
+last modified 2026-12-10, retrieved 2026-12-24) and the Withings developer guide. The unmodified spec is
 checked in at `internal/withingsapi/testdata/withings-openapi.yaml`; the
 curated registry built from it is `internal/withingsapi/data/endpoints.json`.
 [API-ENDPOINTS.md](API-ENDPOINTS.md) is the full reference with sources.
 
 The tables in this file were generated from `wcli schema` and an MCP
-`tools/list` call against the binary (`0.4.0`), not
+`tools/list` call against the binary (`0.4.1`), not
 typed by hand.
 
 ## Summary
@@ -179,6 +179,10 @@ commands with no vendor endpoint of their own. `auth login`, `auth complete`,
   if any operation lacks a registry entry with the same URL, method and
   action, or the reverse. A new upstream operation fails the test until the
   registry is updated.
+- `TestParameterDescriptionsStartWithTheVendorText` fails when Withings
+  rewords a parameter and the registry still carries the old text. The
+  registry may add to the vendor text; `data_fields` and two `measure getmeas`
+  parameters are paraphrased and named in the test.
 - `TestEveryEndpointHasACommand` fails if a registry entry lacks a CLI command
   or a flag for one of its parameters.
 - Parameter validation, date conversion, the 24-hour window rule, pagination,
@@ -203,7 +207,7 @@ commands with no vendor endpoint of their own. `auth login`, `auth complete`,
 
 ## Limits of this audit
 
-- **One live account was used, after the audit.** v0.4.0 is verified against
+- **One live account was used, after the audit.** v0.4.1 is verified against
   the vendor OpenAPI document and a strict in-process fake built from the
   spec and the guide. On 2026-12-02 the login and every decoded read command
   were run against one live account with a BodyFit scale; its findings are in

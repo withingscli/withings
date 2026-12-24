@@ -2,7 +2,7 @@
 
 What each Withings device records and how the API exposes it. Machine-readable twin: `internal/withingsapi/data/devices.json` (27 devices, 331 readings, 5 of them marked unverified). Companion to `docs/API-ENDPOINTS.md` (measure types, position codes, `data_fields`, model table).
 
-Retrieved 2026-12-02. Nothing here was checked against a live account: every row comes from Withings' published pages. Anything those pages do not state is marked **UNVERIFIED**.
+Retrieved 2026-12-02; the device table was compared again on 2026-12-24 and had not changed. Nothing here was checked against a live account: every row comes from Withings' published pages. Anything those pages do not state is marked **UNVERIFIED**.
 
 ## Sources
 
