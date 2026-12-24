@@ -2412,7 +2412,7 @@
     "type": "string",
     "required": true,
     "spec_required": true,
-    "description": "3 characters representing the end user (ex: for a user named Robert, you could set the shortname param to ROB). These characters will be displayed on device screens when used. Shortname must respect the following regex: /^[a-zA-Z0-9]{3}$/ (either letters or numbers, special characters and spaces are not allowed).",
+    "description": "3 characters representing the end user (ex: for a user named Robert, you could set the shortname param to ROB). The name shown on the device screen depends on the device: some scales show the shortname, other scales and the blood pressure monitors show the firstname. Shortname must respect the following regex: /^[a-zA-Z0-9]{3}$/ (either letters or numbers, special characters and spaces are not allowed).",
     "default": null
    },
    {
@@ -2440,7 +2440,7 @@
     "type": "string",
     "required": false,
     "spec_required": false,
-    "description": "User's firstname (if not set, will take the same value as shortname)",
+    "description": "User's firstname (if not set, will take the same value as shortname). Blood pressure monitors and some scales show it on their screen.",
     "default": null
    },
    {
@@ -4013,7 +4013,7 @@
     "type": "string",
     "required": true,
     "spec_required": true,
-    "description": "3 characters representing the end user (ex: for a user named Robert, you could set the shortname param to ROB). These characters will be displayed on device screens when used. Shortname must respect the following regex: /^[a-zA-Z0-9]{3}$/ (either letters or numbers, special characters and spaces are not allowed).",
+    "description": "3 characters representing the end user (ex: for a user named Robert, you could set the shortname param to ROB). The name shown on the device screen depends on the device: some scales show the shortname, other scales and the blood pressure monitors show the firstname. Shortname must respect the following regex: /^[a-zA-Z0-9]{3}$/ (either letters or numbers, special characters and spaces are not allowed).",
     "default": null
    },
    {
@@ -4041,7 +4041,7 @@
     "type": "string",
     "required": false,
     "spec_required": false,
-    "description": "User's firstname (if not set, will take the same value as shortname)",
+    "description": "User's firstname (if not set, will take the same value as shortname). Blood pressure monitors and some scales show it on their screen.",
     "default": null
    },
    {

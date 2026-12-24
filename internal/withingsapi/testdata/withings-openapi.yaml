@@ -2107,10 +2107,11 @@ paths:
         schema:
           type: string
         description: '3 characters representing the end user (ex: for a user named
-          Robert, you could set the shortname param to ROB). These characters will
-          be displayed on device screens when used.<br>Shortname must respect the
-          following regex: /^[a-zA-Z0-9]{3}$/ (either letters or numbers, special
-          characters and spaces are not allowed).'
+          Robert, you could set the shortname param to ROB).<br>The name shown on
+          the device screen depends on the device: some scales show the shortname,
+          other scales and the blood pressure monitors show the firstname.<br>Shortname
+          must respect the following regex: /^[a-zA-Z0-9]{3}$/ (either letters or
+          numbers, special characters and spaces are not allowed).'
       - name: external_id
         in: query
         required: true
@@ -2129,7 +2130,8 @@ paths:
         required: false
         schema:
           type: string
-        description: User's firstname (if not set, will take the same value as shortname)
+        description: User's firstname (if not set, will take the same value as shortname).
+          Blood pressure monitors and some scales show it on their screen.
       - name: lastname
         in: query
         required: false
@@ -5920,10 +5922,11 @@ paths:
         schema:
           type: string
         description: '3 characters representing the end user (ex: for a user named
-          Robert, you could set the shortname param to ROB). These characters will
-          be displayed on device screens when used.<br>Shortname must respect the
-          following regex: /^[a-zA-Z0-9]{3}$/ (either letters or numbers, special
-          characters and spaces are not allowed).'
+          Robert, you could set the shortname param to ROB).<br>The name shown on
+          the device screen depends on the device: some scales show the shortname,
+          other scales and the blood pressure monitors show the firstname.<br>Shortname
+          must respect the following regex: /^[a-zA-Z0-9]{3}$/ (either letters or
+          numbers, special characters and spaces are not allowed).'
       - name: external_id
         in: query
         required: true
@@ -5942,7 +5945,8 @@ paths:
         required: false
         schema:
           type: string
-        description: User's firstname (if not set, will take the same value as shortname)
+        description: User's firstname (if not set, will take the same value as shortname).
+          Blood pressure monitors and some scales show it on their screen.
       - name: lastname
         in: query
         required: false
