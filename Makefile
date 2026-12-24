@@ -41,7 +41,7 @@ fmt-check: ## Fail if any file is not gofmt-clean.
 
 .PHONY: vuln
 vuln: ## Run govulncheck (installs it into GOBIN if missing).
-	@command -v govulncheck >/dev/null || go install golang.org/x/vuln/cmd/govulncheck@latest
+	@command -v govulncheck >/dev/null || go install golang.org/x/vuln/cmd/govulncheck@039e9e7ff8de846d324f0c5d818718b35cb10194
 	govulncheck ./...
 
 .PHONY: cover
