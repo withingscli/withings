@@ -41,7 +41,7 @@ Humans are welcome too: add `--pretty` to any command for indented JSON.
 
 ## Status
 
-v0.4.0 has been verified against Withings' OpenAPI document (every one of
+v0.4.1 has been verified against Withings' OpenAPI document (every one of
 its 63 operations is covered, checked by a test) and against a strict
 in-process fake of the API that rejects requests the spec would not accept.
 On 2026-12-02 the OAuth login over the `http://localhost:8989/callback`
@@ -114,7 +114,7 @@ wcli version
 ```
 
 ```json
-{"commit":"9b4054c","date":"2026-12-02T15:04:27Z","version":"0.4.0"}
+{"commit":"9b4054c","date":"2026-12-02T15:04:27Z","version":"0.4.1"}
 ```
 
 `wcli --version` prints the same JSON. For shell tab completion, run
@@ -148,7 +148,7 @@ wcli doctor --pretty                # config, keyring, network, clock
   "headers": {
     "Authorization": "Bearer <redacted>",
     "Content-Type": "application/x-www-form-urlencoded",
-    "User-Agent": "withings-cli/0.4.0"
+    "User-Agent": "withings-cli/0.4.1"
   },
   "params": {
     "action": "getactivity",
@@ -1040,7 +1040,7 @@ wcli notify subscribe --callbackurl https://example.com/hook --appli 1 --dry-run
   "headers": {
     "Authorization": "Bearer <redacted>",
     "Content-Type": "application/x-www-form-urlencoded",
-    "User-Agent": "withings-cli/0.4.0"
+    "User-Agent": "withings-cli/0.4.1"
   },
   "params": {
     "action": "subscribe",
@@ -1244,9 +1244,10 @@ These are Withings' rules, summarized from
   `Retry-After`; the CLI reports `ratelimit` (exit 7) and does not retry.
   Withings' guidance is not to poll a user more often than every 10 minutes;
   use `--lastupdate` for incremental sync.
-- **10 users.** A free app is limited to 10 users until Withings reviews it,
-  and an app with an HTTP, localhost or non-standard-port callback URL stays
-  in restricted mode at 10 users.
+- **10 users.** An app with an HTTP, localhost or non-standard-port callback
+  URL, such as the one `wcli auth login` uses by default, is limited to 10
+  users. Any other free app is limited to 100 active users until Withings
+  reviews it.
 - **Withings+.** Per Withings' plans page, accounts created after October 12,
   2026 need an active Withings+ membership to share data with a free-plan app.
 - **Advanced biomarkers.** The free plan covers the core data: activity,

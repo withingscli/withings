@@ -63,6 +63,19 @@ The default Actions token is scoped to this repository only and cannot push to a
 
 The workflow's permissions are `contents: write`, to create the release, and `id-token: write`, for the keyless cosign signature.
 
+Everything the workflows download is pinned to exact content, and `internal/repolint/pins_test.go` fails when something is not:
+
+| What | Pinned by |
+|------|-----------|
+| GitHub Actions | full commit SHA |
+| `govulncheck` | commit SHA in `ci.yml` and the `Makefile` (`039e9e7f` is v1.11.0) |
+| GoReleaser | version, plus `GORELEASER_SHA256`, the digest of the linux/amd64 `goreleaser` binary, in `ci.yml` and `release.yml` |
+| `mcp-publisher` | version, plus `MCP_PUBLISHER_SHA256`, the digest of its linux/amd64 archive, in `publish-mcp.yml` |
+| syft, cosign | the version built into their pinned installer actions |
+| Go modules | `go.sum` |
+
+Dependabot does not move `govulncheck`, GoReleaser or `mcp-publisher`; change the version and the digest together by hand. For GoReleaser, download `goreleaser_Linux_x86_64.tar.gz`, check it against the release's `checksums.txt`, unpack it and run `sha256sum goreleaser`.
+
 Every action is pinned to a full commit SHA. The version after the SHA (`# v7.0.1`) is the one comment-like thing allowed in a workflow file, because Dependabot reads and rewrites it.
 
 ## SBOMs and the cosign signature: `WITHINGS_RELEASE_ATTEST`
@@ -134,7 +147,7 @@ A local release has no SBOMs and no cosign signature unless you export `WITHINGS
 - **test**: build, vet and the race test suite on Linux, macOS and Windows. `WITHINGS_KEYRING_BACKEND=file` is set so CI never touches a real keyring; the encrypted-file store is the tested path everywhere. The comment guard runs here as part of `go test ./...`.
 - **cover**: `make cover` on Linux, which fails when total statement coverage is under the floor in the `Makefile`.
 - **fmt**: `gofmt -l .` must print nothing.
-- **vuln**: `govulncheck ./...` at a pinned version.
+- **vuln**: `govulncheck ./...` at a pinned commit.
 - **goreleaser-check**: `goreleaser check` at the pinned GoReleaser version the release uses.
 
 Dependabot proposes Go module and GitHub Actions updates weekly, each ecosystem grouped into one pull request.

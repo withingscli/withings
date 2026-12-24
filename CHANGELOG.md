@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-24
+
+### Changed
+
+- `--shortname` and `--firstname` on `wcli user activate` and
+  `wcli dropshipment createuserorder` (and the same MCP tool arguments)
+  describe which name a device shows, following Withings' API document of
+  2026-12-10: some scales show the shortname, other scales and the blood
+  pressure monitors show the firstname. That document has no other change: no
+  new, changed or removed endpoint, parameter or measure type.
+- `zalando/go-keyring` v0.2.9.
+- The release is built with GoReleaser v2.20.7. Every GitHub Action and
+  `go install` in the build is pinned to a commit SHA, and GoReleaser and
+  `mcp-publisher` are checked against a pinned SHA-256 digest before they run.
+
+### Fixed
+
+- The README gives the free plan's current limit: 100 active users until
+  Withings reviews the app, and 10 while its callback URL is on localhost.
+
 ## [0.4.0] - 2026-12-13
 
 ### Added
